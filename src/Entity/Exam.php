@@ -71,6 +71,15 @@ class Exam
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?StudentList $studentList = null;
 
+    /**
+     * Choix de l'enseignant à l'identification, pour la liste rattachée :
+     * élève de chaque copie (null : copie écartée) et motif des absences.
+     *
+     * @var array{copies?: array<int|string, ?int>, absences?: array<int|string, string>}
+     */
+    #[ORM\Column(type: Types::JSON, options: ['default' => '{}'])]
+    private array $identification = [];
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -287,7 +296,56 @@ class Exam
 
     public function setStudentList(?StudentList $studentList): static
     {
+        // Les choix faits pour une autre liste ne valent plus
+        if ($studentList !== $this->studentList) {
+            $this->identification = [];
+        }
         $this->studentList = $studentList;
+
+        return $this;
+    }
+
+    /** @return array<int, ?int> élève choisi par l'enseignant (null : copie écartée), par numéro de copie */
+    public function getCopyAssignments(): array
+    {
+        $assignments = [];
+        foreach ($this->identification['copies'] ?? [] as $copy => $student) {
+            $assignments[(int) $copy] = $student;
+        }
+
+        return $assignments;
+    }
+
+    /** Choisit l'élève d'une copie, ou l'écarte avec null. */
+    public function assignCopy(int $copy, ?int $studentId): static
+    {
+        $this->identification['copies'][$copy] = $studentId;
+
+        return $this;
+    }
+
+    /** Rend la copie au rapprochement par le numéro lu. */
+    public function unassignCopy(int $copy): static
+    {
+        unset($this->identification['copies'][$copy]);
+
+        return $this;
+    }
+
+    /** @return array<int, string> motif d'absence (absent, excused), par identifiant d'élève */
+    public function getAbsences(): array
+    {
+        $absences = [];
+        foreach ($this->identification['absences'] ?? [] as $student => $reason) {
+            $absences[(int) $student] = $reason;
+        }
+
+        return $absences;
+    }
+
+    public function setAbsence(int $studentId, string $reason): static
+    {
+        $this->identification['absences'][$studentId] = $reason;
 
         return $this;
     }
