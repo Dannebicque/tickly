@@ -6,6 +6,7 @@
 
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: var(--text-lg); color: var(--color-ink); text-decoration: none; margin-right: 8px; }
 .brand svg { flex: none; }
+.brand span { text-transform: lowercase; letter-spacing: -0.02em; } /* logotype « tickly » en minuscules, voir docs/charte-graphique.md */
 
 .main-nav ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .main-nav a { display: flex; align-items: center; min-height: var(--target-min); padding: 0 12px; border-radius: 8px; color: var(--color-ink); text-decoration: none; font-weight: 500; }

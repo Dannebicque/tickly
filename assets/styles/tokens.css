@@ -6,6 +6,7 @@
  *
  * Contrastes vérifiés (WCAG 2.2 AA, RGAA 3.2 / 3.3) : texte >= 4.5:1,
  * composants et focus >= 3:1, sur --color-bg comme sur --color-panel.
+ * Ratios détaillés et règles d'usage : docs/charte-graphique.md.
  */
 :root {
   color-scheme: light dark;
@@ -16,18 +17,23 @@
   --color-ink: light-dark(#121418, #e8eaee);
   --color-muted: light-dark(#4a5260, #a9b1be);
   --color-line: light-dark(#dde2e8, #2b323c);
-  --color-field-border: light-dark(#8a94a3, #5b6573);
+  --color-field-border: light-dark(#7d8797, #646e7d); /* 3.35:1 sur panneau, clair et sombre */
 
-  /* Couleur de la ligne (accent) et états */
-  --color-accent: light-dark(#0a4fdb, #7eaaff);
-  --color-accent-bg: light-dark(#e8efff, #16233f);
-  --color-on-accent: light-dark(#ffffff, #0b1020);
+  /* Couleur de marque « encre violette » (accent) et états */
+  --color-accent: light-dark(#5b2fc9, #b9a3ff);     /* 7.79 · 8.78:1 sur le fond */
+  --color-accent-bg: light-dark(#efeaff, #241a42);
+  --color-on-accent: light-dark(#ffffff, #0b1020);  /* 7.79 · 8.79:1 sur l'accent */
+  --color-highlight: #ffd166;                       /* surligneur : coche du logo en sombre, jamais en texte sur fond clair */
   --color-ok: light-dark(#0a7a43, #55c993);
   --color-ok-bg: light-dark(#e3f5ea, #11291d);
   --color-warn: light-dark(#8a5300, #ffc15e);
   --color-warn-bg: light-dark(#fff2d4, #2b2110);
   --color-err: light-dark(#b42318, #ff8e85);
-  --color-focus: light-dark(#0a4fdb, #ffd166);
+  --color-focus: light-dark(#5b2fc9, #ffd166);
+
+  /* Logo : repères = accent, coche = encre en clair, surligneur en sombre */
+  --logo-frame: var(--color-accent);
+  --logo-tick: light-dark(#121418, #ffd166);
 
   /* Papier : la copie reste blanche en mode sombre, comme une vraie feuille */
   --paper-bg: #ffffff;

@@ -154,7 +154,7 @@ const onKey = (event) => {
 /* Extraits de scan simulés (SVG). Dans l'application : l'image réelle découpée autour de la case. */
 const boxCrop = (c) => {
     const q = props.questions[c.q - 1] ?? props.questions[0];
-    let s = `<svg viewBox="0 0 480 190" role="img" aria-label="Extrait du scan : question ${c.q}, réponse ${LETTERS[c.r]} encadrée en bleu"><rect width="480" height="190" fill="#efeee9"/>`;
+    let s = `<svg viewBox="0 0 480 190" role="img" aria-label="Extrait du scan : question ${c.q}, réponse ${LETTERS[c.r]} encadrée en violet"><rect width="480" height="190" fill="#efeee9"/>`;
     s += `<text x="20" y="34" font-family="Georgia,serif" font-size="17" fill="#222">Question ${c.q} · ${pointsLabel(q.p)}${q.ty === 'm' ? '   ◆ plusieurs réponses possibles' : ''}</text>`;
     const n = Math.min(4, q.a.length || 4);
     for (let j = 0; j < n; j++) {
@@ -166,7 +166,7 @@ const boxCrop = (c) => {
             if (c.look === 'rature') s += `<rect x="${x + 3}" y="${y + 3}" width="24" height="24" fill="#2a3045" opacity=".85"/><path d="M${x - 8} ${y - 6}c20 10 30 30 46 44M${x + 40} ${y - 4}c-18 16-30 26-48 40" stroke="#2a3045" stroke-width="3" fill="none"/>`;
             if (c.look === 'overflow') s += `<path d="M${x + 2} ${y + 12}l10 14 34-44" stroke="#2a3045" stroke-width="4" fill="none" stroke-linecap="round"/>`;
             if (c.look === 'cross') s += `<path d="M${x + 4} ${y + 4}l22 22M${x + 26} ${y + 4}l-22 22" stroke="#2a3045" stroke-width="3.5" stroke-linecap="round"/>`;
-            s += `<rect x="${x - 10}" y="${y - 10}" width="80" height="50" rx="6" fill="none" stroke="#0a4fdb" stroke-width="3"/>`;
+            s += `<rect x="${x - 10}" y="${y - 10}" width="80" height="50" rx="6" fill="none" stroke="#5b2fc9" stroke-width="3"/>`;
         } else if (j === (c.r + 2) % n && q.ty === 'm') {
             s += `<rect x="${x + 4}" y="${y + 4}" width="22" height="22" fill="#2a3045"/>`;
         }
@@ -186,6 +186,6 @@ const idCrop = () => {
             if (col === 5 && [0, 1, 6].includes(r)) s += `<rect x="${x + 1.5}" y="${y + 1.5}" width="7" height="7" fill="#2a3045" opacity="${r === 0 ? 0.5 : 0.35}"/>`;
         }
     }
-    return `${s}<rect x="${24 + 5 * 28 - 8}" y="32" width="26" height="152" rx="5" fill="none" stroke="#0a4fdb" stroke-width="3"/><text x="290" y="70" font-family="Caveat,cursive" font-size="26" fill="#223">N. Petit</text><path d="M290 80h150" stroke="#999"/></svg>`;
+    return `${s}<rect x="${24 + 5 * 28 - 8}" y="32" width="26" height="152" rx="5" fill="none" stroke="#5b2fc9" stroke-width="3"/><text x="290" y="70" font-family="Caveat,cursive" font-size="26" fill="#223">N. Petit</text><path d="M290 80h150" stroke="#999"/></svg>`;
 };
 </script>
