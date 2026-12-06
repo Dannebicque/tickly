@@ -1,0 +1,52 @@
+{% extends 'exam/_layout.html.twig' %}
+
+{% block body %}
+    {% set received = exam.stepsDone >= 4 %}
+    <twig:PageHead title="Scans des copies" lead="Déposez les PDF du copieur. Les pages sont reconnues par leur QR code, dans n'importe quel ordre.">
+        {% if received %}<a class="btn btn--primary" href="{{ path('app_exam_verification', {slug: exam.slug}) }}">Étape suivante : vérifier {{ casesToCheck }} cases</a>{% endif %}
+    </twig:PageHead>
+
+    <div class="grid-2">
+        <div data-controller="dropzone">
+            <label class="dropzone" data-dropzone-target="zone">
+                <twig:Icon name="upload" size="40" />
+                <b>Glissez vos fichiers ici ou cliquez pour les choisir</b>
+                <span class="note">PDF, JPEG ou PNG, plusieurs fichiers possibles</span>
+                <input type="file" multiple accept=".pdf,image/png,image/jpeg" data-dropzone-target="input" data-action="change->dropzone#add">
+            </label>
+            <h2 style="margin: 24px 0 10px">Fichiers reçus</h2>
+            <ul class="files" data-dropzone-target="list" aria-live="polite">
+                {% if received %}
+                    <li><span><span class="name">copieur-salle-B-1.pdf</span><br><span class="note">64 pages, toutes reconnues</span></span><twig:Badge type="ok">Traité</twig:Badge></li>
+                    <li><span><span class="name">copieur-salle-B-2.pdf</span><br><span class="note">38 pages, toutes reconnues</span></span><twig:Badge type="ok">Traité</twig:Badge></li>
+                {% else %}
+                    <li class="note" data-dropzone-target="empty">Aucun fichier pour l'instant.</li>
+                {% endif %}
+            </ul>
+        </div>
+        {% if received %}
+            <div>
+                <ul class="kpis">
+                    <li class="kpi"><b>51 / 52</b><span>copies reçues</span></li>
+                    <li class="kpi"><b>102</b><span>pages reconnues</span></li>
+                    <li class="kpi"><b>0</b><span>page manquante</span></li>
+                </ul>
+                <div class="card">
+                    <h2>À traiter</h2>
+                    <ul style="padding-left: 20px; margin: 10px 0 0">
+                        <li><b>7 cases douteuses</b> sur 1 734 lues, dont 1 numéro d'élève illisible : à trancher dans la <a href="{{ path('app_exam_verification', {slug: exam.slug}) }}">vérification</a>.</li>
+                        <li><b>1 numéro en double</b> (copies 0012 et 0044) : à régler dans l'<a href="{{ path('app_exam_identification', {slug: exam.slug}) }}">identification</a>.</li>
+                        <li>51 notes de questions rédigées lues dans les zones du correcteur.</li>
+                        <li>9 copies de réserve non utilisées : ignorées.</li>
+                    </ul>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    <twig:DesignNotes>
+        <li>La zone de dépôt est un vrai <code>&lt;input type="file"&gt;</code> dans son libellé : clic, clavier (Entrée) et glisser-déposer fonctionnent.</li>
+        <li>Le traitement (worker Python + OpenCV) avancera fichier par fichier ; un fichier illisible n'arrête pas les autres.</li>
+        <li>Le résumé parle en copies et en cases, pas en « pages détectées ».</li>
+    </twig:DesignNotes>
+{% endblock %}

@@ -1,0 +1,113 @@
+{% extends 'exam/_layout.html.twig' %}
+
+{% block body %}
+    <twig:PageHead title="Notes" lead="{{ stats.count }} copies notées sur {{ exam.studentCount }} élèves. Moyenne {{ stats.mean|fr_number }} / 20.">
+        <div class="row">
+            <button class="btn btn--primary" type="button" disabled>Exporter en tableur</button>
+            <button class="btn" type="button" disabled>CSV</button>
+            <a class="btn" href="#annotated-title">Copies annotées</a>
+        </div>
+    </twig:PageHead>
+
+    {% if exam.stepsDone < 6 %}
+        <twig:Alert><p>Ces notes sont provisoires : terminez la <a href="{{ path('app_exam_verification', {slug: exam.slug}) }}">vérification</a> et l'<a href="{{ path('app_exam_identification', {slug: exam.slug}) }}">identification</a> avant de les exporter.</p></twig:Alert>
+    {% endif %}
+
+    <ul class="kpis">
+        <li class="kpi"><b>{{ stats.mean|fr_number }}</b><span>moyenne sur 20</span></li>
+        <li class="kpi"><b>{{ stats.median|fr_number }}</b><span>médiane</span></li>
+        <li class="kpi"><b>{{ stats.min|fr_number }}</b><span>note la plus basse</span></li>
+        <li class="kpi"><b>{{ stats.max|fr_number }}</b><span>note la plus haute</span></li>
+    </ul>
+
+    <div class="grid-2" style="margin-bottom: 24px">
+        <section class="card" aria-labelledby="histo-title">
+            <h2 id="histo-title">Répartition des notes</h2>
+            <p class="note" style="margin: 4px 0 8px">Nombre d'élèves par tranche de 2 points</p>
+            {% set top = max(stats.histogram) %}
+            <div class="histogram" aria-hidden="true">
+                {% for n in stats.histogram %}<div style="height: {{ top ? (n / top * 100)|round : 0 }}%">{% if n %}<span>{{ n }}</span>{% endif %}</div>{% endfor %}
+            </div>
+            <div class="histogram-axis" aria-hidden="true">{% for i in 0..9 %}<span>{{ i * 2 }}</span>{% endfor %}</div>
+            <table class="sr-only">
+                <caption>Nombre d'élèves par tranche de notes</caption>
+                <thead><tr><th scope="col">Tranche</th><th scope="col">Élèves</th></tr></thead>
+                <tbody>{% for n in stats.histogram %}<tr><td>de {{ loop.index0 * 2 }} à {{ loop.index0 * 2 + 2 }}</td><td>{{ n }}</td></tr>{% endfor %}</tbody>
+            </table>
+        </section>
+        <section class="card" aria-labelledby="success-title">
+            <h2 id="success-title">Réussite par question</h2>
+            <p class="note" style="margin: 4px 0 12px">Part des points obtenus ; en ambre et marqué « faible », sous 50 %</p>
+            <dl class="bars">
+                {% for rate in stats.success %}
+                    <div class="bar">
+                        <dt>Question {{ loop.index }}</dt>
+                        <dd class="bar__track" aria-hidden="true"><i class="{{ rate < 50 ? 'is-low' }}" style="width: {{ rate }}%"></i></dd>
+                        <dd class="tabular">{{ rate }} %{% if rate < 50 %}<span class="sr-only">, faible</span>{% endif %}</dd>
+                    </div>
+                {% endfor %}
+            </dl>
+        </section>
+    </div>
+
+    <section class="card" aria-labelledby="annotated-title" style="margin-bottom: 24px">
+        <h2 id="annotated-title">Copies annotées</h2>
+        <p class="note" style="margin: 4px 0 16px">Une copie corrigée par élève, à rendre ou à archiver : le scan d'origine avec les corrections par-dessus.</p>
+        <div class="grid-2">
+            <form>
+                <fieldset>
+                    <legend>Sur chaque copie</legend>
+                    <label class="option"><input type="checkbox" checked><span><b>Entourer les réponses attendues</b><span class="option__desc">Cercle vert autour de la case ; croix rouge à côté d'une case cochée à tort.</span></span></label>
+                    <label class="option"><input type="checkbox" checked><span><b>Points obtenus à chaque question</b></span></label>
+                    <label class="option"><input type="checkbox" checked><span><b>Note en haut de la première page</b></span></label>
+                </fieldset>
+                <fieldset>
+                    <legend>Fichier</legend>
+                    <label class="option"><input type="radio" name="annotated_format" value="zip" checked><span><b>Un PDF par élève</b><span class="option__desc">Regroupés dans une archive, prêts à déposer sur l'ENT.</span></span></label>
+                    <label class="option"><input type="radio" name="annotated_format" value="pdf"><span><b>Un seul PDF pour imprimer</b><span class="option__desc">Dans l'ordre alphabétique de la liste.</span></span></label>
+                </fieldset>
+                <button class="btn btn--primary" type="button" {% if exam.stepsDone < 6 %}aria-disabled="true" aria-describedby="annotated-blocked"{% endif %}>Générer les {{ stats.count }} copies annotées</button>
+                {% if exam.stepsDone < 6 %}<p class="hint" id="annotated-blocked" style="margin-top: 8px">Disponible après la vérification et l'identification, pour ne rendre que des notes définitives.</p>{% endif %}
+            </form>
+            <div>
+                <h3 style="margin-bottom: 8px">Aperçu : copie d'Inès Benali</h3>
+                <div {{ vue_component('PaperPreview', {items: subject, examTitle: exam.title, annotated: true}) }}></div>
+            </div>
+        </div>
+    </section>
+
+    <h2 style="margin-bottom: 10px">Élèves</h2>
+    <div class="scroll-x">
+        <table>
+            <caption class="sr-only">Notes par élève et par question</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Élève</th>
+                    {% for q in questions %}<th scope="col" class="num"><abbr title="Question {{ loop.index }}">Q{{ loop.index }}</abbr></th>{% endfor %}
+                    <th scope="col" class="num">Total / {{ totalPoints|number_format(0) }}</th>
+                    <th scope="col" class="num">Note / 20</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in students %}
+                    <tr>
+                        <th scope="row" style="font-weight: 500; color: inherit; font-size: inherit">{{ s.lastName }} {{ s.firstName }}</th>
+                        {% if s.absent %}
+                            <td colspan="{{ questions|length + 2 }}" class="note">Absent</td>
+                        {% else %}
+                            {% for p in s.points %}<td class="num">{{ p|fr_number }}</td>{% endfor %}
+                            <td class="num">{{ s.total|fr_number }}</td>
+                            <td class="num"><b>{{ s.grade|fr_number }}</b></td>
+                        {% endif %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <twig:DesignNotes>
+        <li>Les graphiques ont un équivalent en tableau masqué visuellement (RGAA 1.3 et 4.x : alternative aux graphiques) ; la couleur n'est jamais seule porteuse d'information.</li>
+        <li>Exports CSV et XLSX en v1 ; Pronote, Apogée et Moodle viendront dans le menu d'export.</li>
+        <li>Statistiques par question visibles dès la v1 sous une forme simple ; indices de difficulté et de discrimination plus tard.</li>
+    </twig:DesignNotes>
+{% endblock %}

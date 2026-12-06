@@ -1,0 +1,111 @@
+{% extends 'exam/_layout.html.twig' %}
+
+{% block body %}
+    <twig:PageHead title="Identification des copies" lead="Chaque copie est rapprochée d'un élève par le numéro coché. Réglez les conflits, repérez les absents et contrôlez d'un coup d'œil les noms écrits." />
+
+    {% if exam.stepsDone < 4 %}
+        <twig:EmptyState title="Pas encore de copies" href="{{ path('app_exam_scans', {slug: exam.slug}) }}" action="Aller aux scans">
+            Les copies seront rapprochées de la liste d'élèves après le dépôt des scans.
+        </twig:EmptyState>
+    {% else %}
+        <ul class="kpis">
+            <li class="kpi"><b>{{ counts.tout }}</b><span>copies scannées</span></li>
+            <li class="kpi"><b>{{ autoCount }}</b><span>reconnues par le numéro</span></li>
+            <li class="kpi"><b>{{ counts.main }}</b><span>associées à la main</span></li>
+            <li class="kpi"><b>{{ conflict ? 1 : 0 }}</b><span>conflit</span></li>
+            <li class="kpi"><b>{{ counts.absents }}</b><span>élève{{ counts.absents > 1 ? 's' }} sans copie</span></li>
+        </ul>
+
+        {% if conflict %}
+            <section class="card conflict" aria-labelledby="conflict-title">
+                <h2 id="conflict-title">Conflit : deux copies portent le numéro {{ conflict.read }}</h2>
+                <p class="lead" style="margin-bottom: 14px">Le nom écrit sur la copie {{ conflict.number }} ne correspond pas à Gabriel Durand. Rose Roux n'a pas de copie et son numéro, 22134229, ne diffère que d'un chiffre.</p>
+                <div class="pair">
+                    <figure><div class="hand-crop"><span class="handwriting">Gabriel Durand</span></div><figcaption>Copie 0012 · nom écrit</figcaption></figure>
+                    <figure><div class="hand-crop"><span class="handwriting">Rose Roux</span></div><figcaption>Copie {{ conflict.number }} · nom écrit</figcaption></figure>
+                </div>
+                <form method="get" class="row">
+                    <input type="hidden" name="conflit-regle" value="1">
+                    <button class="btn btn--primary" type="submit">Associer la copie {{ conflict.number }} à Rose Roux</button>
+                    <button class="btn" type="button" disabled>Choisir un autre élève</button>
+                </form>
+            </section>
+        {% elseif resolved %}
+            <twig:Alert type="ok" role="status"><p>Conflit réglé : la copie 0044 est associée à Rose Roux.</p></twig:Alert>
+        {% else %}
+            <twig:Alert type="ok"><p>Aucun conflit. Parcourez le contrôle visuel puis validez.</p></twig:Alert>
+        {% endif %}
+
+        <h2 style="margin: 24px 0 6px" id="visual-title">Contrôle visuel</h2>
+        <p class="note" style="margin-bottom: 12px">Comparez le nom écrit sur chaque copie avec l'élève associé. Un écart se corrige avec « Changer ».</p>
+
+        <form method="get" data-controller="autosubmit" data-turbo-frame="identification-list" data-turbo-action="advance">
+            {% if resolved %}<input type="hidden" name="conflit-regle" value="1">{% endif %}
+            <fieldset class="chips">
+                <legend class="sr-only">Afficher</legend>
+                {% for value, label in {tout: 'Toutes les copies', controle: 'À contrôler', main: 'Associées à la main', absents: 'Élèves sans copie'} %}
+                    <label><input type="radio" name="filtre" value="{{ value }}" {{ filter == value ? 'checked' }} data-action="autosubmit#submit"> {{ label }} <span class="badge">{{ counts[value] }}</span></label>
+                {% endfor %}
+                <noscript><button class="btn btn--sm" type="submit">Filtrer</button></noscript>
+            </fieldset>
+        </form>
+
+        <turbo-frame id="identification-list">
+            <div class="scroll-x">
+                {% if filter == 'absents' %}
+                    <table>
+                        <caption class="sr-only">Élèves sans copie</caption>
+                        <thead><tr><th scope="col">Élève</th><th scope="col">N° étudiant</th><th scope="col">Statut</th></tr></thead>
+                        <tbody>
+                            {% for s in absent %}
+                                <tr>
+                                    <td>{{ s.firstName }} {{ s.lastName }}</td>
+                                    <td class="tabular">{{ s.num }}</td>
+                                    <td>
+                                        <label class="sr-only" for="absent-{{ s.num }}">Statut de {{ s.firstName }} {{ s.lastName }}</label>
+                                        <select id="absent-{{ s.num }}" style="max-width: 240px"><option>Absent</option><option>Absent justifié</option><option>Copie à rescanner</option></select>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <table class="id-table">
+                        <caption class="sr-only">Copies et élèves associés</caption>
+                        <thead><tr><th scope="col">Copie</th><th scope="col">Nom écrit sur la copie</th><th scope="col">Élève associé</th><th scope="col">Comment</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+                        <tbody>
+                            {% for c in copies|slice(0, 12) %}
+                                <tr class="{{ c.mode == 'conflict' ? 'is-highlighted' }}">
+                                    <td class="tabular">{{ c.number }}</td>
+                                    <td><span class="hand-crop hand-crop--sm"><span class="handwriting" aria-hidden="true">{{ c.handwriting }}</span><span class="sr-only">Extrait manuscrit (image dans l'application)</span></span></td>
+                                    <td>{{ c.student.firstName }} {{ c.student.lastName }}<br><span class="note tabular">{{ c.read ?? c.student.num }}</span></td>
+                                    <td>
+                                        {% if c.mode == 'auto' %}<twig:Badge type="ok">Numéro lu</twig:Badge>
+                                        {% elseif c.mode == 'manual' %}<twig:Badge type="accent">À la main</twig:Badge>
+                                        {% elseif c.mode == 'check' %}<twig:Badge type="warn">Numéro à vérifier</twig:Badge>
+                                        {% else %}<twig:Badge type="warn">Conflit</twig:Badge>{% endif %}
+                                    </td>
+                                    <td><button class="btn btn--sm" type="button" disabled>Changer<span class="sr-only"> l'élève de la copie {{ c.number }}</span></button></td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="5" class="note">Aucune copie dans ce filtre.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% if copies|length > 12 %}<p class="note" style="margin-top: 8px">12 copies affichées sur {{ copies|length }} (pagination à venir).</p>{% endif %}
+                {% endif %}
+            </div>
+        </turbo-frame>
+
+        <div class="row" style="margin-top: 20px">
+            <a class="btn btn--primary" href="{{ path('app_exam_notes', {slug: exam.slug}) }}">Valider l'identification et voir les notes</a>
+        </div>
+    {% endif %}
+
+    <twig:DesignNotes>
+        <li>Étape à part entière, car c'est la source d'erreur la plus grave : une note donnée au mauvais élève.</li>
+        <li>Le conflit propose une solution argumentée (élève sans copie, numéro à un chiffre près, nom écrit) ; l'enseignant confirme d'un clic.</li>
+        <li>Les extraits manuscrits sont des images, illisibles par un lecteur d'écran : le numéro lu et le motif d'alerte restent en texte.</li>
+        <li><span class="tag tag--twig">Twig + Stimulus</span> filtres en boutons radio (flèches au clavier), envoyés sans JavaScript ou dans un Turbo Frame avec.</li>
+    </twig:DesignNotes>
+{% endblock %}

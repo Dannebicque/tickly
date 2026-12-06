@@ -1,0 +1,45 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mes épreuves{% endblock %}
+
+{% block body %}
+    <twig:PageHead title="Mes épreuves" lead="Chaque épreuve suit la même ligne : questions, mise en page, impression, scans, vérification, identification, notes. Reprenez là où vous en étiez.">
+        <a class="btn btn--primary" href="{{ path('app_exam_new') }}"><twig:Icon name="plus" />Nouvelle épreuve</a>
+    </twig:PageHead>
+
+    <div class="cards">
+        {% for exam in exams %}
+            {% set step = exam.currentStep %}
+            <article class="card">
+                <h2 style="font-size: var(--text-lg)"><a href="{{ path(step.route, {slug: exam.slug}) }}" style="color: inherit; text-decoration: none">{{ exam.title }}</a></h2>
+                <p class="note" style="margin-top: 4px">{{ exam.studentList }} · {{ exam.studentCount }} élèves · {{ exam.date }}</p>
+                <twig:MiniLine :exam="exam" />
+                <p class="note">
+                    {% if exam.finished %}Terminée{% else %}Étape {{ step.number }} sur 7 : {{ step.label }}{% endif %}
+                </p>
+                <div class="row" style="justify-content: space-between; margin-top: 12px">
+                    {% if exam.finished %}
+                        <twig:Badge type="ok">Notes exportées</twig:Badge>
+                    {% elseif exam.stepsDone == 4 %}
+                        <twig:Badge type="warn">7 cases à vérifier</twig:Badge>
+                    {% elseif exam.stepsDone == 5 %}
+                        <twig:Badge type="warn">1 conflit à régler</twig:Badge>
+                    {% elseif exam.stepsDone == 0 %}
+                        <twig:Badge>Brouillon</twig:Badge>
+                    {% else %}
+                        <twig:Badge type="accent">En cours</twig:Badge>
+                    {% endif %}
+                    <a class="btn btn--sm{{ exam.finished ? '' : ' btn--primary' }}" href="{{ path(step.route, {slug: exam.slug}) }}">
+                        {{ exam.finished ? 'Voir les notes' : (exam.stepsDone == 4 ? 'Vérifier 7 cases' : step.nextAction) }}<span class="sr-only"> : {{ exam.title }}</span>
+                    </a>
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+
+    <twig:DesignNotes>
+        <li>Le bouton de chaque carte nomme l'action suivante (« Vérifier 7 cases ») plutôt qu'un « Ouvrir » générique.</li>
+        <li>La mini-ligne est décorative (<code>aria-hidden</code>) ; l'étape est aussi écrite en texte.</li>
+        <li>Page Twig rendue côté serveur, Turbo Drive pour la navigation.</li>
+    </twig:DesignNotes>
+{% endblock %}

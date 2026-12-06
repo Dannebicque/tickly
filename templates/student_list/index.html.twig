@@ -1,0 +1,31 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Listes d'élèves{% endblock %}
+
+{% block body %}
+    <twig:PageHead title="Listes d'élèves" lead="Une liste sert à reconnaître les numéros cochés sur les copies. Elle se réutilise d'une épreuve à l'autre." />
+
+    <div class="grid-2">
+        <div class="scroll-x">
+            <table>
+                <caption class="sr-only">Vos listes d'élèves</caption>
+                <thead><tr><th scope="col">Liste</th><th scope="col" class="num">Élèves</th><th scope="col">Utilisée par</th></tr></thead>
+                <tbody>
+                    {% for list in lists %}
+                        <tr><td>{{ list.name }}</td><td class="num">{{ list.count }}</td><td>{{ list.usedBy }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h2>Importer une liste</h2>
+            <p class="note" style="margin: 6px 0 14px">Un fichier CSV ou tableur avec au moins le numéro, le nom et le prénom. Les colonnes sont reconnues automatiquement ; vous confirmez avant l'import.</p>
+            <label class="dropzone">
+                <twig:Icon name="upload" size="40" />
+                <b>Choisir un fichier</b>
+                <span class="note">CSV, XLSX ou ODS</span>
+                <input type="file" accept=".csv,.xlsx,.ods">
+            </label>
+        </div>
+    </div>
+{% endblock %}
