@@ -73,7 +73,7 @@ final class TicklyText
             }
         }
 
-        return new ImportResult(array_values($items));
+        return new ImportResult($items);
     }
 
     /** @param list<array<string, mixed>> $items modèle JSON de l'éditeur */

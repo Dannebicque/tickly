@@ -111,7 +111,7 @@ final class AmcTxtImporter
             $warnings[] = 'Les blocs [verbatim] sont repris comme du texte ordinaire.';
         }
 
-        return new ImportResult(array_values($items), $warnings);
+        return new ImportResult($items, $warnings);
     }
 
     /**
