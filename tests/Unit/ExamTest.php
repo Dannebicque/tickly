@@ -13,7 +13,7 @@ final class ExamTest extends TestCase
     public function testStepsAreTheSevenStationsInOrder(): void
     {
         self::assertSame(7, ExamStep::count());
-        self::assertSame(ExamStep::Questions, ExamStep::cases()[0]);
+        self::assertSame(0, ExamStep::Questions->index());
         self::assertSame(5, ExamStep::Verification->number());
         self::assertSame('app_exam_mise_en_page', ExamStep::Layout->route());
     }
