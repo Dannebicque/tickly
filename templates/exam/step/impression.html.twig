@@ -1,42 +1,72 @@
 {% extends 'exam/_layout.html.twig' %}
 
 {% block body %}
-    <twig:PageHead title="Imprimer les copies" lead="Chaque copie porte son numéro et un QR code par page : l'ordre d'impression et d'agrafage n'a pas d'importance." />
+    <twig:PageHead title="Imprimer les copies" lead="Chaque copie porte son numéro sur chaque page : l'ordre d'impression et d'agrafage n'a pas d'importance." />
 
-    {% set done = generated or exam.isDone(step) %}
+    {% set settings = exam.settings %}
+    {% set generatedAt = exam.copiesGeneratedAt %}
     <div class="grid-2">
         <div>
-            {% if not done %}
+            {% if questionCount == 0 %}
+                <twig:Alert type="info">
+                    <p>Le sujet ne contient encore aucune question.</p>
+                    <p><a href="{{ path('app_exam_questions', {slug: exam.slug}) }}">Écrire les questions</a></p>
+                </twig:Alert>
+            {% else %}
+                {% if copiesReady %}
+                    <twig:Alert type="ok"><p><b>Copies prêtes.</b> Sujet figé le {{ generatedAt|fr_date }} à {{ generatedAt|date('H \\h i', 'Europe/Paris') }}. Modifier une question ou la mise en page demandera de générer et d'imprimer à nouveau.</p></twig:Alert>
+                    <ul class="files" style="margin-bottom: 16px">
+                        <li>
+                            <span><span class="name">Copies à imprimer</span><br><span class="note">PDF, {{ copyCount }} copies, recto verso conseillé</span></span>
+                            <a class="btn btn--sm btn--primary" href="{{ path('app_exam_copies_pdf', {slug: exam.slug}) }}" download>Télécharger<span class="sr-only"> les copies (PDF)</span></a>
+                        </li>
+                        <li><span><span class="name">Corrigé</span><br><span class="note">Réponses attendues de chaque copie : bientôt</span></span><button class="btn btn--sm" type="button" disabled>Télécharger<span class="sr-only"> le corrigé</span></button></li>
+                    </ul>
+                {% elseif exam.isDone(step) %}
+                    <twig:Alert><p><b>Les copies ne sont plus à jour</b> : le sujet ou la mise en page a changé depuis la dernière génération. Générez-les à nouveau avant d'imprimer ; l'ordre des questions inchangées est conservé.</p></twig:Alert>
+                {% endif %}
+
                 <div class="card" style="margin-bottom: 16px">
                     <h2>Récapitulatif</h2>
                     <table style="margin-top: 8px">
                         <tbody>
-                            <tr><th scope="row">Questions</th><td>6 questions en 2 parties, dont 1 rédigée ; {{ totalPoints|number_format(0) }} points, note sur 20</td></tr>
-                            <tr><th scope="row">Copies</th><td>60 copies de 2 pages, mélangées</td></tr>
-                            <tr><th scope="row">Feuille réponse</th><td>Séparée, gabarit standard</td></tr>
+                            <tr><th scope="row">Questions</th><td>{{ questionCount }} question{{ questionCount > 1 ? 's' }}{% if openCount > 0 %}, dont {{ openCount }} rédigée{{ openCount > 1 ? 's' }}{% endif %} ; {{ exam.totalPoints|fr_number }} point{{ exam.totalPoints > 1 ? 's' }}</td></tr>
+                            <tr><th scope="row">Copies</th><td>{{ copyCount }} copies{% if settings.copies is null %} (nombre par défaut, réglable dans la <a href="{{ path('app_exam_mise_en_page', {slug: exam.slug}) }}">mise en page</a>){% endif %}</td></tr>
+                            <tr><th scope="row">Mélange</th><td>{{ settings.shuffleQuestions ? 'Questions mélangées' : 'Questions dans l\'ordre' }}, {{ settings.shuffleAnswers ? 'réponses mélangées' : 'réponses dans l\'ordre' }}</td></tr>
+                            <tr><th scope="row">Feuille réponse</th><td>{{ settings.answerSheet.label }}, gabarit {{ settings.template.label|lower }}</td></tr>
                         </tbody>
                     </table>
                 </div>
-                <twig:Alert type="info"><p>Après la génération, le sujet est figé. Modifier une question ensuite demandera de générer et d'imprimer à nouveau.</p></twig:Alert>
-                <form method="get" action="{{ path('app_exam_impression', {slug: exam.slug}) }}">
-                    <input type="hidden" name="genere" value="1">
-                    <button class="btn btn--primary" type="submit">Générer les 60 copies</button>
-                </form>
-                <p class="note" style="margin-top: 8px">Offre gratuite : cette génération sera la 3<sup>e</sup> sur 3 ce mois-ci.</p>
-            {% else %}
-                <twig:Alert type="ok" role="status" tabindex="-1"><p><b>Copies prêtes.</b> Version figée le 5 décembre à 18 h 42.</p></twig:Alert>
-                <ul class="files">
-                    <li><span><span class="name">Copies à imprimer</span><br><span class="note">PDF, 120 pages A4, recto verso conseillé</span></span><a class="btn btn--sm" href="{{ path('app_exam_sample_copy', {slug: exam.slug}) }}">Voir une copie d'exemple<span class="sr-only"> (PDF)</span></a></li>
-                    <li><span><span class="name">Corrigé</span><br><span class="note">PDF, réponses attendues de chaque copie</span></span><button class="btn btn--sm" type="button" disabled>Télécharger<span class="sr-only"> le corrigé</span></button></li>
-                    <li><span><span class="name">Liste d'émargement</span><br><span class="note">PDF, numéros de copie et élèves</span></span><button class="btn btn--sm" type="button" disabled>Télécharger<span class="sr-only"> la liste d'émargement</span></button></li>
-                </ul>
-                <div class="row" style="margin-top: 16px"><a class="btn btn--primary" href="{{ path('app_exam_scans', {slug: exam.slug}) }}">Les copies sont passées : déposer les scans</a></div>
+
+                {% if withoutAnswer is not empty %}
+                    <twig:Alert>
+                        <p>{{ withoutAnswer|length > 1 ? 'Ces questions n\'ont' : 'Cette question n\'a' }} aucune bonne réponse : question{{ withoutAnswer|length > 1 ? 's' }} {{ withoutAnswer|join(', ', ' et ') }}. Vous pouvez imprimer quand même, mais la correction ne pourra pas les noter.</p>
+                    </twig:Alert>
+                {% endif %}
+
+                {% if not typstAvailable %}
+                    <twig:Alert><p>Le moteur de mise en page des copies (Typst) n'est pas installé sur ce serveur. Lancez Tickly avec Docker Compose pour générer les copies.</p></twig:Alert>
+                {% else %}
+                    {% if not copiesReady %}
+                        <twig:Alert type="info"><p>Après la génération, le sujet est figé. Modifier une question ensuite demandera de générer et d'imprimer à nouveau.</p></twig:Alert>
+                    {% endif %}
+                    <form method="post" action="{{ path('app_exam_generate', {slug: exam.slug}) }}" class="row">
+                        <input type="hidden" name="_token" value="{{ csrf_token('generate-copies-' ~ exam.id) }}">
+                        <button class="btn{{ copiesReady ? '' : ' btn--primary' }}" type="submit">{{ copiesReady ? 'Générer à nouveau' : 'Générer les ' ~ copyCount ~ ' copies' }}</button>
+                        <a class="btn btn--ghost" href="{{ path('app_exam_sample_copy', {slug: exam.slug}) }}">Voir la copie n° 1<span class="sr-only"> (PDF)</span></a>
+                    </form>
+                {% endif %}
+
+                {% if copiesReady %}
+                    <div class="row" style="margin-top: 16px"><a class="btn btn--primary" href="{{ path('app_exam_scans', {slug: exam.slug}) }}">Les copies sont passées : déposer les scans</a></div>
+                {% endif %}
             {% endif %}
         </div>
         <div class="panel">
             <h2>Conseils d'impression</h2>
             <ul style="padding-left: 20px; margin: 10px 0 0">
                 <li>Imprimez à 100 %, sans « ajuster à la page ».</li>
+                <li>Recto verso : chaque copie commence sur une nouvelle feuille, des pages blanches complètent si besoin.</li>
                 <li>Pour le scan : 200 à 300 ppp, noir et blanc ou niveaux de gris, un seul PDF ou plusieurs.</li>
                 <li>Les copies de réserve sont numérotées comme les autres.</li>
             </ul>
@@ -44,8 +74,9 @@
     </div>
 
     <twig:DesignNotes>
-        <li>Génération asynchrone prévue (Messenger + Typst) ; la progression sera poussée par Turbo Streams dans une zone <code>role="status"</code>.</li>
-        <li>« Voir une copie d'exemple » compile réellement <code>templates/typst/copie.typ</code> avec la version figée de Typst (conteneur Docker).</li>
-        <li>L'avertissement « sujet figé » arrive avant le clic, pas après. Le quota de l'offre gratuite est rappelé au moment où il est consommé.</li>
+        <li>Les copies sont compilées par Typst (version figée) à partir de l'épreuve enregistrée : formules LaTeX converties, questions et réponses mélangées par copie.</li>
+        <li>Le mélange dépend seulement d'une graine propre à l'épreuve et du numéro de copie : chaque copie se reconstruit à l'identique pour la correction.</li>
+        <li>Génération synchrone pour l'instant ; passage par Messenger prévu pour les gros volumes, avec la progression dans une zone <code>role="status"</code>.</li>
+        <li>Le QR code des pages est encore l'image d'exemple de la maquette : son contenu définitif viendra avec la lecture des scans.</li>
     </twig:DesignNotes>
 {% endblock %}

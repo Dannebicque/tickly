@@ -1,0 +1,726 @@
+{
+    "exam": {
+        "title": "Dérivation, contrôle 2",
+        "date": "12 décembre 2026",
+        "code": "E0",
+        "totalPoints": "9",
+        "questionCount": 6,
+        "showPoints": true,
+        "large": false,
+        "digits": 8,
+        "hasMultiple": true,
+        "hasChoices": true,
+        "rules": [
+            "Question à une seule réponse : une mauvaise réponse ne retire pas de point.",
+            "Question à plusieurs réponses : points au prorata des cases justes, cochées ou laissées vides."
+        ],
+        "separate": false
+    },
+    "copies": [
+        {
+            "no": "0001",
+            "items": [
+                {
+                    "k": "sec",
+                    "t": [
+                        {
+                            "t": "Partie A : calcul de dérivées"
+                        }
+                    ]
+                },
+                {
+                    "k": "q",
+                    "n": 1,
+                    "ty": "u",
+                    "p": "1",
+                    "e": [
+                        {
+                            "t": "Quelle est la dérivée de "
+                        },
+                        {
+                            "m": "f(x)=x^(2)"
+                        },
+                        {
+                            "t": " ?"
+                        }
+                    ],
+                    "a": [
+                        [
+                            {
+                                "m": "x"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "2 x"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "x^(2) \\/ 2"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "2"
+                            }
+                        ]
+                    ],
+                    "letters": [
+                        "A",
+                        "B",
+                        "C",
+                        "D"
+                    ],
+                    "cols": 4
+                },
+                {
+                    "k": "q",
+                    "n": 2,
+                    "ty": "u",
+                    "p": "1",
+                    "e": [
+                        {
+                            "t": "La dérivée de "
+                        },
+                        {
+                            "m": "e^(3 x)"
+                        },
+                        {
+                            "t": " est :"
+                        }
+                    ],
+                    "a": [
+                        [
+                            {
+                                "m": "3 x e^(3 x-1)"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "3 e^(3 x)"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "e^(3 x)"
+                            }
+                        ]
+                    ],
+                    "letters": [
+                        "A",
+                        "B",
+                        "C"
+                    ],
+                    "cols": 2
+                },
+                {
+                    "k": "q",
+                    "n": 3,
+                    "ty": "u",
+                    "p": "1",
+                    "e": [
+                        {
+                            "t": "Si "
+                        },
+                        {
+                            "m": "f'(a)=0"
+                        },
+                        {
+                            "t": ", la tangente à la courbe au point d'abscisse "
+                        },
+                        {
+                            "m": "a"
+                        },
+                        {
+                            "t": " est :"
+                        }
+                    ],
+                    "a": [
+                        [
+                            {
+                                "t": "inexistante"
+                            }
+                        ],
+                        [
+                            {
+                                "t": "verticale"
+                            }
+                        ],
+                        [
+                            {
+                                "t": "horizontale"
+                            }
+                        ]
+                    ],
+                    "letters": [
+                        "A",
+                        "B",
+                        "C"
+                    ],
+                    "cols": 2
+                },
+                {
+                    "k": "sec",
+                    "t": [
+                        {
+                            "t": "Partie B : étude d'une fonction"
+                        }
+                    ]
+                },
+                {
+                    "k": "grp",
+                    "h": [
+                        {
+                            "t": "Une fonction cubique"
+                        }
+                    ],
+                    "x": [
+                        {
+                            "t": "On considère la fonction "
+                        },
+                        {
+                            "m": "f"
+                        },
+                        {
+                            "t": " définie sur "
+                        },
+                        {
+                            "m": "RR"
+                        },
+                        {
+                            "t": " par "
+                        },
+                        {
+                            "m": "f(x)=x^(3) -3 x+1"
+                        },
+                        {
+                            "t": "."
+                        }
+                    ]
+                },
+                {
+                    "k": "q",
+                    "n": 4,
+                    "ty": "u",
+                    "p": "1",
+                    "e": [
+                        {
+                            "m": "f'(x)"
+                        },
+                        {
+                            "t": " vaut :"
+                        }
+                    ],
+                    "a": [
+                        [
+                            {
+                                "m": "3 x^(2) -3 x"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "3 x^(2) -3"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "x^(2) -3"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "3 x^(2) +1"
+                            }
+                        ]
+                    ],
+                    "letters": [
+                        "A",
+                        "B",
+                        "C",
+                        "D"
+                    ],
+                    "cols": 4
+                },
+                {
+                    "k": "q",
+                    "n": 5,
+                    "ty": "m",
+                    "p": "2",
+                    "e": [
+                        {
+                            "t": "Sur quels intervalles "
+                        },
+                        {
+                            "m": "f"
+                        },
+                        {
+                            "t": " est-elle croissante ?"
+                        }
+                    ],
+                    "a": [
+                        [
+                            {
+                                "m": "RR"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "\\[ 1 thin \\; + infinity \\["
+                            }
+                        ],
+                        [
+                            {
+                                "m": "\\] - infinity thin \\; -1 \\]"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "\\[ -1 thin \\; 1 \\]"
+                            }
+                        ]
+                    ],
+                    "letters": [
+                        "A",
+                        "B",
+                        "C",
+                        "D"
+                    ],
+                    "cols": 2
+                },
+                {
+                    "k": "q",
+                    "n": 6,
+                    "ty": "o",
+                    "p": "3",
+                    "e": [
+                        {
+                            "t": "Dressez le tableau de variations de "
+                        },
+                        {
+                            "m": "f"
+                        },
+                        {
+                            "t": " en justifiant, puis donnez ses extremums locaux."
+                        }
+                    ],
+                    "a": [],
+                    "letters": [],
+                    "cols": 2,
+                    "l": 6,
+                    "steps": [
+                        "0",
+                        "0,5",
+                        "1",
+                        "1,5",
+                        "2",
+                        "2,5",
+                        "3"
+                    ]
+                }
+            ],
+            "key": [
+                {
+                    "q": 1,
+                    "a": [
+                        1,
+                        0,
+                        2,
+                        3
+                    ]
+                },
+                {
+                    "q": 2,
+                    "a": [
+                        2,
+                        0,
+                        1
+                    ]
+                },
+                {
+                    "q": 3,
+                    "a": [
+                        2,
+                        1,
+                        0
+                    ]
+                },
+                {
+                    "q": 4,
+                    "a": [
+                        1,
+                        0,
+                        2,
+                        3
+                    ]
+                },
+                {
+                    "q": 5,
+                    "a": [
+                        3,
+                        2,
+                        0,
+                        1
+                    ]
+                },
+                {
+                    "q": 6,
+                    "a": []
+                }
+            ]
+        },
+        {
+            "no": "0002",
+            "items": [
+                {
+                    "k": "sec",
+                    "t": [
+                        {
+                            "t": "Partie A : calcul de dérivées"
+                        }
+                    ]
+                },
+                {
+                    "k": "q",
+                    "n": 1,
+                    "ty": "u",
+                    "p": "1",
+                    "e": [
+                        {
+                            "t": "Quelle est la dérivée de "
+                        },
+                        {
+                            "m": "f(x)=x^(2)"
+                        },
+                        {
+                            "t": " ?"
+                        }
+                    ],
+                    "a": [
+                        [
+                            {
+                                "m": "2"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "x"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "x^(2) \\/ 2"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "2 x"
+                            }
+                        ]
+                    ],
+                    "letters": [
+                        "A",
+                        "B",
+                        "C",
+                        "D"
+                    ],
+                    "cols": 4
+                },
+                {
+                    "k": "q",
+                    "n": 2,
+                    "ty": "u",
+                    "p": "1",
+                    "e": [
+                        {
+                            "t": "Si "
+                        },
+                        {
+                            "m": "f'(a)=0"
+                        },
+                        {
+                            "t": ", la tangente à la courbe au point d'abscisse "
+                        },
+                        {
+                            "m": "a"
+                        },
+                        {
+                            "t": " est :"
+                        }
+                    ],
+                    "a": [
+                        [
+                            {
+                                "t": "verticale"
+                            }
+                        ],
+                        [
+                            {
+                                "t": "horizontale"
+                            }
+                        ],
+                        [
+                            {
+                                "t": "inexistante"
+                            }
+                        ]
+                    ],
+                    "letters": [
+                        "A",
+                        "B",
+                        "C"
+                    ],
+                    "cols": 2
+                },
+                {
+                    "k": "q",
+                    "n": 3,
+                    "ty": "u",
+                    "p": "1",
+                    "e": [
+                        {
+                            "t": "La dérivée de "
+                        },
+                        {
+                            "m": "e^(3 x)"
+                        },
+                        {
+                            "t": " est :"
+                        }
+                    ],
+                    "a": [
+                        [
+                            {
+                                "m": "e^(3 x)"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "3 x e^(3 x-1)"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "3 e^(3 x)"
+                            }
+                        ]
+                    ],
+                    "letters": [
+                        "A",
+                        "B",
+                        "C"
+                    ],
+                    "cols": 2
+                },
+                {
+                    "k": "sec",
+                    "t": [
+                        {
+                            "t": "Partie B : étude d'une fonction"
+                        }
+                    ]
+                },
+                {
+                    "k": "grp",
+                    "h": [
+                        {
+                            "t": "Une fonction cubique"
+                        }
+                    ],
+                    "x": [
+                        {
+                            "t": "On considère la fonction "
+                        },
+                        {
+                            "m": "f"
+                        },
+                        {
+                            "t": " définie sur "
+                        },
+                        {
+                            "m": "RR"
+                        },
+                        {
+                            "t": " par "
+                        },
+                        {
+                            "m": "f(x)=x^(3) -3 x+1"
+                        },
+                        {
+                            "t": "."
+                        }
+                    ]
+                },
+                {
+                    "k": "q",
+                    "n": 4,
+                    "ty": "u",
+                    "p": "1",
+                    "e": [
+                        {
+                            "m": "f'(x)"
+                        },
+                        {
+                            "t": " vaut :"
+                        }
+                    ],
+                    "a": [
+                        [
+                            {
+                                "m": "3 x^(2) -3"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "3 x^(2) +1"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "x^(2) -3"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "3 x^(2) -3 x"
+                            }
+                        ]
+                    ],
+                    "letters": [
+                        "A",
+                        "B",
+                        "C",
+                        "D"
+                    ],
+                    "cols": 4
+                },
+                {
+                    "k": "q",
+                    "n": 5,
+                    "ty": "m",
+                    "p": "2",
+                    "e": [
+                        {
+                            "t": "Sur quels intervalles "
+                        },
+                        {
+                            "m": "f"
+                        },
+                        {
+                            "t": " est-elle croissante ?"
+                        }
+                    ],
+                    "a": [
+                        [
+                            {
+                                "m": "\\] - infinity thin \\; -1 \\]"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "RR"
+                            }
+                        ],
+                        [
+                            {
+                                "m": "\\[ 1 thin \\; + infinity \\["
+                            }
+                        ],
+                        [
+                            {
+                                "m": "\\[ -1 thin \\; 1 \\]"
+                            }
+                        ]
+                    ],
+                    "letters": [
+                        "A",
+                        "B",
+                        "C",
+                        "D"
+                    ],
+                    "cols": 2
+                },
+                {
+                    "k": "q",
+                    "n": 6,
+                    "ty": "o",
+                    "p": "3",
+                    "e": [
+                        {
+                            "t": "Dressez le tableau de variations de "
+                        },
+                        {
+                            "m": "f"
+                        },
+                        {
+                            "t": " en justifiant, puis donnez ses extremums locaux."
+                        }
+                    ],
+                    "a": [],
+                    "letters": [],
+                    "cols": 2,
+                    "l": 6,
+                    "steps": [
+                        "0",
+                        "0,5",
+                        "1",
+                        "1,5",
+                        "2",
+                        "2,5",
+                        "3"
+                    ]
+                }
+            ],
+            "key": [
+                {
+                    "q": 1,
+                    "a": [
+                        3,
+                        1,
+                        2,
+                        0
+                    ]
+                },
+                {
+                    "q": 3,
+                    "a": [
+                        1,
+                        0,
+                        2
+                    ]
+                },
+                {
+                    "q": 2,
+                    "a": [
+                        1,
+                        2,
+                        0
+                    ]
+                },
+                {
+                    "q": 4,
+                    "a": [
+                        0,
+                        3,
+                        2,
+                        1
+                    ]
+                },
+                {
+                    "q": 5,
+                    "a": [
+                        0,
+                        3,
+                        2,
+                        1
+                    ]
+                },
+                {
+                    "q": 6,
+                    "a": []
+                }
+            ]
+        }
+    ],
+    "unknownCommands": []
+}

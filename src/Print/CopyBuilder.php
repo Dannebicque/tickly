@@ -1,0 +1,240 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Print;
+
+use App\Entity\Exam;
+use App\Entity\Question;
+use App\Entity\Section;
+use App\Entity\SharedText;
+use App\Entity\SubjectItem;
+use App\Exam\AnswerSheet;
+use App\Exam\MultipleChoiceRule;
+use App\Exam\PaperTemplate;
+use App\Exam\QuestionType;
+use App\Twig\FormatExtension;
+use App\Typst\LatexToTypst;
+use Random\Engine\Xoshiro256StarStar;
+use Random\Randomizer;
+
+/**
+ * Prépare les données d'impression d'une épreuve : une entrée par copie,
+ * questions et réponses dans l'ordre propre à chaque copie.
+ *
+ * Le mélange est déterministe : il ne dépend que de la graine de l'épreuve et du
+ * numéro de copie. La copie 12 se reconstruit donc à l'identique pour la correction,
+ * sans rien stocker d'autre que la graine.
+ *
+ * Règles du mélange :
+ * - les parties (sections) restent dans l'ordre, les questions se mélangent à l'intérieur ;
+ * - un texte commun et ses questions rattachées bougent ensemble et gardent leur ordre ;
+ * - les réponses d'une question se mélangent entre elles.
+ */
+final readonly class CopyBuilder
+{
+    public const int DEFAULT_COPIES = 30;
+    public const int ID_DIGITS = 8;
+    private const string LETTERS = 'ABCDEFGHIJ';
+
+    public function __construct(private FormatExtension $format)
+    {
+    }
+
+    public static function copyCount(Exam $exam): int
+    {
+        return $exam->getSettings()->copies ?? self::DEFAULT_COPIES;
+    }
+
+    public static function copyNumber(int $copy): string
+    {
+        return str_pad((string) $copy, 4, '0', \STR_PAD_LEFT);
+    }
+
+    /**
+     * Données complètes lues par templates/typst/epreuve.typ.
+     *
+     * @param list<int>|null $copies numéros des copies à produire (toutes par défaut)
+     *
+     * @return array{exam: array<string, mixed>, copies: list<array{no: string, items: list<array<string, mixed>>, key: list<array{q: int, a: list<int>}>}>, unknownCommands: list<string>}
+     */
+    public function build(Exam $exam, ?array $copies = null): array
+    {
+        $converter = new LatexToTypst();
+        $copies ??= range(1, self::copyCount($exam));
+
+        $data = [];
+        foreach ($copies as $copy) {
+            $data[] = $this->copy($exam, $copy, $converter);
+        }
+
+        return [
+            'exam' => $this->header($exam),
+            'copies' => $data,
+            'unknownCommands' => $converter->unknownCommands(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function header(Exam $exam): array
+    {
+        $settings = $exam->getSettings();
+        $questions = $exam->getQuestions();
+        $hasType = static fn (QuestionType $type): bool => [] !== array_filter($questions, static fn (Question $q): bool => $q->getType() === $type);
+
+        return [
+            'title' => $exam->getTitle(),
+            'date' => null === $exam->getExamDate() ? '' : $this->format->frDate($exam->getExamDate()),
+            'code' => \sprintf('E%d', $exam->getId() ?? 0),
+            'totalPoints' => $this->format->frNumber($exam->getTotalPoints()),
+            'questionCount' => \count($questions),
+            'showPoints' => $settings->showPoints,
+            'large' => PaperTemplate::Large === $settings->template,
+            'digits' => self::ID_DIGITS,
+            'hasMultiple' => $hasType(QuestionType::Multiple),
+            'hasChoices' => $hasType(QuestionType::Single) || $hasType(QuestionType::Multiple),
+            'rules' => $this->rules($exam, $hasType(QuestionType::Single), $hasType(QuestionType::Multiple)),
+            'separate' => AnswerSheet::Separate === $settings->answerSheet,
+        ];
+    }
+
+    /** @return list<string> phrases de consigne sur le barème */
+    private function rules(Exam $exam, bool $hasSingle, bool $hasMultiple): array
+    {
+        $scoring = $exam->getScoring();
+        $rules = [];
+        if ($hasSingle) {
+            $rules[] = $scoring->singleWrongPenalty > 0
+                ? \sprintf('Question à une seule réponse : une mauvaise réponse retire %s point.', $this->format->frNumber($scoring->singleWrongPenalty))
+                : 'Question à une seule réponse : une mauvaise réponse ne retire pas de point.';
+        }
+        if ($hasMultiple) {
+            $rules[] = match ($scoring->multipleRule) {
+                MultipleChoiceRule::AllOrNothing => 'Question à plusieurs réponses : tous les points si toutes les cases sont justes, sinon 0.',
+                MultipleChoiceRule::Proportional => 'Question à plusieurs réponses : points au prorata des cases justes, cochées ou laissées vides.',
+                MultipleChoiceRule::PenaltyPerWrongBox => 'Question à plusieurs réponses : chaque case fausse retire des points, sans descendre sous 0.',
+            };
+        }
+
+        return $rules;
+    }
+
+    /** @return array{no: string, items: list<array<string, mixed>>, key: list<array{q: int, a: list<int>}>} */
+    private function copy(Exam $exam, int $copy, LatexToTypst $converter): array
+    {
+        $settings = $exam->getSettings();
+        $randomizer = new Randomizer(new Xoshiro256StarStar(hash('sha256', $exam->getShuffleSeed().'/'.$copy, true)));
+
+        $items = [];
+        $key = [];
+        $number = 0;
+        foreach ($this->parts($exam) as $units) {
+            if ($settings->shuffleQuestions && \count($units) > 1) {
+                $units = $randomizer->shuffleArray($units);
+            }
+            foreach (array_merge(...$units) as [$index, $item]) {
+                if ($item instanceof Section) {
+                    $items[] = ['k' => 'sec', 't' => $converter->segments($item->getTitle())];
+                } elseif ($item instanceof SharedText) {
+                    $items[] = ['k' => 'grp', 'h' => $converter->segments($item->getHeading()), 'x' => $converter->segments($item->getBody())];
+                } elseif ($item instanceof Question) {
+                    $order = array_keys($item->getAnswers()->getValues());
+                    if ($settings->shuffleAnswers && QuestionType::Open !== $item->getType()) {
+                        $order = $randomizer->shuffleArray($order);
+                    }
+                    $items[] = $this->question($item, ++$number, $order, $converter);
+                    $key[] = ['q' => $index, 'a' => array_values($order)];
+                }
+            }
+        }
+
+        return ['no' => self::copyNumber($copy), 'items' => $items, 'key' => $key];
+    }
+
+    /**
+     * Le sujet découpé en parties, chaque partie en blocs qui se déplacent d'un seul tenant.
+     * Chaque élément porte son numéro de question d'origine (0 hors question).
+     *
+     * @return list<list<list<array{int, SubjectItem}>>>
+     */
+    private function parts(Exam $exam): array
+    {
+        $parts = [[]];
+        $questionIndex = 0;
+        foreach ($exam->getItems() as $item) {
+            $index = $item instanceof Question ? ++$questionIndex : 0;
+            $current = \count($parts) - 1;
+            if ($item instanceof Section) {
+                // La section ouvre une nouvelle partie, dont elle reste le titre
+                $parts[] = [[[0, $item]]];
+                continue;
+            }
+            if ($item instanceof Question && $item->isGrouped() && [] !== $parts[$current]) {
+                $parts[$current][\count($parts[$current]) - 1][] = [$index, $item];
+                continue;
+            }
+            $parts[$current][] = [[$index, $item]];
+        }
+
+        // Le titre de section reste en tête : on le sort des blocs mélangés
+        $result = [];
+        foreach ($parts as $units) {
+            if ([] === $units) {
+                continue;
+            }
+            if ($units[0][0][1] instanceof Section) {
+                $result[] = [array_shift($units)];
+            }
+            if ([] !== $units) {
+                $result[] = $units;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param list<int> $order position d'origine de chaque réponse affichée
+     *
+     * @return array<string, mixed>
+     */
+    private function question(Question $question, int $number, array $order, LatexToTypst $converter): array
+    {
+        $answers = $question->getAnswers()->getValues();
+        $texts = array_map(static fn (int $i): string => $answers[$i]->getText(), $order);
+        $longest = [] === $texts ? 0 : max(array_map(static fn (string $t): int => mb_strlen($t), $texts));
+
+        $data = [
+            'k' => 'q',
+            'n' => $number,
+            'ty' => $question->getType()->value,
+            'p' => $this->format->frNumber($question->getPoints()),
+            'e' => $converter->segments($question->getStatement()),
+            'a' => array_map(static fn (string $t): array => $converter->segments($t), $texts),
+            'letters' => array_map(static fn (int $i): string => self::LETTERS[$i], array_keys($texts)),
+            'cols' => $longest <= 12 && \count($texts) >= 4 ? 4 : ($longest <= 32 ? 2 : 1),
+        ];
+        if (QuestionType::Open === $question->getType()) {
+            $data['l'] = $question->getLines() ?? 5;
+            $data['steps'] = array_map($this->format->frNumber(...), self::gradingSteps($question->getPoints()));
+        }
+
+        return $data;
+    }
+
+    /**
+     * Valeurs de la zone « Réservé à l'enseignant », comme dans l'éditeur (subject.js).
+     *
+     * @return list<float>
+     */
+    public static function gradingSteps(float $points): array
+    {
+        $increment = $points > 4 ? 1.0 : 0.5;
+        $steps = [];
+        for ($i = 0; $i * $increment <= $points + 1e-9; ++$i) {
+            $steps[] = $i * $increment;
+        }
+
+        return $steps;
+    }
+}

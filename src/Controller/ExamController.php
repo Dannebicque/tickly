@@ -6,10 +6,12 @@ namespace App\Controller;
 
 use App\Demo\DemoData;
 use App\Entity\Exam;
+use App\Entity\Question;
 use App\Entity\User;
 use App\Exam\ExamSlugger;
 use App\Exam\ExamStep;
 use App\Exam\InvalidSubjectException;
+use App\Exam\QuestionType;
 use App\Exam\SubjectMapper;
 use App\Form\ExamFormType;
 use App\Form\ImportFormType;
@@ -17,11 +19,13 @@ use App\Form\LayoutFormType;
 use App\Format\SubjectFormat;
 use App\Format\SubjectImporter;
 use App\Format\TicklyText;
+use App\Print\CopyBuilder;
+use App\Print\CopyGenerator;
 use App\Repository\ExamRepository;
-use App\Typst\TypstRenderer;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -34,8 +38,8 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 /**
  * Les épreuves d'un enseignant et les sept étapes d'une épreuve.
  *
- * Questions et mise en page sont enregistrées ; les étapes suivantes (impression,
- * scans, vérification, identification, notes) montrent encore des données d'exemple.
+ * Questions, mise en page et impression fonctionnent sur l'épreuve enregistrée ; les étapes
+ * suivantes (scans, vérification, identification, notes) montrent encore des données d'exemple.
  */
 #[Route('/epreuves')]
 final class ExamController extends AbstractController
@@ -45,6 +49,7 @@ final class ExamController extends AbstractController
         private readonly EntityManagerInterface $entityManager,
         private readonly SubjectMapper $subjectMapper,
         private readonly DemoData $demo,
+        private readonly CopyGenerator $copies,
     ) {
     }
 
@@ -160,6 +165,7 @@ final class ExamController extends AbstractController
         if ([] !== $exam->getQuestions()) {
             $exam->completeStep(ExamStep::Questions);
         }
+        $this->copies->discard($exam);
         $exam->touch();
         $this->entityManager->flush();
 
@@ -194,6 +200,7 @@ final class ExamController extends AbstractController
                     try {
                         $this->subjectMapper->replace($exam, $items);
                         $exam->completeStep(ExamStep::Questions);
+                        $this->copies->discard($exam);
                         $exam->touch();
                         $this->entityManager->flush();
                         $plural = $result->questionCount() > 1 ? 's' : '';
@@ -239,6 +246,7 @@ final class ExamController extends AbstractController
             if ([] !== $exam->getQuestions()) {
                 $exam->completeStep(ExamStep::Layout);
             }
+            $this->copies->discard($exam);
             $this->entityManager->flush();
             $this->addFlash('ok', 'Réglages enregistrés.');
 
@@ -252,28 +260,87 @@ final class ExamController extends AbstractController
     }
 
     #[Route('/{slug}/impression', name: 'app_exam_impression', methods: ['GET'])]
-    public function print(Request $request, #[CurrentUser] User $user, string $slug): Response
+    public function print(#[CurrentUser] User $user, string $slug): Response
     {
         $exam = $this->find($user, $slug);
+        $questions = $exam->getQuestions();
+        // Numéros des questions à cocher sans bonne réponse : à signaler avant d'imprimer
+        $withoutAnswer = [];
+        foreach ($questions as $i => $question) {
+            if (QuestionType::Open !== $question->getType() && !$question->hasCorrectAnswer()) {
+                $withoutAnswer[] = $i + 1;
+            }
+        }
 
         return $this->step($exam, ExamStep::Print, [
-            'generated' => $request->query->getBoolean('genere'),
-            'totalPoints' => $exam->getTotalPoints(),
+            'copyCount' => CopyBuilder::copyCount($exam),
+            'copiesReady' => null !== $this->copies->storedPdf($exam),
+            'typstAvailable' => $this->copies->isAvailable(),
+            'questionCount' => \count($questions),
+            'openCount' => \count(array_filter($questions, static fn (Question $q): bool => QuestionType::Open === $q->getType())),
+            'withoutAnswer' => $withoutAnswer,
         ]);
     }
 
-    /** Copie d'exemple rendue par Typst (maquette validée de templates/typst/copie.typ). */
-    #[Route('/{slug}/impression/copie-exemple.pdf', name: 'app_exam_sample_copy', methods: ['GET'])]
-    public function sampleCopy(#[CurrentUser] User $user, string $slug, TypstRenderer $renderer): Response
+    /** Génère toutes les copies et fige le sujet. */
+    #[Route('/{slug}/impression', name: 'app_exam_generate', methods: ['POST'])]
+    public function generate(Request $request, #[CurrentUser] User $user, string $slug): Response
     {
-        $this->find($user, $slug);
-        if (!$renderer->isAvailable()) {
+        $exam = $this->find($user, $slug);
+        $back = $this->redirectToRoute('app_exam_impression', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+
+        if (!$this->isCsrfTokenValid('generate-copies-'.$exam->getId(), $request->getPayload()->getString('_token'))) {
+            $this->addFlash('warn', 'La session a expiré. Cliquez à nouveau sur « Générer les copies ».');
+
+            return $back;
+        }
+        if ([] === $exam->getQuestions()) {
+            $this->addFlash('warn', 'Le sujet ne contient aucune question : écrivez-en au moins une avant de générer les copies.');
+
+            return $back;
+        }
+        if (!$this->copies->isAvailable()) {
             throw new ServiceUnavailableHttpException(null, 'Typst n\'est pas installé sur ce serveur : lancez Tickly avec Docker Compose.');
         }
 
-        return new Response($renderer->render('copie.typ'), Response::HTTP_OK, [
+        $this->copies->generate($exam);
+        $exam->completeStep(ExamStep::Print);
+        $this->entityManager->flush();
+
+        return $back;
+    }
+
+    /** Le PDF des copies générées, à imprimer. */
+    #[Route('/{slug}/impression/copies.pdf', name: 'app_exam_copies_pdf', methods: ['GET'])]
+    public function copiesPdf(#[CurrentUser] User $user, string $slug): Response
+    {
+        $exam = $this->find($user, $slug);
+        $path = $this->copies->storedPdf($exam)
+            ?? throw $this->createNotFoundException('Les copies ne sont pas générées, ou le sujet a changé depuis : générez-les à nouveau.');
+
+        return (new BinaryFileResponse($path, headers: ['Content-Type' => 'application/pdf']))
+            ->setContentDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, \sprintf('copies-%s.pdf', $exam->getSlug()));
+    }
+
+    /** La copie n° 1 telle qu'elle sera imprimée : pour vérifier avant de tout générer. */
+    #[Route('/{slug}/impression/copie-exemple.pdf', name: 'app_exam_sample_copy', methods: ['GET'])]
+    public function sampleCopy(#[CurrentUser] User $user, string $slug): Response
+    {
+        $exam = $this->find($user, $slug);
+        if (!$this->copies->isAvailable()) {
+            throw new ServiceUnavailableHttpException(null, 'Typst n\'est pas installé sur ce serveur : lancez Tickly avec Docker Compose.');
+        }
+        if ([] === $exam->getQuestions()) {
+            throw $this->createNotFoundException('Le sujet ne contient aucune question.');
+        }
+
+        // La graine est fixée dès l'aperçu : la copie n° 1 générée ensuite sera la même
+        $pdf = $this->copies->sample($exam);
+        $this->entityManager->flush();
+
+        return new Response($pdf, Response::HTTP_OK, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_INLINE, 'copie-exemple.pdf'),
+            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_INLINE, \sprintf('copie-1-%s.pdf', $exam->getSlug())),
         ]);
     }
 
@@ -369,7 +436,7 @@ final class ExamController extends AbstractController
             'step' => $step,
             'steps' => ExamStep::cases(),
             // Étapes pas encore branchées sur la base : données d'exemple, signalées à l'écran
-            'sampleData' => $step->index() > ExamStep::Layout->index(),
+            'sampleData' => $step->index() > ExamStep::Print->index(),
             'studentCount' => \count($this->demo->students()),
         ] + $parameters);
     }

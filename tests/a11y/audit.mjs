@@ -31,7 +31,7 @@ const PAGES = [
     '/design-system',
     ...STEPS.map((step) => `/epreuves/derivation/${step}`),
     '/epreuves/thermo/verification',
-    '/epreuves/derivation/impression?genere=1',
+    '/epreuves/thermo/impression',
     '/epreuves/derivation/identification?filtre=absents',
 ];
 

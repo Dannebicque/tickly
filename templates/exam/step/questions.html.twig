@@ -9,6 +9,10 @@
         </div>
     </twig:PageHead>
 
+    {% if exam.copiesGeneratedAt %}
+        <twig:Alert type="info"><p>Les copies ont été générées le {{ exam.copiesGeneratedAt|fr_date }}. Modifier le sujet les rendra obsolètes : il faudra les générer et les imprimer à nouveau.</p></twig:Alert>
+    {% endif %}
+
     {# Îlot Vue : liste du sujet, formulaire / texte / LaTeX, aperçu de la copie #}
     <div {{ vue_component('QuestionEditor', {
         subject: subject,

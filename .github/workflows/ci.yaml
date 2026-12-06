@@ -50,6 +50,12 @@ jobs:
           npm ci --no-audit --no-fund
       - name: Assets (nécessaires aux tests fonctionnels)
         run: npm run build
+      - name: Typst, même version que le Dockerfile (tests de génération des copies)
+        run: |
+          version=$(sed -n 's/^ARG TYPST_VERSION=//p' Dockerfile)
+          curl -fsSL "https://github.com/typst/typst/releases/download/v${version}/typst-x86_64-unknown-linux-musl.tar.xz" | tar -xJ -C /tmp
+          sudo mv /tmp/typst-x86_64-unknown-linux-musl/typst /usr/local/bin/typst
+          typst --version
       - name: Style PHP (PHP CS Fixer)
         run: vendor/bin/php-cs-fixer check --diff --show-progress=none
       - name: Style Twig (Twig CS Fixer)
@@ -153,5 +159,9 @@ jobs:
         run: |
           docker run --rm -v "$PWD/templates/typst:/typst" --entrypoint typst tickly-php:ci \
             compile --root /typst --input copie=0042 /typst/copie.typ /tmp/copie.pdf
+      - name: Compiler les copies d'une épreuve (epreuve.typ, données d'exemple)
+        run: |
+          docker run --rm -v "$PWD/templates/typst:/typst" --entrypoint typst tickly-php:ci \
+            compile --root /typst /typst/epreuve.typ /tmp/copies.pdf
       - name: Valider compose.yaml
         run: docker compose config --quiet

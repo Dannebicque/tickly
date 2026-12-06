@@ -58,6 +58,14 @@ class Exam
     #[Assert\Valid]
     private Scoring $scoring;
 
+    /** Graine du mélange des copies : fixée à la première génération, elle rend chaque copie reproductible. */
+    #[ORM\Column(nullable: true)]
+    private ?int $shuffleSeed = null;
+
+    /** Date de la dernière génération des copies ; null si jamais générées ou si le sujet a changé depuis. */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $copiesGeneratedAt = null;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -225,6 +233,46 @@ class Exam
     public function getScoring(): Scoring
     {
         return $this->scoring;
+    }
+
+    /** La graine du mélange, tirée au hasard la première fois puis conservée. */
+    public function getShuffleSeed(): int
+    {
+        return $this->shuffleSeed ??= random_int(1, 2_147_483_647);
+    }
+
+    public function setShuffleSeed(?int $seed): static
+    {
+        $this->shuffleSeed = $seed;
+
+        return $this;
+    }
+
+    public function getCopiesGeneratedAt(): ?\DateTimeImmutable
+    {
+        return $this->copiesGeneratedAt;
+    }
+
+    public function markCopiesGenerated(): static
+    {
+        $this->getShuffleSeed();
+        $this->copiesGeneratedAt = new \DateTimeImmutable();
+
+        return $this;
+    }
+
+    /**
+     * Le sujet ou la mise en page a changé : les copies déjà générées ne correspondent plus.
+     * La graine est gardée, pour que l'ordre des questions inchangées reste le même.
+     *
+     * @return bool true si des copies générées viennent d'être déclarées obsolètes
+     */
+    public function markCopiesOutdated(): bool
+    {
+        $wasGenerated = null !== $this->copiesGeneratedAt;
+        $this->copiesGeneratedAt = null;
+
+        return $wasGenerated;
     }
 
     public function getCreatedAt(): \DateTimeImmutable
