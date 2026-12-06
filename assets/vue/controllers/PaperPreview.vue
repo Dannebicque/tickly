@@ -19,8 +19,8 @@
         <div v-if="head" class="paper__id">
             <div>
                 <div style="margin-bottom: 3px">N° étudiant</div>
-                <div class="paper__id-grid">
-                    <span v-for="k in 80" :key="k">{{ Math.floor((k - 1) / 8) }}</span>
+                <div class="paper__id-grid" :style="{ gridTemplateColumns: `repeat(${digits}, auto)` }">
+                    <span v-for="k in digits * 10" :key="k">{{ Math.floor((k - 1) / digits) }}</span>
                 </div>
             </div>
             <div>
@@ -100,6 +100,7 @@ const props = defineProps({
     annotated: { type: Boolean, default: false },
     interactive: { type: Boolean, default: false },
     listen: { type: Boolean, default: false },
+    digits: { type: Number, default: 8 },
 });
 
 const layout = reactive({ big: false, showPoints: true });
@@ -113,7 +114,7 @@ const ariaLabel = computed(() => {
         return "Aperçu d'une copie annotée : note 13,25 sur 20 en haut, réponses attendues entourées en vert, réponses fausses marquées d'une croix rouge, points par question dans la marge";
     }
     if (props.head) {
-        return "Aperçu de la première page : marqueurs aux coins, QR code, grille d'identifiant à 8 chiffres, nom et prénom, puis les questions";
+        return `Aperçu de la première page : marqueurs aux coins, QR code, grille d'identifiant à ${props.digits} chiffres, nom et prénom, puis les questions`;
     }
     return 'Aperçu de la copie imprimée';
 });

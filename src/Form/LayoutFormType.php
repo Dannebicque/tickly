@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Form;
 
 use App\Entity\Exam;
+use App\Entity\ExamSettings;
 use App\Exam\AnswerSheet;
 use App\Exam\FinalGrade;
 use App\Exam\MultipleChoiceRule;
@@ -45,6 +46,14 @@ final class LayoutFormType extends AbstractType
                 'required' => false,
                 'invalid_message' => 'Indiquez un nombre entier de copies.',
                 'attr' => ['min' => 1, 'max' => 2000, 'inputmode' => 'numeric'],
+            ])
+            ->add('idDigits', IntegerType::class, [
+                'property_path' => 'settings.idDigits',
+                'label' => 'Chiffres du numéro d\'élève',
+                'help' => 'De 4 à 12, comme les numéros de vos élèves (8 par défaut). Les copies déjà imprimées gardent l\'ancien nombre.',
+                'invalid_message' => 'Indiquez un nombre entier de chiffres.',
+                'attr' => ['min' => ExamSettings::MIN_ID_DIGITS, 'max' => ExamSettings::MAX_ID_DIGITS, 'inputmode' => 'numeric'],
+                'row_attr' => ['class' => 'field--narrow'],
             ])
             ->add('answerSheet', EnumType::class, ['property_path' => 'settings.answerSheet'] + $enum(AnswerSheet::class, 'Feuille réponse', true))
             ->add('template', EnumType::class, ['property_path' => 'settings.template'] + $enum(PaperTemplate::class, 'Gabarit', true))

@@ -20,6 +20,7 @@
                     <label class="option">{{ form_widget(form.shuffleAnswers) }}<span><b>{{ form.shuffleAnswers.vars.label }}</b></span></label>
                 </fieldset>
                 {{ form_row(form.copies, {help: '30 par défaut. Se règle aussi au moment de générer les copies, à l\'étape Impression.', row_attr: {class: 'field--narrow'}}) }}
+                {{ form_row(form.idDigits) }}
             </div>
             <div class="card" style="margin-bottom: 16px">
                 {% for name in ['answerSheet', 'template'] %}
@@ -39,7 +40,6 @@
                 {{ form_row(form.multipleRule) }}
                 {{ form_row(form.singleWrongPenalty) }}
                 {{ form_row(form.finalGrade) }}
-                <p class="note">Identifiant élève : 8 chiffres, réglage de l'établissement.</p>
             </div>
             <div class="row" style="margin-top: 16px">
                 <button class="btn btn--primary" type="submit">Enregistrer les réglages</button>
@@ -48,7 +48,7 @@
 
         <div class="sticky">
             <h2 style="font-size: var(--text-base); margin-bottom: 10px">Première page d'une copie</h2>
-            <div {{ vue_component('PaperPreview', {items: subject, examTitle: exam.title, head: true, listen: true}) }}></div>
+            <div {{ vue_component('PaperPreview', {items: subject, examTitle: exam.title, head: true, listen: true, digits: exam.settings.idDigits}) }}></div>
         </div>
     </div>
 

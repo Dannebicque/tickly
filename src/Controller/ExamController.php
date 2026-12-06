@@ -475,7 +475,7 @@ final class ExamController extends AbstractController
         $value = ReviewCases::validValue($case, $payload['value'] ?? null);
         if (null === $value) {
             return new JsonResponse(['error' => 'id' === $case['type']
-                ? \sprintf('Le numéro d\'élève compte %d chiffres.', CopyBuilder::ID_DIGITS)
+                ? \sprintf('Le numéro d\'élève compte %d chiffres.', $case['digits'])
                 : 'Décision non valable pour ce point.'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
@@ -539,6 +539,11 @@ final class ExamController extends AbstractController
             'filter' => $filter,
             'copies' => $visible,
             'absences' => $exam->getAbsences(),
+            // Élèves dont le numéro n'a pas le nombre de chiffres imprimé sur les copies : jamais reconnus
+            'otherDigits' => \count(array_filter(
+                $exam->getStudentList()?->getStudents()->toArray() ?? [],
+                static fn ($s): bool => null !== $s->getNumber() && \strlen($s->getNumber()) !== $exam->getSettings()->idDigits,
+            )),
             'counts' => [
                 'tout' => \count($identification->copies),
                 'a-regler' => $identification->pendingCount(),

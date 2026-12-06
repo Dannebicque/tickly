@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Roster;
 
-use App\Print\CopyBuilder;
+use App\Entity\ExamSettings;
 
 /**
  * Lit une liste d'élèves exportée d'un tableur ou d'un logiciel de vie scolaire (CSV, ou cellules collées).
@@ -92,8 +92,8 @@ final class RosterParser
                 $errors[] = \sprintf('Ligne %d : le nom manque.', $line);
                 continue;
             }
-            if (null !== $number && 1 !== preg_match('/^\d{'.CopyBuilder::ID_DIGITS.'}$/', $number)) {
-                $errors[] = \sprintf('Ligne %d : le numéro « %s » de %s doit compter %d chiffres, comme sur la copie.', $line, $number, trim($firstName.' '.$lastName), CopyBuilder::ID_DIGITS);
+            if (null !== $number && 1 !== preg_match('/^\d{'.ExamSettings::MIN_ID_DIGITS.','.ExamSettings::MAX_ID_DIGITS.'}$/', $number)) {
+                $errors[] = \sprintf('Ligne %d : le numéro « %s » de %s doit compter de %d à %d chiffres.', $line, $number, trim($firstName.' '.$lastName), ExamSettings::MIN_ID_DIGITS, ExamSettings::MAX_ID_DIGITS);
             } elseif (null !== $number && isset($seen[$number])) {
                 $errors[] = \sprintf('Ligne %d : le numéro %s est déjà celui de la ligne %d.', $line, $number, $seen[$number]);
             } elseif (null !== $number) {
@@ -111,6 +111,11 @@ final class RosterParser
         }
 
         $warnings = [];
+        $lengths = array_unique(array_map('strlen', array_keys($seen)));
+        sort($lengths);
+        if (\count($lengths) > 1) {
+            $warnings[] = \sprintf('Les numéros n\'ont pas tous le même nombre de chiffres (%s) : une copie n\'en imprime qu\'un.', implode(', ', $lengths));
+        }
         if (!\in_array(RosterColumn::Number, $columns, true)) {
             $warnings[] = 'Aucune colonne de numéros : les copies seront rattachées aux élèves à la main.';
         } else {

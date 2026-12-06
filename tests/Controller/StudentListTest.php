@@ -81,7 +81,7 @@ final class StudentListTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(422);
         self::assertSelectorTextContains('title', 'Erreur');
-        self::assertSelectorTextContains('[role=alert]', 'Ligne 2 : le numéro « 123 » de Noah Petit doit compter 8 chiffres');
+        self::assertSelectorTextContains('[role=alert]', 'Ligne 2 : le numéro « 123 » de Noah Petit doit compter de 4 à 12 chiffres');
         self::assertSelectorNotExists('#preview-title');
         self::assertSame([], $this->lists($teacher));
     }

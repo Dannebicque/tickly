@@ -91,6 +91,35 @@ final class PrintTest extends WebTestCase
         self::assertSame($seed, $exam->getShuffleSeed(), 'La graine est conservée.');
     }
 
+    public function testIdGridFollowsTheDigitsSetting(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
+        if (!static::getContainer()->get(CopyGenerator::class)->isAvailable()) {
+            self::markTestSkipped('Typst n\'est pas installé (TYPST_BIN).');
+        }
+        $client->request('GET', '/epreuves/derivation/mise-en-page');
+        $client->submitForm('Enregistrer les réglages', ['layout_form[idDigits]' => '12']);
+        $client->request('GET', '/epreuves/derivation/impression');
+        $client->submitForm('Générer les copies', ['generate_copies_form[copies]' => '1']);
+
+        $layoutPath = static::getContainer()->get(CopyGenerator::class)->storedLayout($this->exam($teacher, 'derivation'));
+        self::assertNotNull($layoutPath);
+        $layout = json_decode((string) file_get_contents($layoutPath), true, flags: \JSON_THROW_ON_ERROR);
+        $grid = array_filter($layout['boxes'], static fn (array $b): bool => 'id' === $b['kind']);
+        self::assertCount(120, $grid);
+        self::assertSame(11, max(array_column($grid, 'digit')));
+    }
+
+    public function testDigitsSettingIsBounded(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true);
+        $client->request('GET', '/epreuves/derivation/mise-en-page');
+        $client->submitForm('Enregistrer les réglages', ['layout_form[idDigits]' => '3']);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.form-summary', 'Le numéro d\'élève compte de 4 à 12 chiffres.');
+    }
+
     public function testGenerateDownloadAndOutdate(): void
     {
         $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);

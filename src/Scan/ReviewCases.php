@@ -6,7 +6,6 @@ namespace App\Scan;
 
 use App\Entity\ScanFile;
 use App\Entity\ScanPage;
-use App\Print\CopyBuilder;
 
 /**
  * Les points à trancher à l'écran de vérification, construits à partir des pages lues.
@@ -67,7 +66,7 @@ final class ReviewCases
         return match ($case['type']) {
             'box' => \is_bool($value) ? [$value] : null,
             'several' => null === $value || (\is_int($value) && \in_array($value, $case['answers'], true)) ? [$value] : null,
-            'id' => \is_string($value) && 1 === preg_match('/^\d{'.CopyBuilder::ID_DIGITS.'}$/', $value) ? [$value] : null,
+            'id' => \is_string($value) && 1 === preg_match('/^\d{'.(int) ($case['digits'] ?? 0).'}$/', $value) ? [$value] : null,
             default => null,
         };
     }
@@ -131,6 +130,8 @@ final class ReviewCases
             $cases[] = self::make($page, 'id', $common + [
                 'type' => 'id',
                 'read' => self::partialNumber($grid),
+                // Nombre de chiffres de la grille imprimée (réglage de l'épreuve au moment de l'impression)
+                'digits' => \count(array_unique(array_map(static fn (array $b): int => (int) ($b['digit'] ?? 0), $grid))),
             ], $grid, array_filter($grid, static fn (array $b): bool => 'empty' !== ($b['state'] ?? 'empty')), above: 10.0);
         }
 

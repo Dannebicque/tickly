@@ -22,7 +22,7 @@
             decideUrl: path('app_exam_verification_decide', {slug: exam.slug}),
             csrfToken: csrf_token('verification-' ~ exam.id),
             identificationUrl: path('app_exam_identification', {slug: exam.slug}),
-            idDigits: constant('App\\Print\\CopyBuilder::ID_DIGITS'),
+            idDigits: exam.settings.idDigits,
         }) }}>
             <p class="note">Chargement de la file de vérification…</p>
         </div>
