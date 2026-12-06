@@ -1,0 +1,73 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Copie {{ identity.copy }} – Identification – {{ exam.title }}{% endblock %}
+
+{% block body %}
+    <div style="max-width: 760px">
+        <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+            <ol>
+                <li><a href="{{ path('app_exam_index') }}">Épreuves</a></li>
+                <li><a href="{{ path('app_exam_identification', {slug: exam.slug}) }}">{{ exam.title }} : identification</a></li>
+                <li aria-current="page">Copie {{ identity.copy }}</li>
+            </ol>
+        </nav>
+        <h1 tabindex="-1">Copie {{ identity.copy }} : quel élève ?</h1>
+        <p class="lead">
+            Numéro lu : <span class="tabular">{{ identity.read ?? 'illisible' }}</span>.
+            {% if identity.mode.value == 'conflict' %}
+                C'est le numéro de {{ identity.student.fullName }}, que désigne aussi une autre copie.
+            {% elseif identity.mode.value == 'unknown' %}
+                Aucun élève de la liste n'a ce numéro.
+            {% elseif identity.mode.value == 'missing' %}
+                Le numéro n'a pas pu être lu.
+            {% elseif identity.student %}
+                Associée à {{ identity.student.fullName }} ({{ identity.mode.label|lower }}).
+            {% else %}
+                Copie écartée.
+            {% endif %}
+        </p>
+
+        <figure style="margin: 20px 0">
+            {{ include('exam/_name_crop.html.twig', {sheet: sheet, copy: identity.copy, large: true}) }}
+            <figcaption class="note" style="margin-top: 4px">Nom écrit par l'élève sur la copie {{ identity.copy }}.</figcaption>
+        </figure>
+
+        {% set current = identity.mode.value in ['auto', 'manual'] ? identity.student.id : (identity.suggestions|keys|first ?: null) %}
+        <form method="post">
+            <input type="hidden" name="_token" value="{{ csrf_token('identification-' ~ exam.id) }}">
+            <input type="hidden" name="filtre" value="{{ filter }}">
+            <div class="field">
+                <label for="copy-student">Élève de la copie {{ identity.copy }}</label>
+                <select id="copy-student" name="student" aria-describedby="copy-student_help">
+                    {% if identity.suggestions is not empty %}
+                        <optgroup label="Proposés : sans copie, numéro proche">
+                            {% for id, s in identity.suggestions %}
+                                <option value="{{ id }}" {{ current == id ? 'selected' }}>{{ s.lastName }} {{ s.firstName }} ({{ s.number }})</option>
+                            {% endfor %}
+                        </optgroup>
+                    {% endif %}
+                    <optgroup label="Élèves sans copie">
+                        {% for id, s in identification.withoutCopy|filter((s, id) => id not in identity.suggestions|keys) %}
+                            <option value="{{ id }}" {{ current == id ? 'selected' }}>{{ s.lastName }} {{ s.firstName }}{{ s.number ? ' (' ~ s.number ~ ')' }}</option>
+                        {% endfor %}
+                    </optgroup>
+                    <optgroup label="Élèves qui ont déjà une copie">
+                        {% for s in exam.studentList.students|filter(s => s.id not in identification.withoutCopy|keys) %}
+                            {% set other = identification.copyOf(s.id) %}
+                            <option value="{{ s.id }}" {{ current == s.id ? 'selected' }}>{{ s.lastName }} {{ s.firstName }}{{ other and other != identity.copy ? ' (copie ' ~ other ~ ')' }}</option>
+                        {% endfor %}
+                    </optgroup>
+                    <optgroup label="Autre choix">
+                        {% if identity.mode.value in ['manual', 'ignored'] %}<option value="auto">Revenir au numéro lu</option>{% endif %}
+                        <option value="ignore" {{ identity.mode.value == 'ignored' ? 'selected' }}>Écarter la copie (aucun élève)</option>
+                    </optgroup>
+                </select>
+                <p id="copy-student_help" class="hint">Si vous choisissez un élève qui a déjà une copie, son autre copie sera signalée à régler.</p>
+            </div>
+            <div class="row">
+                <button class="btn btn--primary" type="submit">Enregistrer</button>
+                <a class="btn" href="{{ path('app_exam_identification', {slug: exam.slug, filtre: filter ?: null}) }}">Annuler</a>
+            </div>
+        </form>
+    </div>
+{% endblock %}

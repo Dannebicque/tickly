@@ -13,13 +13,12 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *
  * Tout est déterministe (même graine à chaque appel) pour que les écrans et
  * les tests restent stables. Aucune logique métier ici : les étapes encore
- * sans données réelles (scans, vérification, identification, notes) s'en servent,
+ * sans données réelles (notes) s'en servent,
  * et le compte de démonstration en est rempli.
  *
  * @phpstan-type Answer array{t: string, ok: bool}
  * @phpstan-type SubjectItem array{k: 'sec'|'grp'|'q', t?: string, x?: string, ty?: 'u'|'m'|'o', p?: float, l?: int, g?: bool, e?: string, a?: list<Answer>}
  * @phpstan-type Student array{num: string, firstName: string, lastName: string, points: list<float>, total: float, grade: float, absent: bool}
- * @phpstan-type Copy array{number: string, student: Student, mode: 'auto'|'manual'|'check'|'conflict', handwriting: string, read?: string}
  */
 final class DemoData
 {
@@ -93,8 +92,12 @@ final class DemoData
 
     /**
      * Pages lues de l'épreuve « derivation », comme les renvoie le lecteur (scanner/tickly_scanner),
-     * avec des points à vérifier : l'écran Vérification du compte de démonstration n'est pas vide.
-     * Pas d'image de page : l'écran l'indique à la place de l'extrait.
+     * avec des points à vérifier : les écrans Vérification et Identification du compte de démonstration
+     * ne sont pas vides. Pas d'image de page : les écrans l'indiquent à la place de l'extrait.
+     *
+     * Une page d'identification par copie présente : la copie 12 et la copie 44 portent le numéro de
+     * Gabriel Durand (Rose Roux, à un chiffre près, n'a pas de copie), la colonne 5 du numéro de la
+     * copie 31 (Noah Petit) est vide ; un élève est absent.
      *
      * @return list<array<string, mixed>>
      */
@@ -120,10 +123,24 @@ final class DemoData
 
             return $boxes;
         };
-        $page = static fn (int $filePage, int $copy, int $number, array $boxes, array $review): array => [
+        $page = static fn (int $filePage, int $copy, int $number, array $boxes, array $review, ?string $studentNumber = null): array => [
             'filePage' => $filePage, 'status' => 'ok', 'copy' => $copy, 'page' => $number, 'confidence' => [] === $review ? 1.0 : 0.2,
-            'boxes' => $boxes, 'review' => $review, 'studentNumber' => null,
+            'boxes' => $boxes, 'review' => $review, 'studentNumber' => $studentNumber,
         ];
+
+        $named = ['22134087', '22134229', '22134223'];
+        $present = array_values(array_filter($this->students(), static fn (array $s): bool => !$s['absent'] && !\in_array($s['num'], $named, true)));
+        $identities = [12 => '22134223', 44 => '22134223'];
+        foreach (range(1, 51) as $copy) {
+            if (!isset($identities[$copy]) && 31 !== $copy) {
+                $identities[$copy] = array_shift($present)['num'] ?? throw new \LogicException('Élèves factices trop peu nombreux.');
+            }
+        }
+        ksort($identities);
+        $idPages = [];
+        foreach ($identities as $copy => $number) {
+            $idPages[] = $page(6 + \count($idPages), $copy, 1, $grid($number), [], $number);
+        }
 
         return [
             $page(1, 17, 3, $answers(5, 120, [0.0, 0.24, 0.0, 0.0]), [['reason' => 'doubtful', 'kind' => 'answer', 'question' => 5, 'answer' => 1]]),
@@ -131,6 +148,7 @@ final class DemoData
             $page(3, 31, 1, $grid('2213?087'), [['reason' => 'id-missing', 'kind' => 'id', 'digit' => 4]]),
             $page(4, 34, 3, $answers(4, 90, [0.19, 0.0, 0.66], 'm'), [['reason' => 'doubtful', 'kind' => 'answer', 'question' => 4, 'answer' => 0]]),
             $page(5, 40, 3, $answers(2, 75, [0.0, 0.88, 0.0, 0.0]), []),
+            ...$idPages,
         ];
     }
 
@@ -191,53 +209,6 @@ final class DemoData
     }
 
     /**
-     * Copies scannées rapprochées des élèves (écran Identification).
-     *
-     * @return list<Copy>
-     */
-    public function copies(): array
-    {
-        $present = array_values(array_filter(
-            $this->students(),
-            static fn (array $s): bool => !$s['absent'] && !('Rose' === $s['firstName'] && 'Roux' === $s['lastName']),
-        ));
-
-        $copies = [];
-        foreach ($present as $k => $student) {
-            $copies[] = [
-                'number' => str_pad((string) ($k + 1), 4, '0', \STR_PAD_LEFT),
-                'student' => $student,
-                'mode' => 'auto',
-                'handwriting' => (0 === mb_strlen($student['firstName']) % 3 ? mb_substr($student['firstName'], 0, 1).'. ' : $student['firstName'].' ').$student['lastName'],
-            ];
-        }
-
-        // Noah Petit (numéro ambigu) porte la copie 0031, Gabriel Durand la copie 0012
-        $copies = $this->giveCopy($copies, '0031', '22134087');
-        $copies = $this->giveCopy($copies, '0012', '22134223');
-        foreach ($copies as $i => $copy) {
-            if ('0031' === $copy['number']) {
-                $copies[$i]['mode'] = 'check';
-                $copies[$i]['handwriting'] = 'N. Petit';
-            }
-        }
-
-        $gabriel = $this->student('Gabriel', 'Durand');
-        $copies[] = ['number' => '0044', 'student' => $gabriel, 'mode' => 'conflict', 'handwriting' => 'Rose Roux', 'read' => '22134223'];
-        usort($copies, static fn (array $a, array $b): int => $a['number'] <=> $b['number']);
-
-        return $copies;
-    }
-
-    /** @return list<Student> */
-    public function absentStudents(): array
-    {
-        $withCopy = array_map(static fn (array $c): string => $c['student']['num'], $this->copies());
-
-        return array_values(array_filter($this->students(), static fn (array $s): bool => !\in_array($s['num'], $withCopy, true)));
-    }
-
-    /**
      * Statistiques de l'écran Notes.
      *
      * @return array{mean: float, median: float, min: float, max: float, count: int, histogram: list<int>, success: list<float>}
@@ -269,43 +240,6 @@ final class DemoData
             'histogram' => $histogram,
             'success' => $success,
         ];
-    }
-
-    /**
-     * Échange les numéros de copie pour que l'élève $studentNum porte la copie $number.
-     *
-     * @param list<Copy> $copies
-     *
-     * @return list<Copy>
-     */
-    private function giveCopy(array $copies, string $number, string $studentNum): array
-    {
-        $from = $to = null;
-        foreach ($copies as $i => $copy) {
-            if ($copy['student']['num'] === $studentNum) {
-                $from = $i;
-            }
-            if ($copy['number'] === $number) {
-                $to = $i;
-            }
-        }
-        if (null !== $from && null !== $to) {
-            [$copies[$from]['number'], $copies[$to]['number']] = [$copies[$to]['number'], $copies[$from]['number']];
-        }
-
-        return $copies;
-    }
-
-    /** @return Student */
-    private function student(string $firstName, string $lastName): array
-    {
-        foreach ($this->students() as $s) {
-            if ($s['firstName'] === $firstName && $s['lastName'] === $lastName) {
-                return $s;
-            }
-        }
-
-        throw new \LogicException(\sprintf('Élève factice %s %s absent.', $firstName, $lastName));
     }
 
     /** @param callable(): float $random */

@@ -23,3 +23,7 @@
 /* Case concernée, entourée sur l'extrait du scan (coordonnées en mm) */
 .scan-mark { fill: none; stroke: var(--color-accent); stroke-width: 0.6; }
 .scan-crop svg image { image-rendering: auto; }
+/* Identification : nom écrit par l'élève, extrait de la page scannée */
+.name-crop { display: block; width: 220px; background: var(--paper-scan); border: 1px solid var(--color-line); border-radius: var(--radius-sm); overflow: hidden; color-scheme: light; }
+.name-crop svg { display: block; width: 100%; height: auto; }
+.name-crop--lg { width: 100%; max-width: 640px; border-radius: var(--radius); }

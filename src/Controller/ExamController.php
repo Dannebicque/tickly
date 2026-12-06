@@ -23,10 +23,15 @@ use App\Form\ScanUploadFormType;
 use App\Format\SubjectFormat;
 use App\Format\SubjectImporter;
 use App\Format\TicklyText;
+use App\Identification\CopyIdentity;
+use App\Identification\CopySheets;
+use App\Identification\ExamIdentifier;
+use App\Identification\IdentityMode;
 use App\Print\CopyBuilder;
 use App\Print\CopyGenerator;
 use App\Repository\ExamRepository;
 use App\Repository\ScanFileRepository;
+use App\Repository\StudentListRepository;
 use App\Scan\ReadScanFile;
 use App\Scan\ReviewCases;
 use App\Scan\ScanStorage;
@@ -49,8 +54,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 /**
  * Les épreuves d'un enseignant et les sept étapes d'une épreuve.
  *
- * Questions, mise en page, impression, scans et vérification fonctionnent sur l'épreuve enregistrée ;
- * les étapes suivantes (identification, notes) montrent encore des données d'exemple.
+ * Toutes les étapes fonctionnent sur l'épreuve enregistrée, sauf les notes, qui montrent encore des données d'exemple.
  */
 #[Route('/epreuves')]
 final class ExamController extends AbstractController
@@ -64,6 +68,7 @@ final class ExamController extends AbstractController
         private readonly ScanFileRepository $scanFiles,
         private readonly ScanStorage $scanStorage,
         private readonly MessageBusInterface $bus,
+        private readonly ExamIdentifier $identifier,
     ) {
     }
 
@@ -505,51 +510,41 @@ final class ExamController extends AbstractController
     }
 
     #[Route('/{slug}/identification', name: 'app_exam_identification', methods: ['GET'])]
-    public function identification(Request $request, #[CurrentUser] User $user, string $slug): Response
+    public function identification(Request $request, #[CurrentUser] User $user, string $slug, StudentListRepository $lists): Response
     {
         $exam = $this->find($user, $slug);
         $filter = $request->query->getString('filtre', 'tout');
-        if (!\in_array($filter, ['tout', 'controle', 'main', 'absents'], true)) {
+        if (!\in_array($filter, ['tout', 'a-regler', 'main', 'sans-copie'], true)) {
             $filter = 'tout';
         }
-        $resolved = $request->query->getBoolean('conflit-regle');
-
-        $copies = $this->demo->copies();
-        if ($resolved) {
-            foreach ($copies as $i => $copy) {
-                if ('conflict' === $copy['mode']) {
-                    $copies[$i]['mode'] = 'manual';
-                }
-            }
+        $result = $this->identifier->identify($exam);
+        if (null === $result) {
+            return $this->step($exam, ExamStep::Identification, [
+                'identification' => null,
+                'lists' => $lists->ownedBy($user)->getQuery()->getResult(),
+                'copyCount' => \count(CopySheets::of($this->scanFiles->findByExam($exam))),
+            ]);
         }
 
-        $absent = $this->demo->absentStudents();
-        if ($resolved) {
-            $absent = array_values(array_filter($absent, static fn (array $s): bool => '22134229' !== $s['num']));
-        }
-
-        $count = static fn (callable $keep): int => \count(array_filter($copies, $keep));
-        $counts = [
-            'tout' => \count($copies),
-            'controle' => $count(static fn (array $c): bool => 'auto' !== $c['mode']),
-            'main' => $count(static fn (array $c): bool => 'manual' === $c['mode']),
-            'absents' => \count($absent),
-        ];
-
-        $visible = match ($filter) {
-            'controle' => array_filter($copies, static fn (array $c): bool => 'auto' !== $c['mode']),
-            'main' => array_filter($copies, static fn (array $c): bool => 'manual' === $c['mode']),
-            default => $copies,
-        };
+        $identification = $result['identification'];
+        $visible = array_filter($identification->copies, static fn (CopyIdentity $c): bool => match ($filter) {
+            'a-regler' => $c->mode->needsAction(),
+            'main' => \in_array($c->mode, [IdentityMode::Manual, IdentityMode::Ignored], true),
+            default => true,
+        });
 
         return $this->step($exam, ExamStep::Identification, [
+            'identification' => $identification,
+            'sheets' => $result['sheets'],
             'filter' => $filter,
-            'resolved' => $resolved,
-            'copies' => array_values($visible),
-            'conflict' => $resolved ? null : array_values(array_filter($copies, static fn (array $c): bool => 'conflict' === $c['mode']))[0] ?? null,
-            'absent' => $absent,
-            'counts' => $counts,
-            'autoCount' => $count(static fn (array $c): bool => 'auto' === $c['mode']),
+            'copies' => $visible,
+            'absences' => $exam->getAbsences(),
+            'counts' => [
+                'tout' => \count($identification->copies),
+                'a-regler' => $identification->pendingCount(),
+                'main' => $identification->count(IdentityMode::Manual, IdentityMode::Ignored),
+                'sans-copie' => \count($identification->withoutCopy),
+            ],
         ]);
     }
 
@@ -576,6 +571,23 @@ final class ExamController extends AbstractController
             : $this->generateUrl('app_exam_scan_page_image', ['slug' => $exam->getSlug(), 'id' => $page->getId()]));
     }
 
+    /** @return array<string, int> pastilles de la ligne d'étapes : points à vérifier, copies à identifier */
+    private function pending(Exam $exam): array
+    {
+        if (!$exam->isDone(ExamStep::Scans)) {
+            return [];
+        }
+        $pending = [];
+        if (!$exam->isDone(ExamStep::Verification)) {
+            $pending['verification'] = ReviewCases::pendingCount($this->reviewCases($exam, $this->scanFiles->findByExam($exam)));
+        }
+        if (!$exam->isDone(ExamStep::Identification)) {
+            $pending['identification'] = ($this->identifier->identify($exam)['identification'] ?? null)?->pendingCount() ?? 0;
+        }
+
+        return array_filter($pending);
+    }
+
     private function scanFile(User $user, string $slug, int $id): ScanFile
     {
         $file = $this->scanFiles->find($id);
@@ -600,11 +612,9 @@ final class ExamController extends AbstractController
             'step' => $step,
             'steps' => ExamStep::cases(),
             // Étapes pas encore branchées sur la base : données d'exemple, signalées à l'écran
-            'sampleData' => $step->index() > ExamStep::Verification->index(),
+            'sampleData' => $step->index() > ExamStep::Identification->index(),
             // Pastilles de la ligne d'étapes : points à vérifier qui restent
-            'pending' => $exam->isDone(ExamStep::Scans) && !$exam->isDone(ExamStep::Verification)
-                ? ['verification' => ReviewCases::pendingCount($this->reviewCases($exam, $this->scanFiles->findByExam($exam)))]
-                : [],
+            'pending' => $this->pending($exam),
             'studentCount' => \count($this->demo->students()),
         ] + $parameters, new Response(status: $status));
     }

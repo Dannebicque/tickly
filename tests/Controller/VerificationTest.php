@@ -66,7 +66,7 @@ final class VerificationTest extends WebTestCase
         $cases = $this->props($client)['cases'];
         self::assertSame([false, null, '22134087', true], array_column($cases, 'decision'));
         self::assertSame([true, true, true, true], array_column($cases, 'decided'));
-        self::assertSelectorTextNotContains('.metro', 'points à traiter');
+        self::assertSelectorTextContains('.metro', 'Vérification , terminée');
     }
 
     public function testInvalidDecisionsAreRefused(): void

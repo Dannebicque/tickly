@@ -36,7 +36,10 @@ const PAGES = [
     ...STEPS.map((step) => `/epreuves/derivation/${step}`),
     '/epreuves/thermo/verification',
     '/epreuves/thermo/impression',
-    '/epreuves/derivation/identification?filtre=absents',
+    '/epreuves/derivation/identification?filtre=sans-copie',
+    '/epreuves/derivation/identification?filtre=a-regler',
+    '/epreuves/derivation/identification/copies/44',
+    '/epreuves/thermo/identification',
 ];
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});

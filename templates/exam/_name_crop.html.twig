@@ -1,0 +1,16 @@
+{#
+  Nom écrit par l'élève sur la copie : extrait de la page scannée (zone à gauche de la grille du numéro).
+  Paramètres : exam, sheet (CopySheets), copy (numéro de copie), large (booléen).
+  L'image est illisible par un lecteur d'écran : le numéro lu et l'élève associé restent en texte à côté.
+#}
+{% set page = sheet.page ?? null %}
+{% if page and page.image and sheet.region %}
+    {% set r = sheet.region %}
+    <span class="name-crop{{ large|default(false) ? ' name-crop--lg' }}">
+        <svg viewBox="{{ r.x }} {{ r.y }} {{ r.w }} {{ r.h }}" role="img" aria-label="Nom écrit sur la copie {{ copy }} (image)">
+            <image href="{{ path('app_exam_scan_page_image', {slug: exam.slug, id: page.id}) }}" x="0" y="0" width="210" height="297" preserveAspectRatio="none" />
+        </svg>
+    </span>
+{% else %}
+    <span class="note">Extrait indisponible</span>
+{% endif %}

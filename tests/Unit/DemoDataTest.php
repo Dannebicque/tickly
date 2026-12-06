@@ -33,13 +33,19 @@ final class DemoDataTest extends TestCase
 
     public function testIdentificationScenario(): void
     {
-        $demo = new DemoData();
-        $copies = array_column($demo->copies(), null, 'number');
+        $numbers = [];
+        foreach ((new DemoData())->scanPages() as $page) {
+            if (1 === $page['page']) {
+                $numbers[$page['copy']] = $page['studentNumber'];
+            }
+        }
 
-        self::assertSame('conflict', $copies['0044']['mode']);
-        self::assertSame('Gabriel', $copies['0012']['student']['firstName']);
-        self::assertSame('Noah', $copies['0031']['student']['firstName']);
-        self::assertCount(2, $demo->absentStudents());
+        self::assertCount(51, $numbers, 'Une page d\'identification par copie, de 1 à 51.');
+        self::assertSame('22134223', $numbers[12]);
+        self::assertSame('22134223', $numbers[44]);
+        self::assertNull($numbers[31], 'Numéro incomplet, à vérifier.');
+        self::assertNotContains('22134229', $numbers, 'Rose Roux n\'a pas de copie.');
+        self::assertCount(49, array_unique(array_filter($numbers)), '48 élèves reconnus et Gabriel Durand, deux fois.');
     }
 
     public function testSampleExamForTheDesignSystem(): void

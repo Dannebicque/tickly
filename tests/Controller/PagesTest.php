@@ -27,6 +27,7 @@ final class PagesTest extends WebTestCase
         yield 'importer des questions' => ['/epreuves/derivation/importer'];
         yield 'listes d\'élèves' => ['/eleves'];
         yield 'nouvelle liste d\'élèves' => ['/eleves/nouvelle'];
+        yield 'identification d\'une copie' => ['/epreuves/derivation/identification/copies/44'];
         yield 'compte' => ['/compte'];
         yield 'design system' => ['/design-system'];
         yield 'connexion' => ['/connexion'];
@@ -83,16 +84,5 @@ final class PagesTest extends WebTestCase
 
         self::assertSelectorTextContains('.metro a[aria-current="step"]', 'Scans');
         self::assertCount(4, $crawler->filter('.metro li.is-done'));
-    }
-
-    public function testIdentificationConflictCanBeResolved(): void
-    {
-        $client = self::createLoggedInClient(withDemo: true);
-        $client->request('GET', '/epreuves/derivation/identification');
-        self::assertSelectorTextContains('.conflict h2', '22134223');
-
-        $client->request('GET', '/epreuves/derivation/identification?conflit-regle=1');
-        self::assertSelectorNotExists('.conflict');
-        self::assertSelectorTextContains('[role="status"]', 'Rose Roux');
     }
 }

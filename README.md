@@ -3,7 +3,7 @@
 > Créer, imprimer et corriger des QCM papier depuis le navigateur.
 > Une alternative web, moderne et accessible à [Auto Multiple Choice](https://www.auto-multiple-choice.net/).
 
-**État : premières fonctions réelles.** Comptes, épreuves, éditeur de questions (enregistrement automatique, import AMC-TXT et GIFT, export texte), mise en page et barème sont enregistrés en base, et les copies PDF se génèrent (Typst, questions et réponses mélangées par copie, QR code par page). Les scans déposés sont lus en tâche de fond (Python + OpenCV) et les cases douteuses se tranchent à l'écran de vérification. Les listes d'élèves s'importent (CSV ou cellules collées) et se rattachent aux épreuves. Identification et notes affichent encore des données d'exemple ; le calcul des notes reste à écrire. Tickly est un nom de travail.
+**État : premières fonctions réelles.** Comptes, épreuves, éditeur de questions (enregistrement automatique, import AMC-TXT et GIFT, export texte), mise en page et barème sont enregistrés en base, et les copies PDF se génèrent (Typst, questions et réponses mélangées par copie, QR code par page). Les scans déposés sont lus en tâche de fond (Python + OpenCV) et les cases douteuses se tranchent à l'écran de vérification. Les listes d'élèves s'importent (CSV ou cellules collées) ; chaque copie est rapprochée d'un élève par le numéro coché, avec le nom écrit en extrait pour contrôler et régler les cas douteux. Les notes affichent encore des données d'exemple ; leur calcul reste à écrire. Tickly est un nom de travail.
 
 ## Vision
 
