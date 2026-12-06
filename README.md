@@ -44,6 +44,10 @@ make sh        # shell dans le conteneur PHP
 
 Sans Docker : PHP 8.4, Composer, Node 22 et le [binaire Typst 0.15.1](https://github.com/typst/typst/releases/tag/v0.15.1), puis `composer install`, `npm ci`, `npm run build` (ou `npm run dev` pour le rechargement à chaud) et `symfony serve` (ou `php -S 127.0.0.1:8000 -t public`).
 
+## Identité visuelle
+
+Logo « Repères », couleur encre violette, polices Figtree et Libertinus Serif : voir la [charte graphique](docs/charte-graphique.md). Fichiers du logo dans [`docs/brand/logo/`](docs/brand/logo/).
+
 ## Écrans
 
 | URL                                   | Écran                        | Technique                    |

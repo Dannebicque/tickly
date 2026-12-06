@@ -5,14 +5,20 @@
 {% block body %}
     <twig:PageHead title="Design system" lead="Jetons, composants et règles d'accessibilité de Tickly. Chaque bloc ci-dessous est le composant réel : modifiez assets/styles/ et cette page suit." />
 
-    <section class="stack" aria-labelledby="ds-colors">
+    <section class="stack" aria-labelledby="ds-brand">
+        <h2 id="ds-brand">Logo</h2>
+        <p class="note">Symbole « Repères » : les repères de lecture de la copie encadrent une coche. Repères en <code>--logo-frame</code>, coche en <code>--logo-tick</code> (encre en clair, surligneur en sombre). Règles complètes : <code>docs/charte-graphique.md</code>.</p>
+        <p class="brand" style="font-size: var(--text-2xl)"><twig:Logo /><span>Tickly</span></p>
+    </section>
+
+    <section class="stack" aria-labelledby="ds-colors" style="margin-top: 32px">
         <h2 id="ds-colors">Couleurs</h2>
         <p class="note">Chaque jeton a une valeur claire et une valeur sombre (<code>light-dark()</code>). Le bouton « Mode sombre » en haut force le thème ; sinon, le système décide.</p>
         <ul class="kpis">
             {% for token, usage in {
                 '--color-bg': 'Fond', '--color-panel': 'Panneau', '--color-ink': 'Texte', '--color-muted': 'Texte secondaire',
                 '--color-line': 'Bordures', '--color-accent': 'Ligne, actions', '--color-ok': 'Terminé, juste', '--color-warn': 'À vérifier',
-                '--color-err': 'Erreur', '--color-focus': 'Focus',
+                '--color-err': 'Erreur', '--color-focus': 'Focus', '--color-highlight': 'Surligneur',
             } %}
                 <li class="kpi">
                     <span aria-hidden="true" style="display: block; height: 36px; border-radius: 8px; border: 1px solid var(--color-line); background: var({{ token }}); margin-bottom: 8px"></span>
