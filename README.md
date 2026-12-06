@@ -26,13 +26,13 @@ cd tickly
 make install
 ```
 
-`make install` crée `.env.local`, construit l'image, démarre les conteneurs, installe les dépendances PHP et JS et prépare la base. Ouvrez ensuite <http://localhost:8000>. Le serveur Vite démarre en une minute environ au premier lancement (`make vite` pour le suivre) ; les pages chargent leurs scripts depuis <http://localhost:5173>.
+`make install` crée `.env.local`, construit l'image, démarre les conteneurs, installe les dépendances PHP et JS et prépare la base. Ouvrez ensuite <http://localhost:6600>. Le serveur Vite démarre en une minute environ au premier lancement (`make vite` pour le suivre) ; les pages chargent leurs scripts depuis <http://localhost:6601>.
 
 | Service    | Rôle                                                          |
 |------------|---------------------------------------------------------------|
 | `php`      | FrankenPHP (Caddy + PHP 8.4, Alpine) et Typst en version figée |
-| `node`     | Serveur Vite (Symfony Reprise) avec rechargement à chaud, port 5173 |
-| `database` | PostgreSQL 17 (prêt, pas encore utilisé par les maquettes)    |
+| `node`     | Serveur Vite (Symfony Reprise) avec rechargement à chaud, port 6601 |
+| `database` | PostgreSQL 17, port 6602 sur la machine (pas encore utilisé par les maquettes) |
 
 ## Développement
 
@@ -54,23 +54,39 @@ make install
 | `make build`      | Reconstruit les images de zéro (`--pull --no-cache`)               |
 | `make doctor`     | Diagnostique Docker, l'horloge, le disque, le réseau et les ports  |
 
+**Ports par défaut** : 6600 (application), 6601 (Vite), 6602 (PostgreSQL, pour un client SQL : utilisateur, mot de passe et base `tickly`).
+
 **Réglages locaux** : `.env.local` (copié depuis [`.env.local.dist`](.env.local.dist), non versionné) change les ports, Xdebug ou la base. Le Makefile le passe à Docker Compose.
 
 **Accessibilité** : `make a11y` lance Playwright dans un conteneur (`mcr.microsoft.com/playwright`, même version que le paquet npm) en réseau `host`. Sous Docker Desktop (macOS, Windows), activez *Settings › Resources › Network › Enable host networking*, ou utilisez `make a11y-host` avec Node et Playwright installés sur la machine (`npx playwright install chromium`).
 
-**Sans Docker** : PHP 8.4, Composer, Node 22, PostgreSQL et le [binaire Typst 0.15.1](https://github.com/typst/typst/releases/tag/v0.15.1). Ajoutez `NO_DOCKER=1` aux commandes : `make vendor node_modules NO_DOCKER=1`, `make qa NO_DOCKER=1`. Lancez le serveur avec `symfony serve` (ou `php -S 127.0.0.1:8000 -t public`) et `npm run dev`.
+**Sans Docker** : PHP 8.4, Composer, Node 22, PostgreSQL et le [binaire Typst 0.15.1](https://github.com/typst/typst/releases/tag/v0.15.1). Ajoutez `NO_DOCKER=1` aux commandes : `make vendor node_modules NO_DOCKER=1`, `make qa NO_DOCKER=1`. Lancez le serveur avec `symfony serve` (ou `php -S 127.0.0.1:6600 -t public`) et `npm run dev`.
 
 ## Dépannage
 
 Commencez par `make doctor` : il vérifie Docker, l'horloge, le disque, l'accès aux dépôts et les ports, et propose un remède pour chaque point.
 
-**« At least one invalid signature was encountered » pendant un build** (apt, dans une image Debian). L'image PHP de Tickly est sur Alpine et n'utilise plus apt, mais l'erreur peut revenir avec d'autres images. Causes, de la plus probable à la moins probable :
+**Le disque de Docker est plein.** Symptômes : `make up` échoue avec « dependency database failed to start », et `docker compose logs database` montre « No space left on device » ; ou bien le build échoue sur « At least one invalid signature was encountered ». `make doctor` affiche l'espace libre. Remède :
 
-1. **Docker Desktop trop ancien** (Engine avant 25, soit avant 2024) : son filtre seccomp ne connaît pas des appels système récents, gpgv échoue et apt l'annonce comme une signature invalide. Si `docker run --rm --security-opt seccomp=unconfined debian:bookworm-slim apt-get update` passe alors que la même commande sans l'option échoue, c'est cela : mettez Docker Desktop à jour.
-2. **Le disque de Docker est plein** : `docker system df`, puis `docker builder prune -af` et `docker image prune -af`, puis `make build`.
+```bash
+docker system df            # ce qui occupe la place
+docker builder prune -af    # cache de build
+docker image prune -af      # images non utilisées
+docker volume prune         # volumes orphelins : lisez la liste avant de confirmer
+make reset && make up
+```
+
+`docker volume prune` supprime aussi les volumes d'autres projets dont les conteneurs sont arrêtés (leurs bases de données comprises). Si la place manque toujours, agrandissez le disque virtuel : Docker Desktop › *Settings › Resources › Advanced › Virtual disk limit*.
+
+**La base ne démarre pas pour une autre raison** : `docker compose logs database` donne la cause. `make reset` supprime les conteneurs et le volume de la base (vide pour l'instant), puis `make up` repart de zéro.
+
+**« At least one invalid signature was encountered » pendant un build** (apt, dans une image Debian). L'image PHP de Tickly est sur Alpine et n'utilise plus apt, mais l'erreur peut revenir avec d'autres images. Causes possibles :
+
+1. **Le disque de Docker est plein** : voir ci-dessus.
+2. **Docker Desktop trop ancien** (Engine avant 25, soit avant 2024) : son filtre seccomp ne connaît pas des appels système récents, gpgv échoue et apt l'annonce comme une signature invalide. Si `docker run --rm --security-opt seccomp=unconfined debian:bookworm-slim apt-get update` passe alors que la même commande sans l'option échoue, c'est cela : mettez Docker Desktop à jour.
 3. **L'horloge est décalée** (machine ou machine virtuelle de Docker) : activez le réglage automatique de la date et de l'heure, redémarrez Docker Desktop, puis `make build`. Attention : les conteneurs affichent l'heure UTC, une heure d'écart avec Paris en hiver (deux en été) est normale. `make doctor` compare les horloges en UTC.
 
-**Le port 8000 ou 5173 est déjà pris** : changez `HTTP_PORT` ou `VITE_PORT` dans `.env.local`, puis `make restart`.
+**« port is already allocated » ou « address already in use »** : un autre programme occupe 6600, 6601 ou 6602. `make doctor` dit lequel ; changez `HTTP_PORT`, `VITE_PORT` ou `DB_PORT` dans `.env.local`, puis `make restart`.
 
 **La page s'affiche sans style ni script** : le serveur Vite n'est pas prêt. `make vite` montre son avancement ; au premier démarrage il attend `vendor/` puis installe les paquets npm.
 

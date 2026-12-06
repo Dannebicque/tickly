@@ -2,8 +2,9 @@
 # Diagnostic de l'environnement de développement de Tickly : `make doctor`.
 # Ne modifie rien : il affiche ce qui va et ce qui coince, avec un remède.
 
-HTTP_PORT="${HTTP_PORT:-8000}"
-VITE_PORT="${VITE_PORT:-5173}"
+HTTP_PORT="${HTTP_PORT:-6600}"
+VITE_PORT="${VITE_PORT:-6601}"
+DB_PORT="${DB_PORT:-6602}"
 problems=0
 
 ok()   { printf '  \033[32m✓\033[0m %s\n' "$1"; }
@@ -67,9 +68,20 @@ if [ -n "$web_date" ]; then
 fi
 
 section 'Disque de Docker'
-# Un disque plein donne aussi l'erreur « invalid signature » au build.
+# Un disque plein donne « No space left on device » (Postgres ne démarre pas)
+# et aussi « At least one invalid signature was encountered » au build.
+free_kb=$(docker run --rm alpine:3 df -Pk / 2>/dev/null | awk 'NR == 2 {print $4}')
+if [ -n "$free_kb" ]; then
+    free_mb=$((free_kb / 1024))
+    if [ "$free_mb" -lt 3072 ]; then
+        warn "Disque de Docker presque plein : ${free_mb} Mo libres. Libérez de la place (ci-dessous) ou agrandissez le disque virtuel (Docker Desktop › Settings › Resources › Advanced)."
+    else
+        ok "Espace libre pour Docker : $((free_mb / 1024)) Go"
+    fi
+fi
 docker system df 2>/dev/null | sed 's/^/    /'
 info 'Pour libérer de la place : docker builder prune -af && docker image prune -af'
+info 'Volumes orphelins (lisez la liste avant de confirmer) : docker volume prune'
 
 section 'Gestionnaires de paquets dans un conteneur'
 if docker run --rm alpine:3 apk update >/dev/null 2>&1; then
@@ -96,11 +108,16 @@ for url in https://deb.debian.org https://github.com https://registry.npmjs.org 
 done
 
 section 'Ports'
-for port in "$HTTP_PORT" "$VITE_PORT"; do
-    owner=$(docker ps --format '{{.Names}} {{.Ports}}' | grep -E "[:.]$port->" | cut -d' ' -f1)
+for port in "$HTTP_PORT" "$VITE_PORT" "$DB_PORT"; do
+    owner=$(docker ps --format '{{.Names}} {{.Ports}}' | grep -E "[:.]$port->" | cut -d' ' -f1 | head -n 1)
     if [ -n "$owner" ]; then
-        ok "Port $port utilisé par le conteneur $owner"
-    elif (command -v nc >/dev/null 2>&1 && nc -z 127.0.0.1 "$port" 2>/dev/null); then
+        case "$owner" in
+            tickly-*) ok "Port $port utilisé par Tickly ($owner)" ;;
+            *) warn "Port $port pris par le conteneur $owner d'un autre projet : arrêtez-le ou changez le port dans .env.local." ;;
+        esac
+    elif command -v lsof >/dev/null 2>&1 && lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+        warn "Port $port pris par $(lsof -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | awk 'NR == 2 {print $1}') : changez-le dans .env.local."
+    elif command -v nc >/dev/null 2>&1 && nc -z 127.0.0.1 "$port" 2>/dev/null; then
         warn "Port $port déjà pris par un autre programme : changez-le dans .env.local."
     else
         ok "Port $port libre"

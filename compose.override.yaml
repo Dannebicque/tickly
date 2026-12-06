@@ -3,5 +3,6 @@ services:
 ###> doctrine/doctrine-bundle ###
   database:
     ports:
-      - "5432"
+      # PostgreSQL joignable depuis la machine (client SQL) sur localhost:6602
+      - "${DB_PORT:-6602}:5432"
 ###< doctrine/doctrine-bundle ###

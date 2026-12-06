@@ -2,7 +2,7 @@
  * Audit d'accessibilité automatique (axe-core, règles WCAG 2.0 / 2.1 / 2.2 A et AA)
  * de tous les écrans des maquettes, en thème clair puis en thème sombre.
  *
- *   BASE_URL=http://127.0.0.1:8000 npm run a11y
+ *   BASE_URL=http://127.0.0.1:6600 npm run a11y
  *
  * Un audit automatique ne couvre qu'une partie du RGAA : il complète les tests
  * manuels (clavier, lecteur d'écran), il ne les remplace pas.
@@ -10,7 +10,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { chromium } from 'playwright';
 
-const BASE_URL = process.env.BASE_URL ?? 'http://127.0.0.1:8000';
+const BASE_URL = process.env.BASE_URL ?? 'http://127.0.0.1:6600';
 const STEPS = ['questions', 'mise-en-page', 'impression', 'scans', 'verification', 'identification', 'notes'];
 const PAGES = [
     '/epreuves',
