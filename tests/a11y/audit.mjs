@@ -4,6 +4,9 @@
  *
  *   BASE_URL=http://127.0.0.1:6600 npm run a11y
  *
+ * Les écrans publics (connexion, inscription) sont audités sans compte, puis
+ * l'audit se connecte avec A11Y_EMAIL / A11Y_PASSWORD (compte créé par `make db`).
+ *
  * Un audit automatique ne couvre qu'une partie du RGAA : il complète les tests
  * manuels (clavier, lecteur d'écran), il ne les remplace pas.
  */
@@ -11,6 +14,9 @@ import AxeBuilder from '@axe-core/playwright';
 import { chromium } from 'playwright';
 
 const BASE_URL = process.env.BASE_URL ?? 'http://127.0.0.1:6600';
+const EMAIL = process.env.A11Y_EMAIL ?? 'demo@tickly.test';
+const PASSWORD = process.env.A11Y_PASSWORD ?? 'demonstration-tickly';
+const PUBLIC_PAGES = ['/connexion', '/inscription', '/inscription?erreurs=1'];
 const STEPS = ['questions', 'mise-en-page', 'impression', 'scans', 'verification', 'identification', 'notes'];
 const PAGES = [
     '/epreuves',
@@ -27,12 +33,37 @@ const PAGES = [
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 let failures = 0;
 
+/** Ouvre la page ; « ?erreurs=1 » envoie le formulaire vide pour auditer l'affichage des erreurs. */
+async function open(page, path) {
+    const [url, query] = path.split('?');
+    await page.goto(BASE_URL + url, { waitUntil: 'networkidle' });
+    if (query === 'erreurs=1') {
+        await page.locator('main form button[type="submit"]').click();
+        await page.waitForLoadState('networkidle');
+    }
+}
+
+async function logIn(page) {
+    await page.goto(`${BASE_URL}/connexion`, { waitUntil: 'networkidle' });
+    await page.getByLabel('Adresse e-mail').fill(EMAIL);
+    await page.getByLabel('Mot de passe').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Se connecter' }).click();
+    await page.waitForURL(`${BASE_URL}/epreuves`).catch(() => {
+        console.error(`Connexion impossible avec ${EMAIL} : créez le compte avec « make db ».`);
+        process.exit(1);
+    });
+}
+
 for (const colorScheme of ['light', 'dark']) {
     const context = await browser.newContext({ colorScheme, reducedMotion: 'reduce' });
     const page = await context.newPage();
 
-    for (const path of PAGES) {
-        await page.goto(BASE_URL + path, { waitUntil: 'networkidle' });
+    for (const path of [...PUBLIC_PAGES, 'connexion', ...PAGES]) {
+        if (path === 'connexion') {
+            await logIn(page);
+            continue;
+        }
+        await open(page, path);
         const { violations } = await new AxeBuilder({ page })
             .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
             // La barre de débogage Symfony n'existe qu'en développement

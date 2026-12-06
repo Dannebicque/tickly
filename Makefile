@@ -27,6 +27,10 @@ VITE_PORT ?= $(or $(shell sed -n 's/^VITE_PORT=//p' .env.local 2>/dev/null),6601
 DB_PORT   ?= $(or $(shell sed -n 's/^DB_PORT=//p' .env.local 2>/dev/null),6602)
 APP_URL   ?= http://localhost:$(HTTP_PORT)
 
+# Compte de démonstration créé par `make db` (développement seulement), utilisé par l'audit a11y
+DEMO_EMAIL    ?= demo@tickly.test
+DEMO_PASSWORD ?= demonstration-tickly
+
 # Image Playwright alignée sur la version du paquet npm (package-lock.json)
 PW_VERSION = $(shell sed -n '/"node_modules\/playwright"/,/"version"/s/.*"version": "\([^"]*\)".*/\1/p' package-lock.json)
 PW_IMAGE   = mcr.microsoft.com/playwright:v$(PW_VERSION)-noble
@@ -129,9 +133,10 @@ public/build/entrypoints.json:
 
 ##@ Base de données
 
-db: ## Crée la base et joue les migrations
+db: ## Crée la base, joue les migrations et crée le compte de démonstration
 	$(CONSOLE) doctrine:database:create --if-not-exists
 	$(CONSOLE) doctrine:migrations:migrate --no-interaction --allow-no-migration
+	$(CONSOLE) app:compte:creer $(DEMO_EMAIL) --nom="Compte de démonstration" --mot-de-passe="$(DEMO_PASSWORD)" --si-absent
 
 db-reset: ## Supprime et recrée la base
 	$(CONSOLE) doctrine:database:drop --force --if-exists
@@ -168,10 +173,11 @@ qa: cs lint stan test ## Vérifications de la CI : style, lint, PHPStan, tests
 
 a11y: ## Audit axe-core clair et sombre de la stack lancée (Playwright en Docker)
 	docker run --rm --network host --ipc host -v "$(CURDIR)":/app -w /app \
-		-e BASE_URL=$(APP_URL) $(PW_IMAGE) node tests/a11y/audit.mjs
+		-e BASE_URL=$(APP_URL) -e A11Y_EMAIL=$(DEMO_EMAIL) -e A11Y_PASSWORD=$(DEMO_PASSWORD) \
+		$(PW_IMAGE) node tests/a11y/audit.mjs
 
 a11y-host: ## Même audit avec Node et Playwright installés sur la machine
-	BASE_URL=$(APP_URL) npm run a11y
+	BASE_URL=$(APP_URL) A11Y_EMAIL=$(DEMO_EMAIL) A11Y_PASSWORD=$(DEMO_PASSWORD) npm run a11y
 
 copie: ## Génère var/copie-exemple.pdf avec Typst
 	$(CONSOLE) app:copie:rendre

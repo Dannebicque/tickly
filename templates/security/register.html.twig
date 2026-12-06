@@ -1,0 +1,23 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ form.vars.submitted and not form.vars.valid ? 'Erreur : ' }}Créer un compte{% endblock %}
+
+{% block body %}
+    <div class="auth">
+        <h1 tabindex="-1">Créer un compte</h1>
+        <p class="lead">Gratuit, sans carte bancaire. Vous écrivez votre première épreuve juste après.</p>
+
+        {{ include('form/_error_summary.html.twig') }}
+
+        {{ form_start(form, {attr: {class: 'auth__form', novalidate: 'novalidate'}}) }}
+            {{ form_row(form.displayName) }}
+            {{ form_row(form.email) }}
+            {{ form_row(form.plainPassword) }}
+            <div class="row" style="margin-top: var(--space-4)">
+                <button class="btn btn--primary" type="submit">Créer mon compte</button>
+            </div>
+        {{ form_end(form) }}
+
+        <p class="auth__switch">Déjà un compte ? <a href="{{ path('app_login') }}">Se connecter</a></p>
+    </div>
+{% endblock %}

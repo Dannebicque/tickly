@@ -1,0 +1,39 @@
+{#
+  Thème des formulaires Symfony aux règles de la charte :
+  libellé visible, aide et erreur sous le champ, liées par aria-describedby (ajouté par form_row),
+  « obligatoire » annoncé aux lecteurs d'écran, astérisque masqué.
+#}
+{% use 'form_div_layout.html.twig' %}
+
+{%- block form_row_render -%}
+    {%- set row_attr = row_attr|merge({class: (row_attr.class|default('') ~ ' field')|trim}) -%}
+    <div{% with {attr: row_attr} %}{{ block('attributes') }}{% endwith %}>
+        {{- form_label(form) -}}
+        {{- form_widget(form, widget_attr) -}}
+        {{- form_help(form) -}}
+        {{- form_errors(form) -}}
+    </div>
+{%- endblock form_row_render -%}
+
+{%- block form_label_content -%}
+    {{- parent() -}}
+    {%- if required -%}
+        {{ ' ' }}<span aria-hidden="true">*</span><span class="sr-only">(obligatoire)</span>
+    {%- endif -%}
+{%- endblock form_label_content -%}
+
+{% block form_help -%}
+    {%- if help -%}
+        <p id="{{ id }}_help" class="hint">{{- block('form_help_content') -}}</p>
+    {%- endif -%}
+{%- endblock form_help %}
+
+{%- block form_errors -%}
+    {%- for error in errors -%}
+        {%- if form is rootform -%}
+            <twig:Alert type="error" role="alert">{{ error.message }}</twig:Alert>
+        {%- else -%}
+            <p class="field-error" id="{{ id ~ '_error' ~ loop.index }}">{{ error.message }}</p>
+        {%- endif -%}
+    {%- endfor -%}
+{%- endblock form_errors -%}

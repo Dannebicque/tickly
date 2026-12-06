@@ -1,0 +1,43 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ error ? 'Erreur : ' }}Connexion{% endblock %}
+
+{% block body %}
+    <div class="auth">
+        <h1 tabindex="-1">Connexion</h1>
+        <p class="lead">Retrouvez vos épreuves et vos copies.</p>
+
+        {% if error %}
+            <twig:Alert type="error" role="alert" style="margin-top: 16px">
+                <p><b>{{ error }}</b> Vérifiez votre saisie, puis réessayez.</p>
+            </twig:Alert>
+        {% endif %}
+
+        <form method="post" action="{{ path('app_login') }}" class="auth__form">
+            <div class="field">
+                <label for="email">Adresse e-mail</label>
+                <input type="email" id="email" name="email" value="{{ last_email }}" required
+                       autocomplete="email" inputmode="email" spellcheck="false"
+                       {% if error %}aria-invalid="true" aria-describedby="login-error"{% endif %}
+                       {% if not last_email %}autofocus{% endif %}>
+            </div>
+            <div class="field">
+                <label for="password">Mot de passe</label>
+                <input type="password" id="password" name="password" required autocomplete="current-password"
+                       {% if error %}aria-invalid="true"{% endif %}
+                       {% if last_email %}autofocus{% endif %}>
+            </div>
+            {% if error %}<p class="sr-only" id="login-error">{{ error }}</p>{% endif %}
+            <label class="option">
+                <input type="checkbox" name="_remember_me">
+                <span><b>Rester connecté</b><span class="option__desc">Pendant 30 jours sur cet appareil. À éviter sur un ordinateur partagé.</span></span>
+            </label>
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+            <div class="row" style="margin-top: var(--space-4)">
+                <button class="btn btn--primary" type="submit">Se connecter</button>
+            </div>
+        </form>
+
+        <p class="auth__switch">Pas encore de compte ? <a href="{{ path('app_register') }}">Créer un compte</a></p>
+    </div>
+{% endblock %}

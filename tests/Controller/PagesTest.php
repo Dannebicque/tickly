@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Controller;
 
 use App\Exam\ExamStep;
+use App\Tests\Support\TeacherTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
@@ -14,6 +15,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 final class PagesTest extends WebTestCase
 {
+    use TeacherTrait;
+
     /** @return iterable<string, array{string}> */
     public static function pages(): iterable
     {
@@ -22,6 +25,8 @@ final class PagesTest extends WebTestCase
         yield 'listes d\'élèves' => ['/eleves'];
         yield 'compte' => ['/compte'];
         yield 'design system' => ['/design-system'];
+        yield 'connexion' => ['/connexion'];
+        yield 'inscription' => ['/inscription'];
 
         foreach (['derivation', 'r101', 'thermo', 'guerre-froide'] as $slug) {
             foreach (ExamStep::cases() as $step) {
@@ -33,7 +38,7 @@ final class PagesTest extends WebTestCase
     #[DataProvider('pages')]
     public function testPageIsAccessibleAtFirstGlance(string $url): void
     {
-        $client = static::createClient();
+        $client = \in_array($url, ['/connexion', '/inscription'], true) ? static::createClient() : self::createLoggedInClient();
         $crawler = $client->request('GET', $url);
 
         self::assertResponseIsSuccessful();
@@ -53,7 +58,7 @@ final class PagesTest extends WebTestCase
 
     public function testHomeRedirectsToExams(): void
     {
-        $client = static::createClient();
+        $client = self::createLoggedInClient();
         $client->request('GET', '/');
 
         self::assertResponseRedirects('/epreuves');
@@ -61,7 +66,7 @@ final class PagesTest extends WebTestCase
 
     public function testUnknownExamIsNotFound(): void
     {
-        $client = static::createClient();
+        $client = self::createLoggedInClient();
         $client->request('GET', '/epreuves/inconnue/questions');
 
         self::assertResponseStatusCodeSame(404);
@@ -69,7 +74,7 @@ final class PagesTest extends WebTestCase
 
     public function testStepperMarksCurrentStep(): void
     {
-        $client = static::createClient();
+        $client = self::createLoggedInClient();
         $crawler = $client->request('GET', '/epreuves/derivation/scans');
 
         self::assertSelectorTextContains('.metro a[aria-current="step"]', 'Scans');
@@ -78,7 +83,7 @@ final class PagesTest extends WebTestCase
 
     public function testNewExamWithoutTitleShowsAccessibleError(): void
     {
-        $client = static::createClient();
+        $client = self::createLoggedInClient();
         $client->request('POST', '/epreuves/nouvelle', ['title' => '  ']);
 
         self::assertResponseStatusCodeSame(422);
@@ -90,7 +95,7 @@ final class PagesTest extends WebTestCase
 
     public function testNewExamRedirectsToQuestions(): void
     {
-        $client = static::createClient();
+        $client = self::createLoggedInClient();
         $client->request('POST', '/epreuves/nouvelle', ['title' => 'Probabilités, contrôle 3']);
 
         self::assertResponseRedirects('/epreuves/thermo/questions', 303);
@@ -100,7 +105,7 @@ final class PagesTest extends WebTestCase
 
     public function testIdentificationConflictCanBeResolved(): void
     {
-        $client = static::createClient();
+        $client = self::createLoggedInClient();
         $client->request('GET', '/epreuves/derivation/identification');
         self::assertSelectorTextContains('.conflict h2', '22134223');
 
