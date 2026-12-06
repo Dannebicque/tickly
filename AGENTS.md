@@ -8,7 +8,7 @@ Tickly crée, imprime et corrige des QCM papier depuis le navigateur (alternativ
 
 - Symfony 7.4 LTS, PHP 8.4 (FrankenPHP), Twig + Turbo + Stimulus, îlots Vue 3 via Symfony UX Vue, build Vite via Symfony Reprise.
 - PDF des copies : Typst en version figée (`Dockerfile`), gabarit `templates/typst/epreuve.typ` (données de `App\Print\CopyBuilder`) ; `copie.typ` reste la maquette validée.
-- État : comptes, épreuves, sujet, mise en page, barème, génération des copies, dépôt/lecture des scans, vérification, listes d'élèves, identification et notes réels (`src/Entity/`, `src/Print/`, `src/Scan/`, `src/Roster/`, `src/Identification/`, `src/Grading/`, `scanner/`). `src/Demo/` ne sert plus qu'au compte de démonstration et au design system.
+- État : comptes, épreuves, sujet, mise en page, barème, génération des copies, dépôt/lecture des scans (par épreuve ou depuis l'accueil), vérification, listes d'élèves, identification et notes réels (`src/Entity/`, `src/Print/`, `src/Scan/`, `src/Deposit/`, `src/Roster/`, `src/Identification/`, `src/Grading/`, `scanner/`). `src/Demo/` ne sert plus qu'au compte de démonstration et au design system.
 - Tâches de fond : Symfony Messenger (transport Doctrine), conteneurs `worker` et `scanner` dans `compose.yaml`. Après un changement de code PHP lu par le worker : `make worker-restart`.
 - Architecture et décisions : [docs/architecture.md](docs/architecture.md).
 

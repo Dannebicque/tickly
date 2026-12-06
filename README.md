@@ -134,6 +134,7 @@ src/
   Form/              formulaires Symfony (thème accessible : templates/form/)
   Format/            lecture et écriture des sujets : texte Tickly, AMC-TXT, GIFT
   Demo/              données d'exemple (étapes pas encore branchées, compte de démonstration)
+  Scan/, Deposit/    dépôt et lecture des scans (par épreuve, ou depuis l'accueil avec tri par QR code)
   Typst/             rendu PDF via le binaire Typst
 templates/
   components/        composants Twig (Alert, Badge, Stepper, PageHead…)
