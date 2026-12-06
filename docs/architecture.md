@@ -66,9 +66,14 @@ Chaque import renvoie des remarques en français sur ce qui n'a pas été repris
 - **Formules** : les `$…$` des énoncés (LaTeX, comme KaTeX dans l'éditeur) sont convertis en mathématiques Typst par `App\Typst\LatexToTypst`. Une commande inconnue est écrite en toutes lettres plutôt que de bloquer la génération.
 - **Feuille réponse** : séparée (sujet à lettres, puis feuille à cases avec repères) ou dans le sujet (maquette validée). Chaque copie et chaque feuille réponse commence sur une page impaire, pour le recto verso.
 - **Sujet figé** : `exam.copies_generated_at` date la génération. Enregistrer le sujet ou la mise en page rend les copies obsolètes (le PDF est retiré) en gardant la graine.
-- Repères ArUco et grille d'identification sont repris tels quels de `copie.typ`. Le QR de chaque page reste l'image d'exemple : son contenu viendra avec la lecture des scans.
+- Repères ArUco et grille d'identification sont repris tels quels de `copie.typ`.
+- **QR code de chaque page** (`App\Print\PageCode`, relu par `scanner/tickly_scanner/pagecode.py`) : `TK1:E42:C12:P3:B47C33`, soit format, épreuve, copie, page et clé d'intégrité (HMAC-SHA256 tronqué, clé dérivée de la graine de l'épreuve). Une page d'une autre épreuve ou un code mal lu est refusé. Symbole version 3, correction Q, 18 mm. Les modules sont calculés en PHP (`bacon/bacon-qr-code`) pour les 8 premières pages de chaque copie ; une copie plus longue relance la compilation avec davantage de pages. Toute évolution du format change le préfixe (TK2).
 - **Nombre de copies** : choisi librement au moment de générer (1 à 2000, 30 par défaut), sans liste d'élèves. Les copies nominatives viendront en option avec les listes d'élèves.
 - Génération synchrone pour l'instant ; Messenger quand les volumes l'exigeront.
+
+## Lecture des scans
+
+`scanner/` est un paquet Python (OpenCV) : il lira les scans, hors de PHP. Pour l'instant : lecture du QR code des pages et vérification de sa clé, avec un test qui compile les copies d'exemple (`templates/typst/exemple.json`, régénéré par `bin/console app:copie:exemple`) et les relit à 150 et 200 ppp. `make test-scanner` ; job CI dédié.
 
 ## Données d'exemple
 

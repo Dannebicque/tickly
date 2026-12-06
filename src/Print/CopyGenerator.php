@@ -8,6 +8,7 @@ use App\Entity\Exam;
 use App\Typst\TypstRenderer;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Process\Exception\ProcessFailedException;
 
 /**
  * Génère les copies d'une épreuve avec Typst et garde le PDF obtenu.
@@ -18,6 +19,7 @@ use Symfony\Component\Filesystem\Filesystem;
 final readonly class CopyGenerator
 {
     public const string TEMPLATE = 'epreuve.typ';
+    private const int MAX_PAGES = 512;
 
     public function __construct(
         private CopyBuilder $builder,
@@ -35,7 +37,7 @@ final readonly class CopyGenerator
     /** Génère toutes les copies, fige le sujet et garde le PDF. */
     public function generate(Exam $exam): void
     {
-        $pdf = $this->renderer->renderWithData(self::TEMPLATE, $this->builder->build($exam));
+        $pdf = $this->render($exam);
         (new Filesystem())->dumpFile($this->path($exam), $pdf);
         $exam->markCopiesGenerated();
     }
@@ -43,7 +45,26 @@ final readonly class CopyGenerator
     /** La copie n° 1 telle qu'elle sera imprimée, sans rien figer. */
     public function sample(Exam $exam): string
     {
-        return $this->renderer->renderWithData(self::TEMPLATE, $this->builder->build($exam, [1]));
+        return $this->render($exam, [1]);
+    }
+
+    /**
+     * Les QR codes sont préparés pour un nombre de pages par copie : si une copie est plus
+     * longue, Typst s'arrête sur « tickly:qr-pages » et on recommence avec davantage.
+     *
+     * @param list<int>|null $copies
+     */
+    private function render(Exam $exam, ?array $copies = null): string
+    {
+        for ($pages = CopyBuilder::QR_PAGES;; $pages *= 8) {
+            try {
+                return $this->renderer->renderWithData(self::TEMPLATE, $this->builder->build($exam, $copies, $pages));
+            } catch (ProcessFailedException $e) {
+                if ($pages >= self::MAX_PAGES || !str_contains($e->getProcess()->getErrorOutput(), 'tickly:qr-pages')) {
+                    throw $e;
+                }
+            }
+        }
     }
 
     /** Chemin du PDF des copies, s'il est à jour. */

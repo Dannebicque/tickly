@@ -6,6 +6,9 @@ namespace App\Tests\Controller;
 
 use App\Entity\Exam;
 use App\Entity\User;
+use App\Exam\AnswerSheet;
+use App\Exam\SubjectMapper;
+use App\Print\CopyBuilder;
 use App\Print\CopyGenerator;
 use App\Repository\ExamRepository;
 use App\Tests\Support\LoggedInClientTrait;
@@ -120,6 +123,28 @@ final class PrintTest extends WebTestCase
         $client->request('GET', '/epreuves/derivation/impression');
         self::assertAnySelectorTextContains('.alert', 'ne sont plus à jour');
         self::assertNull($this->exam($teacher, 'derivation')->getCopiesGeneratedAt());
+    }
+
+    public function testLongCopiesGetAQrCodeOnEveryPage(): void
+    {
+        $client = self::createLoggedInClient(teacher: $teacher);
+        if (!static::getContainer()->get(CopyGenerator::class)->isAvailable()) {
+            self::markTestSkipped('Typst n\'est pas installé (TYPST_BIN).');
+        }
+        // 60 questions : plus de pages que les QR codes préparés au premier essai
+        $question = static fn (int $n): array => ['k' => 'q', 'e' => 'Question '.$n.' : une phrase assez longue pour occuper une ligne entière du sujet imprimé.', 'ty' => 'u', 'p' => 1, 'g' => false,
+            'a' => [['t' => 'Première réponse', 'ok' => true], ['t' => 'Deuxième réponse', 'ok' => false], ['t' => 'Troisième réponse', 'ok' => false], ['t' => 'Quatrième réponse', 'ok' => false]]];
+        $exam = (new Exam($teacher, 'Long'))->setSlug('long');
+        (new SubjectMapper())->replace($exam, array_map($question, range(1, 60)));
+        $exam->getSettings()->answerSheet = AnswerSheet::Inline;
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->persist($exam);
+        $entityManager->flush();
+
+        $client->request('GET', '/epreuves/long/impression/copie-exemple.pdf');
+
+        self::assertResponseIsSuccessful();
+        self::assertGreaterThan(CopyBuilder::QR_PAGES, preg_match_all('#/Type\s*/Page\b#', (string) $client->getResponse()->getContent()));
     }
 
     public function testAnotherTeachersCopiesAreNotFound(): void

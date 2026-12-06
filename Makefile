@@ -40,7 +40,7 @@ c ?=
 
 .PHONY: help install doctor build up down restart ps logs logs-php vite sh sh-node \
 	console composer npm vendor node_modules assets watch db db-reset \
-	test test-php test-js cs cs-fix lint stan qa a11y a11y-host copie ci reset
+	test test-php test-js test-scanner cs cs-fix lint stan qa a11y a11y-host copie ci reset
 
 ##@ Premiers pas
 
@@ -153,6 +153,9 @@ test-php: public/build/entrypoints.json ## Tests PHPUnit (c="--filter=PagesTest"
 test-js: ## Tests JavaScript (node:test)
 	$(NODE) npm test
 
+test-scanner: ## Tests de lecture des scans (Python 3.13 + scanner/requirements.txt sur la machine, Typst)
+	cd scanner && python3 -m pytest
+
 cs: ## Vérifie le style PHP et Twig
 	$(PHP) vendor/bin/php-cs-fixer check --diff --show-progress=none
 	$(PHP) vendor/bin/twig-cs-fixer lint
@@ -184,6 +187,6 @@ copie: ## Génère avec Typst var/copie-exemple.pdf (maquette) et var/copies-exe
 	$(CONSOLE) app:copie:rendre
 	$(CONSOLE) app:copie:rendre var/copies-exemple.pdf --gabarit=epreuve.typ
 
-ci: qa a11y copie ## Tout ce que vérifie la CI (stack lancée)
+ci: qa a11y copie test-scanner ## Tout ce que vérifie la CI (stack lancée)
 	$(DC) config --quiet
 	@printf "\n\033[32mTout est vert.\033[0m\n"

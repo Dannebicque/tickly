@@ -35,6 +35,8 @@ final readonly class CopyBuilder
 {
     public const int DEFAULT_COPIES = 30;
     public const int MAX_COPIES = 2000;
+    /** QR codes préparés par copie au premier essai : assez pour la plupart des sujets. */
+    public const int QR_PAGES = 8;
     public const int ID_DIGITS = 8;
     private const string LETTERS = 'ABCDEFGHIJ';
 
@@ -55,18 +57,22 @@ final readonly class CopyBuilder
     /**
      * Données complètes lues par templates/typst/epreuve.typ.
      *
+     * Chaque copie reçoit d'avance les QR codes de ses $qrPages premières pages : le nombre
+     * de pages n'est connu qu'après la mise en page. Une copie plus longue fait échouer la
+     * compilation (« tickly:qr-pages ») ; CopyGenerator recommence alors avec plus de pages.
+     *
      * @param list<int>|null $copies numéros des copies à produire (toutes par défaut)
      *
-     * @return array{exam: array<string, mixed>, copies: list<array{no: string, items: list<array<string, mixed>>, key: list<array{q: int, a: list<int>}>}>, unknownCommands: list<string>}
+     * @return array{exam: array<string, mixed>, copies: list<array{no: string, items: list<array<string, mixed>>, key: list<array{q: int, a: list<int>}>, qr: list<list<string>>}>, unknownCommands: list<string>}
      */
-    public function build(Exam $exam, ?array $copies = null): array
+    public function build(Exam $exam, ?array $copies = null, int $qrPages = self::QR_PAGES): array
     {
         $converter = new LatexToTypst();
         $copies ??= range(1, self::copyCount($exam));
 
         $data = [];
         foreach ($copies as $copy) {
-            $data[] = $this->copy($exam, $copy, $converter);
+            $data[] = $this->copy($exam, $copy, $converter) + ['qr' => $this->qrCodes($exam, $copy, $qrPages)];
         }
 
         return [
@@ -74,6 +80,15 @@ final readonly class CopyBuilder
             'copies' => $data,
             'unknownCommands' => $converter->unknownCommands(),
         ];
+    }
+
+    /** @return list<list<string>> un QR code par page, de la page 1 à $pages */
+    private function qrCodes(Exam $exam, int $copy, int $pages): array
+    {
+        return array_map(
+            static fn (int $page): array => PageCode::matrix(PageCode::content($exam->getId() ?? 0, $exam->getShuffleSeed(), $copy, $page)),
+            range(1, $pages),
+        );
     }
 
     /** @return array<string, mixed> */
