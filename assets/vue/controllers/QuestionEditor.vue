@@ -1,0 +1,158 @@
+<template>
+    <div>
+        <p class="row" style="justify-content: flex-end; margin: -8px 0 12px">
+            <span class="badge" :class="{ 'badge--ok': !editor.state.saving }">
+                <svg v-if="!editor.state.saving" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="3" /></svg>
+                {{ editor.state.saving ? 'Enregistrement…' : 'Enregistré' }}
+            </span>
+        </p>
+
+        <div class="editor">
+            <SubjectList @pick="pick" @add="add" />
+
+            <div>
+                <div class="tabs" role="tablist" aria-label="Mode de saisie" @keydown="onTabKey">
+                    <button
+                        v-for="tab in TABS"
+                        :id="`tab-${tab.id}`"
+                        :key="tab.id"
+                        :ref="(el) => (tabRefs[tab.id] = el)"
+                        role="tab"
+                        type="button"
+                        :aria-controls="`panel-${tab.id}`"
+                        :aria-selected="String(mode === tab.id)"
+                        :tabindex="mode === tab.id ? 0 : -1"
+                        @click="setMode(tab.id)"
+                    >{{ tab.label }}</button>
+                </div>
+
+                <div id="panel-form" role="tabpanel" aria-labelledby="tab-form" :hidden="mode !== 'form'">
+                    <ItemForm ref="itemForm" @removed="focusAddButton" />
+                </div>
+
+                <div id="panel-text" role="tabpanel" aria-labelledby="tab-text" :hidden="mode !== 'text'">
+                    <label for="source-text" class="sr-only">Sujet au format texte</label>
+                    <textarea id="source-text" v-model="source" class="code" spellcheck="false" aria-describedby="source-text-hint" @input="onTextInput"></textarea>
+                    <p id="source-text-hint" class="hint">
+                        <code>## Titre</code> ouvre une section. <code>&gt;&gt;&gt; Titre</code> ouvre un texte commun, suivi du texte puis de ses questions, fermé par <code>&lt;&lt;&lt;</code>.
+                        <code># Énoncé {2 pts}</code> ouvre une question, <code>+</code> bonne réponse, <code>-</code> mauvaise.
+                        Entre accolades : <code>multiple</code>, ou <code>rédigée, 6 lignes</code> pour une réponse écrite. Formules entre <code>$…$</code>.
+                    </p>
+                    <div class="note" role="status">
+                        <template v-if="textStatus">{{ textStatus }}</template>
+                        <ul v-if="textIssues.length" class="issues"><li v-for="issue in textIssues" :key="issue">{{ issue }}</li></ul>
+                    </div>
+                </div>
+
+                <div id="panel-latex" role="tabpanel" aria-labelledby="tab-latex" :hidden="mode !== 'latex'">
+                    <label for="source-latex" class="sr-only">Sujet au format LaTeX</label>
+                    <textarea id="source-latex" class="code" spellcheck="false" readonly aria-describedby="source-latex-hint" :value="latex"></textarea>
+                    <p id="source-latex-hint" class="hint">
+                        Environnements compatibles Auto Multiple Choice (<code>question</code>, <code>questionmult</code>, <code>choices</code>).
+                        Dans la maquette ce mode est en lecture seule ; dans l'application il sera éditable et converti comme les deux autres.
+                    </p>
+                </div>
+            </div>
+
+            <div class="editor__preview">
+                <div class="sticky">
+                    <h2 style="font-size: var(--text-base); margin-bottom: 10px">Aperçu de la copie</h2>
+                    <PaperPreview :items="editor.state.items" :exam-title="examTitle" :selected="editor.state.selected" interactive />
+                </div>
+            </div>
+        </div>
+
+        <p class="sr-only" role="status">{{ editor.state.announcement }}</p>
+    </div>
+</template>
+
+<script setup>
+/*
+ * Îlot Vue de l'écran Questions : liste du sujet, trois modes de saisie
+ * (formulaire, texte, LaTeX) sur un même modèle, et aperçu de la copie.
+ */
+import { computed, nextTick, provide, ref } from 'vue';
+import ItemForm from '../components/ItemForm.vue';
+import SubjectList from '../components/SubjectList.vue';
+import PaperPreview from './PaperPreview.vue';
+import { EDITOR_KEY, createEditorStore } from '../lib/editorStore.js';
+import { toLatex } from '../lib/latexFormat.js';
+import { issues, questions } from '../lib/subject.js';
+import { parseText, toText } from '../lib/textFormat.js';
+
+const props = defineProps({
+    subject: { type: Array, required: true },
+    examTitle: { type: String, default: '' },
+});
+
+const TABS = [
+    { id: 'form', label: 'Formulaire' },
+    { id: 'text', label: 'Texte' },
+    { id: 'latex', label: 'LaTeX' },
+];
+
+const editor = createEditorStore(props.subject);
+provide(EDITOR_KEY, editor);
+
+const mode = ref('form');
+const tabRefs = {};
+const itemForm = ref(null);
+const source = ref('');
+const textStatus = ref('');
+const textIssues = ref([]);
+const latex = computed(() => toLatex(editor.state.items));
+
+const setMode = (next) => {
+    mode.value = next;
+    if (next === 'text') {
+        source.value = toText(editor.state.items);
+        textStatus.value = '';
+        textIssues.value = [];
+    }
+};
+
+/* Motif ARIA des onglets : flèches gauche/droite, Début, Fin. */
+const onTabKey = (event) => {
+    const ids = TABS.map((t) => t.id);
+    let i = ids.indexOf(mode.value);
+    if (event.key === 'ArrowRight') i = (i + 1) % ids.length;
+    else if (event.key === 'ArrowLeft') i = (i + ids.length - 1) % ids.length;
+    else if (event.key === 'Home') i = 0;
+    else if (event.key === 'End') i = ids.length - 1;
+    else return;
+    event.preventDefault();
+    setMode(ids[i]);
+    tabRefs[ids[i]]?.focus();
+};
+
+let parseTimer;
+const onTextInput = () => {
+    clearTimeout(parseTimer);
+    parseTimer = setTimeout(() => {
+        editor.replaceAll(parseText(source.value));
+        const items = editor.state.items;
+        const count = (k) => items.filter((x) => x.k === k).length;
+        const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+        textStatus.value = `${plural(questions(items).length, 'question')}, ${plural(count('sec'), 'section')}, ${count('grp')} texte${count('grp') > 1 ? 's' : ''} commun${count('grp') > 1 ? 's' : ''} reconnus`;
+        textIssues.value = issues(items);
+    }, 300);
+};
+
+const pick = async (i) => {
+    editor.select(i);
+    setMode('form');
+    await nextTick();
+    itemForm.value?.focusFirstField();
+};
+
+const add = async (kind) => {
+    if (kind === 'question') editor.addQuestion();
+    else if (kind === 'group') editor.addGroup();
+    else editor.addSection();
+    setMode('form');
+    await nextTick();
+    itemForm.value?.focusFirstField();
+};
+
+const focusAddButton = () => nextTick(() => document.querySelector('.subject-add .btn')?.focus());
+</script>

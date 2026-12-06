@@ -1,0 +1,175 @@
+<template>
+    <form ref="form" @submit.prevent>
+        <p v-if="!item">Le sujet est vide. Ajoutez une question, un texte commun ou une section.</p>
+
+        <!-- Section -->
+        <template v-else-if="item.k === 'sec'">
+            <h2 style="margin-bottom: 14px">Section</h2>
+            <div class="field">
+                <label for="item-section-title">Titre de la section</label>
+                <input id="item-section-title" v-model="item.t" type="text" aria-describedby="item-section-hint" @input="editor.touch()">
+                <p id="item-section-hint" class="hint">Imprimé en tête du bloc. Au mélange, les questions restent dans leur section et les sections gardent leur ordre.</p>
+            </div>
+        </template>
+
+        <!-- Texte commun -->
+        <template v-else-if="item.k === 'grp'">
+            <h2 style="margin-bottom: 14px">Texte commun</h2>
+            <div class="field">
+                <label for="item-group-title">Titre (facultatif)</label>
+                <input id="item-group-title" v-model="item.t" type="text" @input="editor.touch()">
+            </div>
+            <div class="field">
+                <label for="item-group-text">Texte, document ou consigne</label>
+                <textarea id="item-group-text" v-model="item.x" style="min-height: 140px" aria-describedby="item-group-hint" @input="editor.touch()"></textarea>
+                <p id="item-group-hint" class="hint">Imprimé une seule fois, juste avant ses questions. Le groupe reste d'un seul bloc au mélange. Image : glisser un fichier, texte alternatif obligatoire.</p>
+            </div>
+            <button class="btn btn--sm" type="button" style="margin-bottom: 16px" @click="addGroupQuestion">+ Question rattachée à ce texte</button>
+        </template>
+
+        <!-- Question -->
+        <template v-else>
+            <h2 style="margin-bottom: 14px">Question {{ questionNumber(editor.state.items, editor.state.selected) }}</h2>
+
+            <label v-if="parentGroup >= 0" class="option" style="margin-bottom: 16px">
+                <input v-model="item.g" type="checkbox" @change="editor.touch()">
+                <span>
+                    <b>Rattachée au texte commun « {{ editor.state.items[parentGroup].t || 'sans titre' }} »</b>
+                    <span class="option__desc">Elle sera imprimée sous ce texte.</span>
+                </span>
+            </label>
+
+            <div class="field">
+                <label for="item-statement">Énoncé</label>
+                <textarea id="item-statement" v-model="item.e" aria-describedby="item-statement-hint" @input="editor.touch()"></textarea>
+                <p id="item-statement-hint" class="hint">Formules entre $…$, par exemple $x^2$.</p>
+            </div>
+
+            <div class="row" style="align-items: flex-start; gap: 16px">
+                <fieldset style="flex: 1 1 260px">
+                    <legend>Type de question</legend>
+                    <label v-for="t in TYPES" :key="t.value" class="option">
+                        <input type="radio" name="item-type" :value="t.value" :checked="item.ty === t.value" @change="editor.setType(t.value)">
+                        <span><b>{{ t.label }}</b><span v-if="t.desc" class="option__desc">{{ t.desc }}</span></span>
+                    </label>
+                </fieldset>
+                <div style="flex: 0 1 130px">
+                    <div class="field">
+                        <label for="item-points">Points</label>
+                        <input id="item-points" v-model.number="item.p" type="number" min="0" step="0.5" @input="editor.touch()">
+                    </div>
+                    <div v-if="item.ty === 'o'" class="field">
+                        <label for="item-lines">Lignes</label>
+                        <input id="item-lines" v-model.number="item.l" type="number" min="1" max="40" @input="editor.touch()">
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="item.ty === 'o'" class="alert alert--info">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg>
+                <p>Vous corrigez sur papier en cochant la note dans la zone « Réservé au correcteur » ({{ gradingSteps(item.p).map(frNumber).join(', ') }}), avant de scanner.</p>
+            </div>
+
+            <fieldset v-else>
+                <legend>Réponses</legend>
+                <ul style="list-style: none; padding: 0; margin: 0">
+                    <li v-for="(answer, j) in item.a" :key="j" class="answer">
+                        <span class="answer__letter" aria-hidden="true">{{ LETTERS[j] }}</span>
+                        <label class="answer__correct">
+                            <input
+                                :type="item.ty === 'm' ? 'checkbox' : 'radio'"
+                                name="item-correct"
+                                :checked="answer.ok"
+                                @change="(e) => editor.setCorrect(j, e.target.checked)"
+                            >Juste<span class="sr-only"> : réponse {{ LETTERS[j] }}</span>
+                        </label>
+                        <input v-model="answer.t" type="text" class="answer-text" :aria-label="`Texte de la réponse ${LETTERS[j]}`" @input="editor.touch()">
+                        <span class="answer__actions">
+                            <button class="btn" type="button" :disabled="j === 0" :aria-label="`Monter la réponse ${LETTERS[j]}`" @click="moveAnswer(j, -1)">↑</button>
+                            <button class="btn" type="button" :disabled="j === item.a.length - 1" :aria-label="`Descendre la réponse ${LETTERS[j]}`" @click="moveAnswer(j, 1)">↓</button>
+                            <button class="btn" type="button" :aria-label="`Supprimer la réponse ${LETTERS[j]}`" @click="removeAnswer(j)">✕</button>
+                        </span>
+                    </li>
+                </ul>
+                <button ref="addAnswerButton" class="btn btn--sm" type="button" @click="addAnswer">+ Ajouter une réponse</button>
+                <p v-if="!item.a.some((a) => a.ok)" class="field-error" style="margin-top: 8px">Cochez au moins une bonne réponse.</p>
+            </fieldset>
+        </template>
+
+        <div v-if="item" class="item-actions">
+            <span class="row" style="gap: 6px">
+                <button ref="upButton" class="btn btn--sm" type="button" @click="move(-1)">↑ Monter</button>
+                <button ref="downButton" class="btn btn--sm" type="button" @click="move(1)">↓ Descendre</button>
+                <button class="btn btn--sm" type="button" @click="duplicate">Dupliquer</button>
+            </span>
+            <button class="btn btn--sm btn--danger" type="button" @click="$emit('removed', editor.remove())">Supprimer</button>
+        </div>
+    </form>
+</template>
+
+<script setup>
+import { computed, inject, nextTick, ref } from 'vue';
+import { EDITOR_KEY } from '../lib/editorStore.js';
+import { LETTERS, frNumber, gradingSteps, groupOf, questionNumber } from '../lib/subject.js';
+
+defineEmits(['removed']);
+
+const TYPES = [
+    { value: 'u', label: 'Une seule bonne réponse' },
+    { value: 'm', label: 'Plusieurs bonnes réponses' },
+    { value: 'o', label: 'Réponse rédigée', desc: 'Corrigée à la main sur la copie, dans une zone de notation lue au scan.' },
+];
+
+const editor = inject(EDITOR_KEY);
+const item = computed(() => editor.current());
+const parentGroup = computed(() => groupOf(editor.state.items, editor.state.selected - 1));
+
+const form = ref(null);
+const upButton = ref(null);
+const downButton = ref(null);
+const addAnswerButton = ref(null);
+
+/* Après chaque action, le focus reste sur un élément utile (jamais perdu sur <body>). */
+const focusSelector = async (selector) => {
+    await nextTick();
+    form.value?.querySelector(selector)?.focus();
+};
+
+const move = async (delta) => {
+    editor.move(delta);
+    await nextTick();
+    (delta < 0 ? upButton : downButton).value?.focus();
+};
+
+const duplicate = () => {
+    editor.duplicate();
+    focusSelector('input[type=text], textarea');
+};
+
+const addGroupQuestion = () => {
+    editor.addGroupQuestion();
+    focusSelector('#item-statement');
+};
+
+const addAnswer = () => {
+    editor.addAnswer();
+    nextTick(() => [...form.value.querySelectorAll('.answer-text')].pop()?.focus());
+};
+
+const moveAnswer = (j, delta) => {
+    editor.moveAnswer(j, delta);
+    const target = j + delta;
+    nextTick(() => {
+        const preferred = form.value.querySelector(`[aria-label="${delta < 0 ? 'Monter' : 'Descendre'} la réponse ${LETTERS[target]}"]`);
+        const fallback = form.value.querySelector(`[aria-label="${delta < 0 ? 'Descendre' : 'Monter'} la réponse ${LETTERS[target]}"]`);
+        (preferred && !preferred.disabled ? preferred : fallback)?.focus();
+    });
+};
+
+const removeAnswer = (j) => {
+    editor.removeAnswer(j);
+    nextTick(() => addAnswerButton.value?.focus());
+};
+
+defineExpose({ focusFirstField: () => focusSelector('input[type=text], textarea') });
+</script>
