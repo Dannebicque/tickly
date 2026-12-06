@@ -1,0 +1,267 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Controller;
+
+use App\Entity\Exam;
+use App\Entity\ScanFile;
+use App\Entity\User;
+use App\Exam\ExamStep;
+use App\Repository\ExamRepository;
+use App\Scan\ReadScanFile;
+use App\Scan\ReadScanFileHandler;
+use App\Scan\ScanFileStatus;
+use App\Scan\ScanReaderException;
+use App\Tests\Support\FakeScanReader;
+use App\Tests\Support\LoggedInClientTrait;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\Messenger\Exception\RecoverableMessageHandlingException;
+
+/**
+ * Étape Scans : dépôt des fichiers, lecture (lecteur factice, transport synchrone), bilan,
+ * nouvelle lecture et suppression.
+ */
+final class ScanTest extends WebTestCase
+{
+    use LoggedInClientTrait;
+
+    private const string URL = '/epreuves/derivation/scans';
+
+    public function testCopiesMustBeGeneratedFirst(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true);
+        $client->request('GET', self::URL);
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.alert', 'Les copies ne sont pas encore générées');
+        self::assertSelectorNotExists('form[name="scan_upload_form"]');
+        self::assertSelectorTextContains('.files', 'Aucun fichier pour l\'instant.');
+        // L'étape Scans est réelle : plus d'avertissement « données d'exemple »
+        self::assertSelectorNotExists('.alert:contains("données d\'exemple")');
+    }
+
+    public function testUploadIsReadAndSummarized(): void
+    {
+        $client = $this->clientWithPrintedCopies($teacher);
+        FakeScanReader::willReturn([
+            self::page(1, 'ok', copy: 1, page: 1, boxes: 3, review: [['reason' => 'doubtful', 'kind' => 'answer', 'question' => 2, 'answer' => 1]]),
+            self::page(2, 'ok', copy: 1, page: 2, boxes: 2),
+            self::page(3, 'blank'),
+            self::page(4, 'unidentified'),
+        ]);
+
+        $this->upload($client, [self::pdf('salle-B.pdf')]);
+
+        self::assertResponseRedirects(self::URL, 303);
+        $client->followRedirect();
+        self::assertSelectorTextContains('.alert--ok', 'Fichier reçu : la lecture commence.');
+        self::assertSelectorTextContains('.files li', 'salle-B.pdf');
+        self::assertSelectorTextContains('.files li', '4 pages : 2 reconnues, 1 ignorée (énoncé ou page blanche), 1 non rattachée');
+        self::assertSelectorTextContains('.files li .badge', 'Lu');
+        self::assertSelectorTextContains('.kpis', '1 / 30');
+        self::assertAnySelectorTextContains('.card li', '1 point à trancher');
+        self::assertAnySelectorTextContains('.card li', 'salle-B.pdf page 4');
+        self::assertAnySelectorTextContains('.card li', '1 page sans QR code');
+        self::assertSelectorTextContains('.page-head .btn--primary', 'vérifier 1 point');
+
+        $exam = $this->exam($teacher);
+        self::assertTrue($exam->isDone(ExamStep::Scans));
+        $call = FakeScanReader::$calls[0];
+        self::assertSame([$exam->getShuffleSeed(), $exam->getId()], [$call['seed'], $call['exam']]);
+        self::assertFileExists($call['file']);
+        self::assertStringEndsWith('.pdf', $call['file']);
+        self::assertStringContainsString('/var/test/scans/'.$exam->getId().'/', $call['file']);
+        self::assertSame($this->layoutPath($exam), $call['layout']);
+    }
+
+    public function testUnreadableFileCanBeReadAgain(): void
+    {
+        $client = $this->clientWithPrintedCopies($teacher);
+        FakeScanReader::willReturn(ScanReaderException::unreadable('PDF illisible : abime.pdf'));
+
+        $this->upload($client, [self::pdf('abime.pdf')]);
+        $crawler = $client->followRedirect();
+
+        self::assertSelectorTextContains('.files li .badge', 'Illisible');
+        self::assertSelectorTextContains('.files li .note', 'PDF illisible : abime.pdf');
+
+        FakeScanReader::willReturn([self::page(1, 'ok', copy: 2, page: 1)]);
+        $client->submit($crawler->selectButton('Relire le fichier abime.pdf')->form());
+        $client->followRedirect();
+        self::assertSelectorTextContains('.files li .badge', 'Lu');
+        self::assertSelectorTextContains('.files li .note', '1 page, reconnue');
+    }
+
+    public function testOnlyPdfAndImagesAreAccepted(): void
+    {
+        $client = $this->clientWithPrintedCopies($teacher);
+        $text = tempnam(sys_get_temp_dir(), 'scan');
+        file_put_contents($text, 'Ceci n\'est pas un scan.');
+
+        $this->upload($client, [new UploadedFile($text, 'notes.txt', 'text/plain', null, true)]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertAnySelectorTextContains('[role="alert"]', 'Le fichier "notes.txt" n\'est ni un PDF, ni une image JPEG ou PNG.');
+        self::assertSelectorExists('input#scan_upload_form_files[aria-invalid="true"]');
+        self::assertSame([], FakeScanReader::$calls);
+
+        $this->upload($client, []);
+        self::assertResponseStatusCodeSame(422);
+        self::assertAnySelectorTextContains('[role="alert"]', 'Choisissez au moins un fichier de scans.');
+    }
+
+    public function testDeletingAFileRemovesItsPages(): void
+    {
+        $client = $this->clientWithPrintedCopies($teacher);
+        FakeScanReader::willReturn([self::page(1, 'ok', copy: 1, page: 1)]);
+        $this->upload($client, [self::pdf('en-double.pdf')]);
+        $crawler = $client->followRedirect();
+        $stored = FakeScanReader::$calls[0]['file'];
+
+        $client->submit($crawler->selectButton('Supprimer le fichier en-double.pdf')->form());
+        $client->followRedirect();
+
+        self::assertSelectorTextContains('.alert--ok', 'Fichier « en-double.pdf » supprimé');
+        self::assertSelectorTextContains('.files', 'Aucun fichier pour l\'instant.');
+        self::assertFileDoesNotExist($stored);
+        self::assertSame(0, static::getContainer()->get(EntityManagerInterface::class)->getRepository(ScanFile::class)->count(['exam' => $this->exam($teacher)]));
+    }
+
+    public function testAnotherTeacherCannotTouchTheFiles(): void
+    {
+        $client = $this->clientWithPrintedCopies($teacher);
+        FakeScanReader::willReturn([]);
+        $this->upload($client, [self::pdf('salle-A.pdf')]);
+        $file = static::getContainer()->get(EntityManagerInterface::class)->getRepository(ScanFile::class)->findOneBy(['exam' => $this->exam($teacher)]);
+        self::assertNotNull($file);
+
+        $client->loginUser(self::createTeacher('M. Martin'));
+        $client->request('POST', \sprintf('%s/%d/supprimer', self::URL, $file->getId()), ['_token' => 'x']);
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testDeletingTheExamRemovesItsScans(): void
+    {
+        $client = $this->clientWithPrintedCopies($teacher);
+        FakeScanReader::willReturn([]);
+        $this->upload($client, [self::pdf('salle-A.pdf')]);
+        $directory = \dirname(FakeScanReader::$calls[0]['file']);
+        self::assertDirectoryExists($directory);
+
+        $crawler = $client->request('GET', '/epreuves/derivation/supprimer');
+        $client->submit($crawler->selectButton('Supprimer définitivement')->form());
+
+        self::assertDirectoryDoesNotExist($directory);
+    }
+
+    public function testUnavailableReaderKeepsTheFileQueued(): void
+    {
+        $client = $this->clientWithPrintedCopies($teacher);
+        FakeScanReader::willReturn([]);
+        $this->upload($client, [self::pdf('salle-A.pdf')]);
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $file = $entityManager->getRepository(ScanFile::class)->findOneBy(['exam' => $this->exam($teacher)]);
+        self::assertNotNull($file);
+        $file->requeue();
+        $entityManager->flush();
+
+        FakeScanReader::willReturn(ScanReaderException::unavailable('Vérifiez que le conteneur « scanner » est démarré.'));
+        try {
+            static::getContainer()->get(ReadScanFileHandler::class)(new ReadScanFile((int) $file->getId()));
+            self::fail('Messenger doit réessayer plus tard.');
+        } catch (RecoverableMessageHandlingException) {
+        }
+
+        $entityManager->refresh($file);
+        self::assertSame(ScanFileStatus::Queued, $file->getStatus());
+        self::assertStringContainsString('ne répond pas', (string) $file->getError());
+    }
+
+    public function testOutdatedCopiesStopTheReading(): void
+    {
+        $client = $this->clientWithPrintedCopies($teacher);
+        FakeScanReader::willReturn([]);
+        $this->upload($client, [self::pdf('salle-A.pdf')]);
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $file = $entityManager->getRepository(ScanFile::class)->findOneBy(['exam' => $this->exam($teacher)]);
+        self::assertNotNull($file);
+        $file->requeue();
+        $file->getExam()->markCopiesOutdated();
+        $entityManager->flush();
+
+        static::getContainer()->get(ReadScanFileHandler::class)(new ReadScanFile((int) $file->getId()));
+
+        self::assertSame(ScanFileStatus::Failed, $file->getStatus());
+        self::assertStringContainsString('Les copies ont changé', (string) $file->getError());
+        self::assertCount(1, FakeScanReader::$calls);
+        $client->request('GET', self::URL);
+        self::assertAnySelectorTextContains('.alert', 'Les copies ne sont plus à jour');
+    }
+
+    /**
+     * Épreuve « derivation » dont les copies sont générées (position des cases écrite à la main, sans Typst).
+     *
+     * @param-out User $teacher
+     */
+    private function clientWithPrintedCopies(?User &$teacher = null): KernelBrowser
+    {
+        $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
+        FakeScanReader::willReturn([]);
+        $exam = $this->exam($teacher);
+        $exam->markCopiesGenerated();
+        static::getContainer()->get(EntityManagerInterface::class)->flush();
+        (new Filesystem())->dumpFile($this->layoutPath($exam), '{"boxes": [], "copies": []}');
+
+        return $client;
+    }
+
+    /** @param list<UploadedFile> $files */
+    private function upload(KernelBrowser $client, array $files): void
+    {
+        $crawler = $client->request('GET', self::URL);
+        $token = $crawler->filter('input[name="scan_upload_form[_token]"]')->attr('value');
+        $client->request('POST', self::URL, ['scan_upload_form' => ['_token' => $token]], ['scan_upload_form' => ['files' => $files]]);
+    }
+
+    private static function pdf(string $name): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'scan');
+        file_put_contents($path, "%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n");
+
+        return new UploadedFile($path, $name, 'application/pdf', null, true);
+    }
+
+    /**
+     * Une page comme la renvoie tickly_scanner.
+     *
+     * @param list<array<string, mixed>> $review
+     *
+     * @return array<string, mixed>
+     */
+    private static function page(int $filePage, string $status, ?int $copy = null, ?int $page = null, int $boxes = 0, array $review = []): array
+    {
+        return [
+            'file' => 'scan.pdf', 'filePage' => $filePage, 'status' => $status, 'copy' => $copy, 'page' => $page,
+            'boxes' => array_fill(0, $boxes, ['kind' => 'answer', 'state' => 'empty', 'fill' => 0.0, 'confidence' => 1.0]),
+            'review' => $review, 'confidence' => 'ok' === $status ? 0.9 : null,
+        ];
+    }
+
+    private function layoutPath(Exam $exam): string
+    {
+        return \sprintf('%s/%d.layout.json', static::getContainer()->getParameter('app.copies_dir'), $exam->getId());
+    }
+
+    private function exam(User $owner): Exam
+    {
+        $exam = static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($owner, 'derivation');
+        self::assertNotNull($exam);
+
+        return $exam;
+    }
+}

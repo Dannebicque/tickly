@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Demo\DemoData;
 use App\Entity\Exam;
 use App\Entity\Question;
+use App\Entity\ScanFile;
 use App\Entity\User;
 use App\Exam\ExamSlugger;
 use App\Exam\ExamStep;
@@ -17,12 +18,17 @@ use App\Form\ExamFormType;
 use App\Form\GenerateCopiesFormType;
 use App\Form\ImportFormType;
 use App\Form\LayoutFormType;
+use App\Form\ScanUploadFormType;
 use App\Format\SubjectFormat;
 use App\Format\SubjectImporter;
 use App\Format\TicklyText;
 use App\Print\CopyBuilder;
 use App\Print\CopyGenerator;
 use App\Repository\ExamRepository;
+use App\Repository\ScanFileRepository;
+use App\Scan\ReadScanFile;
+use App\Scan\ScanStorage;
+use App\Scan\ScanSummary;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
@@ -33,14 +39,15 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 /**
  * Les épreuves d'un enseignant et les sept étapes d'une épreuve.
  *
- * Questions, mise en page et impression fonctionnent sur l'épreuve enregistrée ; les étapes
- * suivantes (scans, vérification, identification, notes) montrent encore des données d'exemple.
+ * Questions, mise en page, impression et scans fonctionnent sur l'épreuve enregistrée ; les étapes
+ * suivantes (vérification, identification, notes) montrent encore des données d'exemple.
  */
 #[Route('/epreuves')]
 final class ExamController extends AbstractController
@@ -51,6 +58,9 @@ final class ExamController extends AbstractController
         private readonly SubjectMapper $subjectMapper,
         private readonly DemoData $demo,
         private readonly CopyGenerator $copies,
+        private readonly ScanFileRepository $scanFiles,
+        private readonly ScanStorage $scanStorage,
+        private readonly MessageBusInterface $bus,
     ) {
     }
 
@@ -120,6 +130,8 @@ final class ExamController extends AbstractController
 
                 return $this->redirectToRoute('app_exam_delete', ['slug' => $slug], Response::HTTP_SEE_OTHER);
             }
+            // Les scans (écriture et numéros des élèves) partent avec l'épreuve
+            $this->scanStorage->removeExam($exam);
             $this->entityManager->remove($exam);
             $this->entityManager->flush();
             $this->addFlash('ok', \sprintf('Épreuve « %s » supprimée.', $exam->getTitle()));
@@ -348,12 +360,74 @@ final class ExamController extends AbstractController
         ]);
     }
 
-    #[Route('/{slug}/scans', name: 'app_exam_scans', methods: ['GET'])]
-    public function scans(#[CurrentUser] User $user, string $slug): Response
+    #[Route('/{slug}/scans', name: 'app_exam_scans', methods: ['GET', 'POST'])]
+    public function scans(Request $request, #[CurrentUser] User $user, string $slug): Response
     {
-        return $this->step($this->find($user, $slug), ExamStep::Scans, [
-            'casesToCheck' => \count($this->demo->verificationCases()),
-        ]);
+        $exam = $this->find($user, $slug);
+        $copiesReady = null !== $this->copies->storedLayout($exam);
+        $form = $this->createForm(ScanUploadFormType::class);
+        $form->handleRequest($request);
+
+        if ($copiesReady && $form->isSubmitted() && $form->isValid()) {
+            /** @var list<UploadedFile> $uploads */
+            $uploads = $form->get('files')->getData();
+            $files = [];
+            foreach ($uploads as $upload) {
+                $files[] = $file = $this->scanStorage->store($exam, $upload);
+                $this->entityManager->persist($file);
+            }
+            $this->entityManager->flush();
+            foreach ($files as $file) {
+                $this->bus->dispatch(new ReadScanFile((int) $file->getId()));
+            }
+            $this->addFlash('ok', 1 === \count($files) ? 'Fichier reçu : la lecture commence.' : \sprintf('%d fichiers reçus : la lecture commence.', \count($files)));
+
+            return $this->redirectToRoute('app_exam_scans', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+        }
+
+        $files = $this->scanFiles->findByExam($exam);
+
+        return $this->step($exam, ExamStep::Scans, [
+            'form' => $form,
+            'copiesReady' => $copiesReady,
+            'files' => $files,
+            'summary' => ScanSummary::of($files),
+            'copyCount' => CopyBuilder::copyCount($exam),
+            // Fichier en attente depuis longtemps : le worker ou le service de lecture est peut-être arrêté
+            'stalledBefore' => new \DateTimeImmutable('-2 minutes'),
+        ], $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK);
+    }
+
+    #[Route('/{slug}/scans/{id<\d+>}/relire', name: 'app_exam_scan_retry', methods: ['POST'])]
+    public function retryScan(Request $request, #[CurrentUser] User $user, string $slug, int $id): Response
+    {
+        $file = $this->scanFile($user, $slug, $id);
+        if ($this->isCsrfTokenValid('read-scan-'.$id, $request->request->getString('_token'))) {
+            $file->requeue();
+            $this->entityManager->flush();
+            $this->bus->dispatch(new ReadScanFile($id));
+            $this->addFlash('ok', \sprintf('Nouvelle lecture de « %s » demandée.', $file->getOriginalName()));
+        } else {
+            $this->addFlash('warn', 'La demande a expiré. Cliquez à nouveau sur « Relire ».');
+        }
+
+        return $this->redirectToRoute('app_exam_scans', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+    }
+
+    #[Route('/{slug}/scans/{id<\d+>}/supprimer', name: 'app_exam_scan_delete', methods: ['POST'])]
+    public function deleteScan(Request $request, #[CurrentUser] User $user, string $slug, int $id): Response
+    {
+        $file = $this->scanFile($user, $slug, $id);
+        if ($this->isCsrfTokenValid('delete-scan-'.$id, $request->request->getString('_token'))) {
+            $this->scanStorage->remove($file);
+            $this->entityManager->remove($file);
+            $this->entityManager->flush();
+            $this->addFlash('ok', \sprintf('Fichier « %s » supprimé, avec les pages lues.', $file->getOriginalName()));
+        } else {
+            $this->addFlash('warn', 'La demande a expiré. Cliquez à nouveau sur « Supprimer ».');
+        }
+
+        return $this->redirectToRoute('app_exam_scans', ['slug' => $slug], Response::HTTP_SEE_OTHER);
     }
 
     #[Route('/{slug}/verification', name: 'app_exam_verification', methods: ['GET'])]
@@ -426,6 +500,16 @@ final class ExamController extends AbstractController
         ]);
     }
 
+    private function scanFile(User $user, string $slug, int $id): ScanFile
+    {
+        $file = $this->scanFiles->find($id);
+        if (null === $file || $file->getExam() !== $this->find($user, $slug)) {
+            throw $this->createNotFoundException('Fichier de scans introuvable.');
+        }
+
+        return $file;
+    }
+
     private function find(User $user, string $slug): Exam
     {
         return $this->exams->findOneByOwnerAndSlug($user, $slug)
@@ -440,7 +524,7 @@ final class ExamController extends AbstractController
             'step' => $step,
             'steps' => ExamStep::cases(),
             // Étapes pas encore branchées sur la base : données d'exemple, signalées à l'écran
-            'sampleData' => $step->index() > ExamStep::Print->index(),
+            'sampleData' => $step->index() > ExamStep::Scans->index(),
             'studentCount' => \count($this->demo->students()),
         ] + $parameters, new Response(status: $status));
     }
