@@ -138,3 +138,12 @@ def test_forced_copy_and_page(server, example_pdf, example_layout_file):
     assert status == 200
     assert {(p["status"], p["copy"], p["page"]) for p in body["pages"]} == {("ok", 2, 1)}
     assert _post(url, {**request, "forced": {"copy": "2"}})[0] == 400
+
+
+def test_annotate_over_http(server, example_pdf):
+    root, url = server
+    shutil.copy(example_pdf, root / "scan.pdf")
+    page = {"file": str(root / "scan.pdf"), "page": 1, "marks": [{"shape": "tick", "x": 20, "y": 50, "size": 4}], "texts": []}
+
+    assert _post(url, {"pages": [page], "output": str(root / "annotees" / "c1.pdf")}, "/annotate") == (200, {"pages": 1})
+    assert _post(url, {"pages": [{**page, "marks": [{"shape": "tick"}]}], "output": str(root / "annotees" / "c2.pdf")}, "/annotate")[0] == 400
