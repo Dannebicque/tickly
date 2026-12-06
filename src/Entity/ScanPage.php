@@ -160,6 +160,12 @@ class ScanPage
         return $this->image;
     }
 
+    /** L'image a été effacée (conservation des scans) : les résultats de lecture restent. */
+    public function forgetImage(): void
+    {
+        $this->image = null;
+    }
+
     /** @return array<string, bool|int|string|null> */
     public function getDecisions(): array
     {

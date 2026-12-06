@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <title>Des scans de copies seront bientôt effacés</title>
+</head>
+<body style="font-family: system-ui, sans-serif; font-size: 16px; line-height: 1.5;">
+    <p>Bonjour {{ owner.displayName }},</p>
+    <p>Tickly garde les scans des copies {{ months }} mois après leur dépôt : ils montrent l'écriture et le numéro de vos élèves. Les scans ci-dessous seront effacés à partir du <strong>{{ first|fr_date }}</strong>.</p>
+    <ul>
+        {% for item in exams %}
+            <li><a href="{{ url('app_exam_scans', {slug: item.exam.slug}) }}">{{ item.exam.title }}</a> : {{ item.files }} fichier{{ item.files > 1 ? 's' }}, effacé{{ item.files > 1 ? 's' }} à partir du {{ item.erasesAt|fr_date }}</li>
+        {% endfor %}
+        {% for deposit in deposits %}
+            <li><a href="{{ url('app_deposit_index') }}">Dépôt « {{ deposit.originalName }} »</a> (pages à rattacher à la main)</li>
+        {% endfor %}
+    </ul>
+    <p><strong>Ce qui reste</strong> : les réponses lues, vos décisions de vérification, l'identification des élèves et les notes.<br>
+        <strong>Ce qui part</strong> : les fichiers déposés et les images des pages.</p>
+    <p>Si vous avez besoin des notes, téléchargez-les avant cette date depuis l'étape Notes de chaque épreuve.</p>
+    <p>Tickly</p>
+</body>
+</html>

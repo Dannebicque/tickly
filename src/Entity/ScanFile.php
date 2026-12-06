@@ -50,6 +50,14 @@ class ScanFile
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $readAt = null;
 
+    /** Avertissement envoyé avant l'effacement du fichier (App\Retention\ScanRetention). */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $retentionWarnedAt = null;
+
+    /** Fichier et images effacés au bout de la durée de conservation ; les pages lues restent. */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $erasedAt = null;
+
     /** Page rattachée à la main depuis le dépôt de l'accueil (QR code illisible) : sa copie et sa page. */
     #[ORM\Column(type: Types::SMALLINT, nullable: true)]
     private ?int $forcedCopy = null;
@@ -109,6 +117,35 @@ class ScanFile
     public function getReadAt(): ?\DateTimeImmutable
     {
         return $this->readAt;
+    }
+
+    public function getRetentionWarnedAt(): ?\DateTimeImmutable
+    {
+        return $this->retentionWarnedAt;
+    }
+
+    public function markRetentionWarned(\DateTimeImmutable $at): void
+    {
+        $this->retentionWarnedAt = $at;
+    }
+
+    public function getErasedAt(): ?\DateTimeImmutable
+    {
+        return $this->erasedAt;
+    }
+
+    public function isErased(): bool
+    {
+        return null !== $this->erasedAt;
+    }
+
+    /** Le fichier et les images des pages sont effacés du disque : les résultats de lecture restent. */
+    public function markErased(\DateTimeImmutable $at): void
+    {
+        $this->erasedAt = $at;
+        foreach ($this->pages as $page) {
+            $page->forgetImage();
+        }
     }
 
     /** @return array{copy: int, page: int}|null */
