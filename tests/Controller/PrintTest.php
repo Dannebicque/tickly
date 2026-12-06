@@ -152,10 +152,18 @@ final class PrintTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertStringStartsWith('%PDF', (string) $client->getResponse()->getContent());
 
+        // Corrigé des copies générées
+        $client->request('GET', '/epreuves/derivation/impression/corrige.pdf');
+        self::assertResponseIsSuccessful();
+        self::assertStringStartsWith('%PDF', (string) $client->getResponse()->getContent());
+        self::assertStringContainsString('attachment; filename=corrige-derivation.pdf', (string) $client->getResponse()->headers->get('Content-Disposition'));
+
         // Un changement de mise en page rend les copies obsolètes
         $client->request('GET', '/epreuves/derivation/mise-en-page');
         $client->submitForm('Enregistrer les réglages');
         $client->request('GET', '/epreuves/derivation/impression/copies.pdf');
+        self::assertResponseStatusCodeSame(404);
+        $client->request('GET', '/epreuves/derivation/impression/corrige.pdf');
         self::assertResponseStatusCodeSame(404);
         $client->request('GET', '/epreuves/derivation/impression');
         self::assertAnySelectorTextContains('.alert', 'ne sont plus à jour');
@@ -194,7 +202,7 @@ final class PrintTest extends WebTestCase
         $entityManager->persist($exam);
         $entityManager->flush();
 
-        foreach (['impression', 'impression/copies.pdf', 'impression/copie-exemple.pdf'] as $page) {
+        foreach (['impression', 'impression/copies.pdf', 'impression/copie-exemple.pdf', 'impression/corrige.pdf'] as $page) {
             $client->request('GET', '/epreuves/secret/'.$page);
             self::assertResponseStatusCodeSame(404, $page);
         }

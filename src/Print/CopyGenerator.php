@@ -23,6 +23,7 @@ final readonly class CopyGenerator
 
     public function __construct(
         private CopyBuilder $builder,
+        private AnswerKeyBuilder $answerKeys,
         private TypstRenderer $renderer,
         #[Autowire('%app.copies_dir%')]
         private string $storageDir,
@@ -52,6 +53,12 @@ final readonly class CopyGenerator
     public function sample(Exam $exam): string
     {
         return $this->render($exam, [1])['pdf'];
+    }
+
+    /** Le corrigé : bonnes réponses du sujet et lettres à cocher sur chaque copie. */
+    public function answerKey(Exam $exam): string
+    {
+        return $this->renderer->renderWithData('corrige.typ', $this->answerKeys->build($exam));
     }
 
     /**
