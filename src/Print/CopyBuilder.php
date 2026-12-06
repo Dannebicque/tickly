@@ -137,33 +137,70 @@ final readonly class CopyBuilder
     /** @return array{no: string, items: list<array<string, mixed>>, key: list<array{q: int, a: list<int>}>} */
     private function copy(Exam $exam, int $copy, LatexToTypst $converter): array
     {
-        $settings = $exam->getSettings();
-        $randomizer = new Randomizer(new Xoshiro256StarStar(hash('sha256', $exam->getShuffleSeed().'/'.$copy, true)));
-
         $items = [];
         $key = [];
         $number = 0;
-        foreach ($this->parts($exam) as $units) {
-            if ($settings->shuffleQuestions && \count($units) > 1) {
-                $units = $randomizer->shuffleArray($units);
-            }
-            foreach (array_merge(...$units) as [$index, $item]) {
-                if ($item instanceof Section) {
-                    $items[] = ['k' => 'sec', 't' => $converter->segments($item->getTitle())];
-                } elseif ($item instanceof SharedText) {
-                    $items[] = ['k' => 'grp', 'h' => $converter->segments($item->getHeading()), 'x' => $converter->segments($item->getBody())];
-                } elseif ($item instanceof Question) {
-                    $order = array_keys($item->getAnswers()->getValues());
-                    if ($settings->shuffleAnswers && QuestionType::Open !== $item->getType()) {
-                        $order = $randomizer->shuffleArray($order);
-                    }
-                    $items[] = $this->question($item, ++$number, $order, $converter);
-                    $key[] = ['q' => $index, 'a' => $order];
-                }
+        foreach (self::arrangement($exam, $copy) as [$index, $item, $order]) {
+            if ($item instanceof Section) {
+                $items[] = ['k' => 'sec', 't' => $converter->segments($item->getTitle())];
+            } elseif ($item instanceof SharedText) {
+                $items[] = ['k' => 'grp', 'h' => $converter->segments($item->getHeading()), 'x' => $converter->segments($item->getBody())];
+            } elseif ($item instanceof Question) {
+                $items[] = $this->question($item, ++$number, $order, $converter);
+                $key[] = ['q' => $index, 'a' => $order];
             }
         }
 
         return ['no' => self::copyNumber($copy), 'items' => $items, 'key' => $key];
+    }
+
+    /**
+     * Les questions d'une copie, telles qu'imprimées : par numéro sur la copie (à partir de 1),
+     * la question, son rang dans le sujet (à partir de 1) et la position d'origine de chaque réponse affichée.
+     * Sert à corriger les scans : la copie se reconstruit à partir de la graine.
+     *
+     * @return array<int, array{question: Question, index: int, order: list<int>}>
+     */
+    public static function answerKey(Exam $exam, int $copy): array
+    {
+        $key = [];
+        foreach (self::arrangement($exam, $copy) as [$index, $item, $order]) {
+            if ($item instanceof Question) {
+                $key[\count($key) + 1] = ['question' => $item, 'index' => $index, 'order' => $order];
+            }
+        }
+
+        return $key;
+    }
+
+    /**
+     * Ordre des éléments d'une copie : questions et réponses mélangées selon la graine et le numéro de copie.
+     *
+     * @return list<array{int, SubjectItem, list<int>}> rang de la question dans le sujet (0 hors question), élément, ordre des réponses
+     */
+    private static function arrangement(Exam $exam, int $copy): array
+    {
+        $settings = $exam->getSettings();
+        $randomizer = new Randomizer(new Xoshiro256StarStar(hash('sha256', $exam->getShuffleSeed().'/'.$copy, true)));
+
+        $arranged = [];
+        foreach (self::parts($exam) as $units) {
+            if ($settings->shuffleQuestions && \count($units) > 1) {
+                $units = $randomizer->shuffleArray($units);
+            }
+            foreach (array_merge(...$units) as [$index, $item]) {
+                $order = [];
+                if ($item instanceof Question) {
+                    $order = array_keys($item->getAnswers()->getValues());
+                    if ($settings->shuffleAnswers && QuestionType::Open !== $item->getType()) {
+                        $order = $randomizer->shuffleArray($order);
+                    }
+                }
+                $arranged[] = [$index, $item, $order];
+            }
+        }
+
+        return $arranged;
     }
 
     /**
@@ -172,7 +209,7 @@ final readonly class CopyBuilder
      *
      * @return list<list<list<array{int, SubjectItem}>>>
      */
-    private function parts(Exam $exam): array
+    private static function parts(Exam $exam): array
     {
         $parts = [[]];
         $questionIndex = 0;
