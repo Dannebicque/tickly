@@ -1,0 +1,165 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Format;
+
+/**
+ * Lit un sujet au format AMC-TXT d'Auto Multiple Choice.
+ *
+ *   Title: …            en-têtes « Clé: valeur » avant la première question (ignorés)
+ *   # …                 commentaire
+ *   *( Titre / *)       groupe de questions → section
+ *   [== Titre ==]       titre → section
+ *   * Énoncé            question à une réponse ; ** : plusieurs réponses
+ *   *[ordered]{b=2}     options et barème après les étoiles
+ *   *<lines=4> Énoncé   question ouverte
+ *   + juste / - fausse  réponses, éventuellement précédées de [..] et {..}
+ *
+ * Le texte suivant une ligne de question ou de réponse la prolonge.
+ */
+final class AmcTxtImporter
+{
+    private const HEADER = '/^[A-Za-z][A-Za-z-]*:\s?/';
+    private const IMAGE = '/!(?:\{[^}]*\})?\[[^\]]*\][^!]+!/u';
+
+    public function parse(string $text): ImportResult
+    {
+        $items = [];
+        $warnings = [];
+        $question = null;
+        $inHeader = true;
+        $lastAnswer = null;
+        $scoringSeen = false;
+        $dropped = ['images' => 0, 'verbatim' => 0];
+        $inVerbatim = false;
+
+        foreach (preg_split('/\R/u', $text) ?: [] as $raw) {
+            $line = rtrim($raw);
+
+            if ($inVerbatim) {
+                if (str_starts_with(trim($line), '[/verbatim]')) {
+                    $inVerbatim = false;
+                } elseif (null !== $question) {
+                    $this->append($items, $question, $lastAnswer, $line);
+                }
+                continue;
+            }
+            if (str_starts_with($line, '#')) {
+                continue;
+            }
+            $dropped['images'] += (int) preg_match_all(self::IMAGE, $line);
+            if (str_starts_with(trim($line), '[verbatim]')) {
+                $inVerbatim = true;
+                ++$dropped['verbatim'];
+                continue;
+            }
+
+            if (preg_match('/^\*\((?:\[[^\]]*\])?\s*(.*)$/u', $line, $m)) {
+                $items[] = ['k' => 'sec', 't' => $this->inline($m[1])];
+                $question = $lastAnswer = null;
+                $inHeader = false;
+            } elseif (str_starts_with($line, '*)')) {
+                $question = $lastAnswer = null;
+            } elseif (preg_match('/^\[==\s*(.*?)\s*==\]\s*$/u', $line, $m)) {
+                $items[] = ['k' => 'sec', 't' => $this->inline($m[1])];
+                $question = $lastAnswer = null;
+                $inHeader = false;
+            } elseif (preg_match('/^(\*\*?)(?:<([^>]*)>)?(?:\[([^\]]*)\])?(?:<([^>]*)>)?(?:\{([^}]*)\})?\s*(.*)$/u', $line, $m)) {
+                $inHeader = false;
+                $open = $this->openOptions($m[2].','.$m[4]);
+                $scoring = $this->scoring($m[5]);
+                $scoringSeen = $scoringSeen || '' !== $m[5];
+                $multiple = '**' === $m[1];
+                $items[] = [
+                    'k' => 'q',
+                    'ty' => null !== $open ? 'o' : ($multiple ? 'm' : 'u'),
+                    'p' => $scoring ?? 1.0,
+                    'e' => $this->inline($m[6]),
+                    'g' => false,
+                    'a' => [],
+                    'l' => $open ?? 5,
+                ];
+                $question = array_key_last($items);
+                $lastAnswer = null;
+            } elseif (null !== $question && preg_match('/^([+-])(?:\[[^\]]*\])?(?:\{[^}]*\})?\s*(.*)$/u', $line, $m)) {
+                if ('o' === $items[$question]['ty']) {
+                    continue; // cases du correcteur d'une question ouverte : Tickly les dessine lui-même
+                }
+                $items[$question]['a'][] = ['t' => $this->inline($m[2]), 'ok' => '+' === $m[1]];
+                $lastAnswer = array_key_last($items[$question]['a']);
+            } elseif ($inHeader && preg_match(self::HEADER, $line)) {
+                continue;
+            } elseif (null !== $question && '' !== trim($line)) {
+                $this->append($items, $question, $lastAnswer, $line);
+            }
+        }
+
+        foreach ($items as $i => $item) {
+            if ('q' === $item['k'] && 'u' === $item['ty'] && \count(array_filter($item['a'], static fn (array $a): bool => $a['ok'])) > 1) {
+                $items[$i]['ty'] = 'm';
+            }
+        }
+
+        if ($scoringSeen) {
+            $warnings[] = 'Barèmes AMC : seuls les points de la bonne réponse (b, haut ou MAX) sont repris. Vérifiez les points et le barème de l\'épreuve.';
+        }
+        if ($dropped['images'] > 0) {
+            $warnings[] = \sprintf('%d image(s) non reprise(s) : ajoutez-les dans l\'éditeur.', $dropped['images']);
+        }
+        if ($dropped['verbatim'] > 0) {
+            $warnings[] = 'Les blocs [verbatim] sont repris comme du texte ordinaire.';
+        }
+
+        return new ImportResult($items, $warnings);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $items
+     */
+    private function append(array &$items, int $question, ?int $lastAnswer, string $line): void
+    {
+        $text = $this->inline(trim($line));
+        if ('' === $text) {
+            return;
+        }
+        if (null !== $lastAnswer) {
+            $items[$question]['a'][$lastAnswer]['t'] .= ' '.$text;
+        } else {
+            $items[$question]['e'] = trim($items[$question]['e'].' '.$text);
+        }
+    }
+
+    /** Nombre de lignes d'une question ouverte (<lines=4>), ou null si ce n'en est pas une. */
+    private function openOptions(string $options): ?int
+    {
+        if (!preg_match('/lines\s*=\s*(\d+)/', $options, $m)) {
+            return null;
+        }
+
+        return max(1, min(40, (int) $m[1]));
+    }
+
+    /** Points de la question d'après le barème AMC : MAX, sinon haut, sinon b. */
+    private function scoring(string $scoring): ?float
+    {
+        foreach (['MAX', 'haut', 'b'] as $key) {
+            if (preg_match('/(?:^|,)\s*'.$key.'\s*=\s*([\d.]+)/', $scoring, $m)) {
+                return (float) $m[1];
+            }
+        }
+
+        return null;
+    }
+
+    /** Mise en forme AMC → texte : gras, italique, code ; [[latex]] → $latex$ ; images retirées. */
+    private function inline(string $text): string
+    {
+        $text = (string) preg_replace(self::IMAGE, '', $text);
+        $text = (string) preg_replace('/\[\[(.+?)\]\]/u', '\$$1\$', $text);
+        $text = (string) preg_replace(['/\[\*(.+?)\*\]/u', '/\[_(.+?)_\]/u', '/\[\/(.+?)\/\]/u'], '$1', $text);
+        $text = (string) preg_replace('/\[\|(.+?)\|\]/u', '`$1`', $text);
+
+        return trim($text);
+    }
+}

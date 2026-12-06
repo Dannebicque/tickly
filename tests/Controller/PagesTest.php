@@ -24,6 +24,7 @@ final class PagesTest extends WebTestCase
         yield 'nouvelle épreuve' => ['/epreuves/nouvelle'];
         yield 'modifier une épreuve' => ['/epreuves/derivation/modifier'];
         yield 'supprimer une épreuve' => ['/epreuves/derivation/supprimer'];
+        yield 'importer des questions' => ['/epreuves/derivation/importer'];
         yield 'listes d\'élèves' => ['/eleves'];
         yield 'compte' => ['/compte'];
         yield 'design system' => ['/design-system'];
