@@ -7,12 +7,18 @@
         <a class="btn btn--primary" href="{{ path('app_exam_new') }}"><twig:Icon name="plus" />Nouvelle épreuve</a>
     </twig:PageHead>
 
+    {% if exams is empty %}
+        <twig:EmptyState title="Aucune épreuve pour l'instant" href="{{ path('app_exam_new') }}" action="Créer ma première épreuve">
+            Une épreuve rassemble les questions, la mise en page des copies, puis la correction.
+        </twig:EmptyState>
+    {% endif %}
+
     <div class="cards">
         {% for exam in exams %}
             {% set step = exam.currentStep %}
             <article class="card">
                 <h2 style="font-size: var(--text-lg)"><a href="{{ path(step.route, {slug: exam.slug}) }}" style="color: inherit; text-decoration: none">{{ exam.title }}</a></h2>
-                <p class="note" style="margin-top: 4px">{{ exam.studentList }} · {{ exam.studentCount }} élèves · {{ exam.date }}</p>
+                <p class="note" style="margin-top: 4px">{{ exam.questions|length }} question{{ exam.questions|length > 1 ? 's' }} · {{ exam.examDate|fr_date }}</p>
                 <twig:MiniLine :exam="exam" />
                 <p class="note">
                     {% if exam.finished %}Terminée{% else %}Étape {{ step.number }} sur 7 : {{ step.label }}{% endif %}

@@ -1,7 +1,7 @@
 {% extends 'exam/_layout.html.twig' %}
 
 {% block body %}
-    <twig:PageHead title="Notes" lead="{{ stats.count }} copies notées sur {{ exam.studentCount }} élèves. Moyenne {{ stats.mean|fr_number }} / 20.">
+    <twig:PageHead title="Notes" lead="{{ stats.count }} copies notées sur {{ studentCount }} élèves. Moyenne {{ stats.mean|fr_number }} / 20.">
         <div class="row">
             <button class="btn btn--primary" type="button" disabled>Exporter en tableur</button>
             <button class="btn" type="button" disabled>CSV</button>

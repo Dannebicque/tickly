@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit;
 
-use App\Exam\Exam;
+use App\Entity\Exam;
+use App\Entity\User;
 use App\Exam\ExamStep;
 use PHPUnit\Framework\TestCase;
 
@@ -20,7 +21,7 @@ final class ExamTest extends TestCase
 
     public function testStepStates(): void
     {
-        $exam = new Exam('x', 'X', 'Liste', 10, 'demain', 4);
+        $exam = (new Exam(new User(), 'X'))->setStepsDone(4);
 
         self::assertSame('done', $exam->stepState(ExamStep::Scans));
         self::assertSame('next', $exam->stepState(ExamStep::Verification));
@@ -31,9 +32,19 @@ final class ExamTest extends TestCase
 
     public function testFinishedExamStaysOnLastStep(): void
     {
-        $exam = new Exam('x', 'X', 'Liste', 10, 'hier', 7);
+        $exam = (new Exam(new User(), 'X'))->setStepsDone(7);
 
         self::assertTrue($exam->isFinished());
         self::assertSame(ExamStep::Grades, $exam->currentStep());
+    }
+
+    public function testCompletingAStepNeverGoesBack(): void
+    {
+        $exam = new Exam(new User(), 'X');
+        $exam->completeStep(ExamStep::Layout);
+        self::assertSame(2, $exam->getStepsDone());
+
+        $exam->completeStep(ExamStep::Questions);
+        self::assertSame(2, $exam->getStepsDone());
     }
 }

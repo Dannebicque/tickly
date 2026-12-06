@@ -1,0 +1,16 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Supprimer – {{ exam.title }}{% endblock %}
+
+{% block body %}
+    <div style="max-width: 640px">
+        <h1 tabindex="-1">Supprimer « {{ exam.title }} » ?</h1>
+        <p class="lead">Le sujet ({{ exam.questions|length }} question{{ exam.questions|length > 1 ? 's' }}) et ses réglages seront effacés. Cette action est définitive.</p>
+
+        <form method="post" action="{{ path('app_exam_delete', {slug: exam.slug}) }}" class="row" style="margin-top: var(--space-5)">
+            <input type="hidden" name="_token" value="{{ csrf_token('delete-exam-' ~ exam.id) }}">
+            <button class="btn btn--danger" type="submit">Supprimer définitivement</button>
+            <a class="btn" href="{{ path('app_exam_edit', {slug: exam.slug}) }}">Annuler</a>
+        </form>
+    </div>
+{% endblock %}

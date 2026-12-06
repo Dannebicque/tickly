@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace App\Demo;
 
-use App\Exam\Exam;
+use App\Entity\Exam;
+use App\Entity\User;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Données factices des maquettes navigables.
  *
  * Tout est déterministe (même graine à chaque appel) pour que les écrans et
- * les tests restent stables. Aucune logique métier ici : ce fichier disparaîtra
- * quand les vraies données arriveront.
+ * les tests restent stables. Aucune logique métier ici : les étapes encore
+ * sans données réelles (scans, vérification, identification, notes) s'en servent,
+ * et le compte de démonstration en est rempli.
  *
  * @phpstan-type Answer array{t: string, ok: bool}
  * @phpstan-type SubjectItem array{k: 'sec'|'grp'|'q', t?: string, x?: string, ty?: 'u'|'m'|'o', p?: float, l?: int, g?: bool, e?: string, a?: list<Answer>}
@@ -27,22 +29,30 @@ final class DemoData
     /** @var list<Student>|null */
     private ?array $students = null;
 
-    /** @return list<Exam> */
+    /**
+     * Les épreuves du compte de démonstration (chargées par `app:demo:charger`).
+     *
+     * @return list<array{slug: string, title: string, date: ?string, stepsDone: int, withSubject: bool}>
+     */
     public function exams(): array
     {
         return [
-            new Exam('derivation', 'Dérivation, contrôle 2', '1re spé maths, groupes A et B', 52, '12 décembre 2026', 4),
-            new Exam('r101', 'Initiation au développement web, QCM final', 'BUT MMI 1, promo entière', 184, '17 décembre 2026', 2),
-            new Exam('thermo', 'Thermodynamique, évaluation diagnostique', 'L2 Physique, TD 3', 31, 'date à fixer', 0),
-            new Exam('guerre-froide', 'La guerre froide, QCM de révision', 'Terminale, groupe 2', 29, '28 novembre 2026', 7),
+            ['slug' => 'derivation', 'title' => 'Dérivation, contrôle 2', 'date' => '2026-12-12', 'stepsDone' => 4, 'withSubject' => true],
+            ['slug' => 'r101', 'title' => 'Initiation au développement web, QCM final', 'date' => '2026-12-17', 'stepsDone' => 2, 'withSubject' => true],
+            ['slug' => 'thermo', 'title' => 'Thermodynamique, évaluation diagnostique', 'date' => null, 'stepsDone' => 0, 'withSubject' => false],
+            ['slug' => 'guerre-froide', 'title' => 'La guerre froide, QCM de révision', 'date' => '2026-11-28', 'stepsDone' => 7, 'withSubject' => true],
         ];
     }
 
+    /** Une épreuve d'exemple, non enregistrée (design system). */
     public function exam(string $slug): Exam
     {
-        foreach ($this->exams() as $exam) {
-            if ($exam->slug === $slug) {
-                return $exam;
+        foreach ($this->exams() as $data) {
+            if ($data['slug'] === $slug) {
+                return (new Exam(new User(), $data['title']))
+                    ->setSlug($data['slug'])
+                    ->setStepsDone($data['stepsDone'])
+                    ->setExamDate(null === $data['date'] ? null : new \DateTimeImmutable($data['date']));
             }
         }
 

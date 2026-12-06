@@ -5,87 +5,203 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Demo\DemoData;
+use App\Entity\Exam;
+use App\Entity\User;
+use App\Exam\ExamSlugger;
 use App\Exam\ExamStep;
+use App\Exam\InvalidSubjectException;
+use App\Exam\SubjectMapper;
+use App\Form\ExamFormType;
+use App\Form\LayoutFormType;
+use App\Repository\ExamRepository;
 use App\Typst\TypstRenderer;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\HeaderUtils;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 /**
- * Maquettes navigables : la liste des épreuves et les sept étapes d'une épreuve.
- * Toutes les données viennent de DemoData ; aucune n'est enregistrée.
+ * Les épreuves d'un enseignant et les sept étapes d'une épreuve.
+ *
+ * Questions et mise en page sont enregistrées ; les étapes suivantes (impression,
+ * scans, vérification, identification, notes) montrent encore des données d'exemple.
  */
 #[Route('/epreuves')]
 final class ExamController extends AbstractController
 {
-    public function __construct(private readonly DemoData $demo)
-    {
+    public function __construct(
+        private readonly ExamRepository $exams,
+        private readonly EntityManagerInterface $entityManager,
+        private readonly SubjectMapper $subjectMapper,
+        private readonly DemoData $demo,
+    ) {
     }
 
     #[Route('', name: 'app_exam_index', methods: ['GET'])]
-    public function index(): Response
+    public function index(#[CurrentUser] User $user): Response
     {
         return $this->render('exam/index.html.twig', [
-            'exams' => $this->demo->exams(),
+            'exams' => $this->exams->findByOwner($user),
         ]);
     }
 
     #[Route('/nouvelle', name: 'app_exam_new', methods: ['GET', 'POST'])]
-    public function new(Request $request): Response
+    public function new(Request $request, #[CurrentUser] User $user, ExamSlugger $slugger): Response
     {
-        $title = trim($request->request->getString('title'));
-        $errors = [];
+        $exam = new Exam($user);
+        $form = $this->createForm(ExamFormType::class, $exam, ['with_editor_mode' => true]);
+        $form->handleRequest($request);
 
-        if ($request->isMethod('POST')) {
-            if ('' === $title) {
-                $errors['title'] = "Indiquez un titre pour l'épreuve.";
-            } else {
-                $this->addFlash('ok', \sprintf('Épreuve « %s » créée. Dans cette maquette, vous arrivez sur une épreuve d\'exemple.', $title));
+        if ($form->isSubmitted() && $form->isValid()) {
+            $slugger->assign($exam);
+            $this->entityManager->persist($exam);
+            $this->entityManager->flush();
+            $this->addFlash('ok', \sprintf('Épreuve « %s » créée. Écrivez maintenant les questions.', $exam->getTitle()));
 
-                return $this->redirectToRoute('app_exam_questions', ['slug' => 'thermo'], Response::HTTP_SEE_OTHER);
-            }
+            $mode = $form->get('editorMode')->getData();
+
+            return $this->redirectToRoute('app_exam_questions', [
+                'slug' => $exam->getSlug(),
+                'mode' => \is_string($mode) && 'form' !== $mode ? $mode : null,
+            ], Response::HTTP_SEE_OTHER);
         }
 
         return $this->render('exam/new.html.twig', [
-            'title' => $title,
-            'errors' => $errors,
-            'studentLists' => $this->demo->studentLists(),
-        ], new Response(status: [] === $errors ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
-    }
-
-    #[Route('/{slug}/questions', name: 'app_exam_questions', methods: ['GET'])]
-    public function questions(string $slug): Response
-    {
-        return $this->step($slug, ExamStep::Questions, [
-            'subject' => $this->demo->subject(),
+            'form' => $form,
+            'modes' => ExamFormType::EDITOR_MODES,
         ]);
     }
 
-    #[Route('/{slug}/mise-en-page', name: 'app_exam_mise_en_page', methods: ['GET'])]
-    public function layout(string $slug): Response
+    #[Route('/{slug}/modifier', name: 'app_exam_edit', methods: ['GET', 'POST'])]
+    public function edit(Request $request, #[CurrentUser] User $user, string $slug): Response
     {
-        return $this->step($slug, ExamStep::Layout, [
-            'subject' => $this->demo->subject(),
+        $exam = $this->find($user, $slug);
+        $form = $this->createForm(ExamFormType::class, $exam);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            $this->entityManager->flush();
+            $this->addFlash('ok', 'Épreuve enregistrée.');
+
+            return $this->redirectToRoute($exam->currentStep()->route(), ['slug' => $exam->getSlug()], Response::HTTP_SEE_OTHER);
+        }
+
+        return $this->render('exam/edit.html.twig', [
+            'exam' => $exam,
+            'form' => $form,
+        ]);
+    }
+
+    #[Route('/{slug}/supprimer', name: 'app_exam_delete', methods: ['GET', 'POST'])]
+    public function delete(Request $request, #[CurrentUser] User $user, string $slug): Response
+    {
+        $exam = $this->find($user, $slug);
+
+        if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid('delete-exam-'.$exam->getId(), $request->request->getString('_token'))) {
+                $this->addFlash('warn', 'La demande a expiré. Confirmez à nouveau la suppression.');
+
+                return $this->redirectToRoute('app_exam_delete', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+            }
+            $this->entityManager->remove($exam);
+            $this->entityManager->flush();
+            $this->addFlash('ok', \sprintf('Épreuve « %s » supprimée.', $exam->getTitle()));
+
+            return $this->redirectToRoute('app_exam_index', status: Response::HTTP_SEE_OTHER);
+        }
+
+        return $this->render('exam/delete.html.twig', ['exam' => $exam]);
+    }
+
+    #[Route('/{slug}/questions', name: 'app_exam_questions', methods: ['GET'])]
+    public function questions(Request $request, #[CurrentUser] User $user, string $slug): Response
+    {
+        $exam = $this->find($user, $slug);
+        $mode = $request->query->getString('mode');
+
+        return $this->step($exam, ExamStep::Questions, [
+            'subject' => $this->subjectMapper->toArray($exam),
+            'mode' => \array_key_exists($mode, ExamFormType::EDITOR_MODES) ? $mode : 'form',
+        ]);
+    }
+
+    /**
+     * Enregistrement du sujet par l'éditeur (JSON). Le jeton CSRF arrive dans l'en-tête X-CSRF-Token.
+     */
+    #[Route('/{slug}/sujet', name: 'app_exam_subject_save', methods: ['PUT'], format: 'json')]
+    public function saveSubject(Request $request, #[CurrentUser] User $user, string $slug): JsonResponse
+    {
+        $exam = $this->find($user, $slug);
+
+        if (!$this->isCsrfTokenValid('subject-'.$exam->getId(), (string) $request->headers->get('X-CSRF-Token'))) {
+            return $this->json(['error' => 'La session a expiré. Rechargez la page pour continuer : vos dernières modifications ne sont pas enregistrées.'], Response::HTTP_FORBIDDEN);
+        }
+
+        try {
+            $payload = json_decode($request->getContent(), true, 64, \JSON_THROW_ON_ERROR);
+            $this->subjectMapper->replace($exam, \is_array($payload) ? ($payload['items'] ?? null) : null);
+        } catch (\JsonException) {
+            return $this->json(['error' => 'Le sujet reçu est illisible.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        } catch (InvalidSubjectException $e) {
+            return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        if ([] !== $exam->getQuestions()) {
+            $exam->completeStep(ExamStep::Questions);
+        }
+        $exam->touch();
+        $this->entityManager->flush();
+
+        return $this->json([
+            'questions' => \count($exam->getQuestions()),
+            'totalPoints' => $exam->getTotalPoints(),
+        ]);
+    }
+
+    #[Route('/{slug}/mise-en-page', name: 'app_exam_mise_en_page', methods: ['GET', 'POST'])]
+    public function layout(Request $request, #[CurrentUser] User $user, string $slug): Response
+    {
+        $exam = $this->find($user, $slug);
+        $form = $this->createForm(LayoutFormType::class, $exam);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            if ([] !== $exam->getQuestions()) {
+                $exam->completeStep(ExamStep::Layout);
+            }
+            $this->entityManager->flush();
+            $this->addFlash('ok', 'Réglages enregistrés.');
+
+            return $this->redirectToRoute('app_exam_mise_en_page', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+        }
+
+        return $this->step($exam, ExamStep::Layout, [
+            'subject' => $this->subjectMapper->toArray($exam),
+            'form' => $form,
         ]);
     }
 
     #[Route('/{slug}/impression', name: 'app_exam_impression', methods: ['GET'])]
-    public function print(string $slug, Request $request): Response
+    public function print(Request $request, #[CurrentUser] User $user, string $slug): Response
     {
-        return $this->step($slug, ExamStep::Print, [
+        $exam = $this->find($user, $slug);
+
+        return $this->step($exam, ExamStep::Print, [
             'generated' => $request->query->getBoolean('genere'),
-            'totalPoints' => $this->demo->totalPoints(),
+            'totalPoints' => $exam->getTotalPoints(),
         ]);
     }
 
     /** Copie d'exemple rendue par Typst (maquette validée de templates/typst/copie.typ). */
     #[Route('/{slug}/impression/copie-exemple.pdf', name: 'app_exam_sample_copy', methods: ['GET'])]
-    public function sampleCopy(string $slug, TypstRenderer $renderer): Response
+    public function sampleCopy(#[CurrentUser] User $user, string $slug, TypstRenderer $renderer): Response
     {
-        $this->demo->exam($slug);
+        $this->find($user, $slug);
         if (!$renderer->isAvailable()) {
             throw new ServiceUnavailableHttpException(null, 'Typst n\'est pas installé sur ce serveur : lancez Tickly avec Docker Compose.');
         }
@@ -97,25 +213,26 @@ final class ExamController extends AbstractController
     }
 
     #[Route('/{slug}/scans', name: 'app_exam_scans', methods: ['GET'])]
-    public function scans(string $slug): Response
+    public function scans(#[CurrentUser] User $user, string $slug): Response
     {
-        return $this->step($slug, ExamStep::Scans, [
+        return $this->step($this->find($user, $slug), ExamStep::Scans, [
             'casesToCheck' => \count($this->demo->verificationCases()),
         ]);
     }
 
     #[Route('/{slug}/verification', name: 'app_exam_verification', methods: ['GET'])]
-    public function verification(string $slug): Response
+    public function verification(#[CurrentUser] User $user, string $slug): Response
     {
-        return $this->step($slug, ExamStep::Verification, [
+        return $this->step($this->find($user, $slug), ExamStep::Verification, [
             'cases' => $this->demo->verificationCases(),
             'questions' => $this->demo->questions(),
         ]);
     }
 
     #[Route('/{slug}/identification', name: 'app_exam_identification', methods: ['GET'])]
-    public function identification(string $slug, Request $request): Response
+    public function identification(Request $request, #[CurrentUser] User $user, string $slug): Response
     {
+        $exam = $this->find($user, $slug);
         $filter = $request->query->getString('filtre', 'tout');
         if (!\in_array($filter, ['tout', 'controle', 'main', 'absents'], true)) {
             $filter = 'tout';
@@ -150,7 +267,7 @@ final class ExamController extends AbstractController
             default => $copies,
         };
 
-        return $this->step($slug, ExamStep::Identification, [
+        return $this->step($exam, ExamStep::Identification, [
             'filter' => $filter,
             'resolved' => $resolved,
             'copies' => array_values($visible),
@@ -162,9 +279,9 @@ final class ExamController extends AbstractController
     }
 
     #[Route('/{slug}/notes', name: 'app_exam_notes', methods: ['GET'])]
-    public function grades(string $slug): Response
+    public function grades(#[CurrentUser] User $user, string $slug): Response
     {
-        return $this->step($slug, ExamStep::Grades, [
+        return $this->step($this->find($user, $slug), ExamStep::Grades, [
             'students' => $this->demo->students(),
             'questions' => $this->demo->questions(),
             'stats' => $this->demo->gradeStats(),
@@ -173,13 +290,22 @@ final class ExamController extends AbstractController
         ]);
     }
 
+    private function find(User $user, string $slug): Exam
+    {
+        return $this->exams->findOneByOwnerAndSlug($user, $slug)
+            ?? throw $this->createNotFoundException(\sprintf('Épreuve « %s » introuvable.', $slug));
+    }
+
     /** @param array<string, mixed> $parameters */
-    private function step(string $slug, ExamStep $step, array $parameters = []): Response
+    private function step(Exam $exam, ExamStep $step, array $parameters = []): Response
     {
         return $this->render(\sprintf('exam/step/%s.html.twig', $step->value), [
-            'exam' => $this->demo->exam($slug),
+            'exam' => $exam,
             'step' => $step,
             'steps' => ExamStep::cases(),
+            // Étapes pas encore branchées sur la base : données d'exemple, signalées à l'écran
+            'sampleData' => $step->index() > ExamStep::Layout->index(),
+            'studentCount' => \count($this->demo->students()),
         ] + $parameters);
     }
 }

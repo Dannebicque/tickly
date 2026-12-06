@@ -1,0 +1,245 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Controller;
+
+use App\Entity\Exam;
+use App\Entity\User;
+use App\Exam\FinalGrade;
+use App\Exam\MultipleChoiceRule;
+use App\Exam\PaperTemplate;
+use App\Repository\ExamRepository;
+use App\Tests\Support\LoggedInClientTrait;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+/**
+ * Création, enregistrement du sujet, réglages et suppression d'une épreuve.
+ */
+final class ExamControllerTest extends WebTestCase
+{
+    use LoggedInClientTrait;
+
+    public function testNewTeacherSeesAnEmptyState(): void
+    {
+        $client = self::createLoggedInClient();
+        $client->request('GET', '/epreuves');
+
+        self::assertSelectorTextContains('.empty h2', 'Aucune épreuve');
+        self::assertSelectorExists('.empty a[href="/epreuves/nouvelle"]');
+    }
+
+    public function testCreateExamOpensTheChosenEditorTab(): void
+    {
+        $client = self::createLoggedInClient(teacher: $teacher);
+        $client->request('GET', '/epreuves/nouvelle');
+        $client->submitForm('Créer et écrire les questions', [
+            'exam_form[title]' => 'Probabilités, contrôle 3',
+            'exam_form[examDate]' => '2026-12-18',
+            'exam_form[editorMode]' => 'text',
+        ]);
+
+        self::assertResponseRedirects('/epreuves/probabilites-controle-3/questions?mode=text', 303);
+        $client->followRedirect();
+        self::assertSelectorTextContains('[role="status"]', 'Probabilités, contrôle 3');
+        self::assertSame('text', $this->editorProps($client)['initialMode']);
+
+        $exam = $this->exam($teacher, 'probabilites-controle-3');
+        self::assertSame('2026-12-18', $exam->getExamDate()?->format('Y-m-d'));
+        self::assertSame([], $exam->getQuestions());
+    }
+
+    public function testNewExamWithoutTitleShowsAccessibleError(): void
+    {
+        $client = self::createLoggedInClient();
+        $client->request('GET', '/epreuves/nouvelle');
+        $client->submitForm('Créer et écrire les questions', ['exam_form[title]' => '  ']);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertPageTitleContains('Erreur');
+        self::assertSelectorExists('input#exam_form_title[aria-invalid="true"]');
+        self::assertSelectorTextContains('#exam_form_title_error1', 'Indiquez un titre');
+        self::assertSelectorExists('[role="alert"] a[href="#exam_form_title"]');
+    }
+
+    public function testAnotherTeachersExamIsNotFound(): void
+    {
+        $client = self::createLoggedInClient();
+        $other = self::createTeacher();
+        $this->persistExam($other, 'secret');
+
+        foreach (['questions', 'mise-en-page', 'notes', 'modifier', 'supprimer'] as $page) {
+            $client->request('GET', '/epreuves/secret/'.$page);
+            self::assertResponseStatusCodeSame(404, $page);
+        }
+        $this->putSubject($client, 'secret', [], 'jeton');
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testEditorSavesTheSubject(): void
+    {
+        $client = self::createLoggedInClient(teacher: $teacher);
+        $this->persistExam($teacher, 'derivee');
+        $token = $this->editorToken($client, 'derivee');
+
+        $this->putSubject($client, 'derivee', [
+            ['k' => 'sec', 't' => 'Partie A'],
+            ['k' => 'q', 'ty' => 'u', 'p' => 1, 'e' => 'Dérivée de $x^2$ ?', 'g' => false, 'a' => [['t' => '$2x$', 'ok' => true], ['t' => '$x$', 'ok' => false]]],
+            ['k' => 'q', 'ty' => 'o', 'p' => 2.5, 'e' => 'Justifiez.', 'g' => false, 'a' => [], 'l' => 4],
+        ], $token);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['questions' => 2, 'totalPoints' => 3.5], json_decode((string) $client->getResponse()->getContent(), true));
+
+        $exam = $this->exam($teacher, 'derivee');
+        self::assertCount(3, $exam->getItems());
+        self::assertSame(1, $exam->getStepsDone(), 'L\'étape Questions est terminée.');
+
+        // Le sujet enregistré revient dans l'éditeur au chargement suivant
+        $client->request('GET', '/epreuves/derivee/questions');
+        self::assertSame('Dérivée de $x^2$ ?', $this->editorProps($client)['subject'][1]['e']);
+    }
+
+    public function testEditorSaveIsRefusedWithoutAValidToken(): void
+    {
+        $client = self::createLoggedInClient(teacher: $teacher);
+        $this->persistExam($teacher, 'jeton');
+
+        $this->putSubject($client, 'jeton', [['k' => 'sec', 't' => 'A']], 'faux');
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertStringContainsString('session a expiré', json_decode((string) $client->getResponse()->getContent(), true)['error']);
+        self::assertCount(0, $this->exam($teacher, 'jeton')->getItems());
+    }
+
+    public function testInvalidSubjectIsRefusedWithAReadableMessage(): void
+    {
+        $client = self::createLoggedInClient(teacher: $teacher);
+        $this->persistExam($teacher, 'invalide');
+        $token = $this->editorToken($client, 'invalide');
+
+        $this->putSubject($client, 'invalide', [['k' => 'q', 'ty' => 'z']], $token);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame(['error' => 'Élément 1 : type de question inconnu.'], json_decode((string) $client->getResponse()->getContent(), true));
+    }
+
+    public function testLayoutSettingsAreSaved(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
+        $client->request('GET', '/epreuves/thermo/mise-en-page');
+        $client->submitForm('Enregistrer les réglages', [
+            'layout_form[shuffleQuestions]' => false,
+            'layout_form[copies]' => '40',
+            'layout_form[template]' => 'big',
+            'layout_form[multipleRule]' => 'all-or-nothing',
+            'layout_form[singleWrongPenalty]' => '0.25',
+            'layout_form[finalGrade]' => 'raw',
+        ]);
+
+        self::assertResponseRedirects('/epreuves/thermo/mise-en-page', 303);
+        $client->followRedirect();
+        self::assertSelectorTextContains('[role="status"]', 'Réglages enregistrés');
+        self::assertCheckboxNotChecked('layout_form[shuffleQuestions]');
+
+        $exam = $this->exam($teacher, 'thermo');
+        self::assertFalse($exam->getSettings()->shuffleQuestions);
+        self::assertSame(40, $exam->getSettings()->copies);
+        self::assertSame(PaperTemplate::Large, $exam->getSettings()->template);
+        self::assertSame(MultipleChoiceRule::AllOrNothing, $exam->getScoring()->multipleRule);
+        self::assertSame(0.25, $exam->getScoring()->singleWrongPenalty);
+        self::assertSame(FinalGrade::RawPoints, $exam->getScoring()->finalGrade);
+        self::assertSame(0, $exam->getStepsDone(), 'Sans question, la mise en page ne fait pas avancer l\'épreuve.');
+    }
+
+    public function testInvalidCopiesCountIsReported(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true);
+        $client->request('GET', '/epreuves/derivation/mise-en-page');
+        $client->submitForm('Enregistrer les réglages', ['layout_form[copies]' => '0']);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('#layout_form_copies_error1', 'entre 1 et 2000');
+    }
+
+    public function testExamCanBeRenamedThenDeleted(): void
+    {
+        $client = self::createLoggedInClient(teacher: $teacher);
+        $this->persistExam($teacher, 'a-renommer');
+
+        $client->request('GET', '/epreuves/a-renommer/modifier');
+        $client->submitForm('Enregistrer', ['exam_form[title]' => 'Nouveau titre']);
+        self::assertResponseRedirects('/epreuves/a-renommer/questions', 303);
+        self::assertSame('Nouveau titre', $this->exam($teacher, 'a-renommer')->getTitle());
+
+        $client->request('GET', '/epreuves/a-renommer/supprimer');
+        self::assertSelectorTextContains('h1', 'Supprimer « Nouveau titre » ?');
+        $client->submitForm('Supprimer définitivement');
+        self::assertResponseRedirects('/epreuves', 303);
+        $client->followRedirect();
+        self::assertSelectorTextContains('[role="status"]', 'supprimée');
+        self::assertNull(static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($teacher, 'a-renommer'));
+    }
+
+    public function testSampleDataStepsSayItOnScreen(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true);
+
+        $client->request('GET', '/epreuves/derivation/notes');
+        self::assertSelectorTextContains('.alert--info', 'données d\'exemple');
+
+        $client->request('GET', '/epreuves/derivation/questions');
+        self::assertSelectorNotExists('.alert--info');
+    }
+
+    private function persistExam(User $owner, string $slug): Exam
+    {
+        $exam = (new Exam($owner, 'Épreuve '.$slug))->setSlug($slug);
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->persist($exam);
+        $entityManager->flush();
+
+        return $exam;
+    }
+
+    private function exam(User $owner, string $slug): Exam
+    {
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+        $exam = static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($owner, $slug);
+        self::assertInstanceOf(Exam::class, $exam);
+
+        return $exam;
+    }
+
+    private function editorToken(KernelBrowser $client, string $slug): string
+    {
+        $client->request('GET', '/epreuves/'.$slug.'/questions');
+
+        return $this->editorProps($client)['csrfToken'];
+    }
+
+    /**
+     * Les propriétés passées à l'îlot Vue de l'éditeur.
+     *
+     * @return array{subject: list<array<string, mixed>>, initialMode: string, csrfToken: string}
+     */
+    private function editorProps(KernelBrowser $client): array
+    {
+        $json = $client->getCrawler()->filter('[data-symfony--ux-vue--vue-component-value="QuestionEditor"]')->attr('data-symfony--ux-vue--vue-props-value');
+
+        /* @var array{subject: list<array<string, mixed>>, initialMode: string, csrfToken: string} */
+        return json_decode((string) $json, true, flags: \JSON_THROW_ON_ERROR);
+    }
+
+    /** @param list<array<string, mixed>> $items */
+    private function putSubject(KernelBrowser $client, string $slug, array $items, string $token): void
+    {
+        $client->request('PUT', '/epreuves/'.$slug.'/sujet', server: [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_CSRF_TOKEN' => $token,
+        ], content: json_encode(['items' => $items], \JSON_THROW_ON_ERROR));
+    }
+}

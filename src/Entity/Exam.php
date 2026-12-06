@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Exam\ExamStep;
 use App\Repository\ExamRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -136,6 +137,40 @@ class Exam
         $this->stepsDone = max(0, $stepsDone);
 
         return $this;
+    }
+
+    /** Marque les étapes jusqu'à $step comme terminées (sans jamais revenir en arrière). */
+    public function completeStep(ExamStep $step): static
+    {
+        $this->stepsDone = max($this->stepsDone, $step->number());
+
+        return $this;
+    }
+
+    public function isFinished(): bool
+    {
+        return $this->stepsDone >= ExamStep::count();
+    }
+
+    /** L'étape en cours, ou la dernière si l'épreuve est terminée. */
+    public function currentStep(): ExamStep
+    {
+        return ExamStep::cases()[min($this->stepsDone, ExamStep::count() - 1)];
+    }
+
+    /** @return 'done'|'next'|'todo' */
+    public function stepState(ExamStep $step): string
+    {
+        return match (true) {
+            $step->index() < $this->stepsDone => 'done',
+            $step->index() === $this->stepsDone => 'next',
+            default => 'todo',
+        };
+    }
+
+    public function isDone(ExamStep $step): bool
+    {
+        return $step->index() < $this->stepsDone;
     }
 
     /** @return Collection<int, SubjectItem> */

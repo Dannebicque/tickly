@@ -122,6 +122,7 @@ jobs:
         run: |
           bin/console doctrine:migrations:migrate --no-interaction
           bin/console app:compte:creer demo@tickly.test --nom="Compte de démonstration" --mot-de-passe=demonstration-tickly
+          bin/console app:demo:charger demo@tickly.test
       - name: Serveur de test
         run: |
           APP_ENV=prod APP_DEBUG=0 bin/console cache:warmup --env=prod

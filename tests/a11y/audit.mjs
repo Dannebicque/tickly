@@ -21,6 +21,9 @@ const STEPS = ['questions', 'mise-en-page', 'impression', 'scans', 'verification
 const PAGES = [
     '/epreuves',
     '/epreuves/nouvelle',
+    '/epreuves/nouvelle?erreurs=1',
+    '/epreuves/derivation/modifier',
+    '/epreuves/derivation/supprimer',
     '/eleves',
     '/compte',
     '/design-system',
