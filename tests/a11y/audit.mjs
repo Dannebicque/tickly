@@ -64,6 +64,8 @@ async function open(page, path) {
         await page.locator('main tbody a').first().click();
         await page.waitForLoadState('networkidle');
     }
+    // Turbo pose aria-busy sur <html> pendant une visite : attendre la fin pour ne pas l'auditer
+    await page.waitForSelector('html:not([aria-busy])');
 }
 
 async function logIn(page) {
