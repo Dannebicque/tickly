@@ -16,7 +16,7 @@
 .topbar__end { margin-left: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .quota { font-size: var(--text-sm); color: var(--color-muted); display: flex; align-items: center; gap: 8px; }
 
-main { padding-block: var(--space-6) 56px; }
+main { flex: 1 0 auto; padding-block: var(--space-6) 56px; }
 
 .page-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-bottom: var(--space-5); }
 
