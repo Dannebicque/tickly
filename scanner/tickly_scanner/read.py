@@ -14,8 +14,8 @@ from .pagecode import parse
 from .qr import read_qr
 
 
-def read_page(image: np.ndarray, layout: Layout, seed: int, exam: int) -> dict[str, Any]:
-    """Résultat d'une page, sérialisable en JSON.
+def read_page(image: np.ndarray, layout: Layout, seed: int, exam: int, keep_image: bool = False) -> dict[str, Any]:
+    """Résultat d'une page, sérialisable en JSON (sauf ``_image``, la page redressée, avec ``keep_image``).
 
     ``status`` :
     - ``ok`` : page identifiée et lue (certaines cases peuvent rester à vérifier) ;
@@ -47,6 +47,8 @@ def read_page(image: np.ndarray, layout: Layout, seed: int, exam: int) -> dict[s
         for r in readings
     ]
     result["review"] = _review(result["boxes"])
+    if keep_image:
+        result["_image"] = page
     # Trois repères seulement : la page est lue, mais avec moins d'assurance
     confidences = [b["confidence"] for b in result["boxes"]] or [1.0]
     result["confidence"] = round(min(confidences) * (1.0 if markers == 4 else 0.8), 2)

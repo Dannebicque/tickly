@@ -29,19 +29,19 @@ final readonly class PythonScanReader implements ScanReader
     ) {
     }
 
-    public function read(string $layoutPath, int $seed, int $examId, string $file): array
+    public function read(string $layoutPath, int $seed, int $examId, string $file, ?string $imagesDir = null): array
     {
         return '' !== $this->url
-            ? $this->overHttp($layoutPath, $seed, $examId, $file)
-            : $this->inProcess($layoutPath, $seed, $examId, $file);
+            ? $this->overHttp($layoutPath, $seed, $examId, $file, $imagesDir)
+            : $this->inProcess($layoutPath, $seed, $examId, $file, $imagesDir);
     }
 
     /** @return list<array<string, mixed>> */
-    private function overHttp(string $layoutPath, int $seed, int $examId, string $file): array
+    private function overHttp(string $layoutPath, int $seed, int $examId, string $file, ?string $imagesDir): array
     {
         try {
             $response = $this->httpClient->request('POST', rtrim($this->url, '/').'/read', [
-                'json' => ['layout' => $layoutPath, 'seed' => $seed, 'exam' => $examId, 'files' => [$file]],
+                'json' => ['layout' => $layoutPath, 'seed' => $seed, 'exam' => $examId, 'files' => [$file], 'images' => $imagesDir],
                 'timeout' => self::TIMEOUT,
                 'max_duration' => self::TIMEOUT,
             ]);
@@ -62,10 +62,14 @@ final readonly class PythonScanReader implements ScanReader
     }
 
     /** @return list<array<string, mixed>> */
-    private function inProcess(string $layoutPath, int $seed, int $examId, string $file): array
+    private function inProcess(string $layoutPath, int $seed, int $examId, string $file, ?string $imagesDir): array
     {
+        $command = [$this->python, '-m', 'tickly_scanner', '--layout', $layoutPath, '--seed', (string) $seed, '--exam', (string) $examId];
+        if (null !== $imagesDir) {
+            array_push($command, '--images', $imagesDir);
+        }
         $process = new Process(
-            [$this->python, '-m', 'tickly_scanner', '--layout', $layoutPath, '--seed', (string) $seed, '--exam', (string) $examId, $file],
+            [...$command, $file],
             $this->scannerDir,
             timeout: self::TIMEOUT,
         );
