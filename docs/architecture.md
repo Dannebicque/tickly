@@ -73,7 +73,11 @@ Chaque import renvoie des remarques en français sur ce qui n'a pas été repris
 
 ## Lecture des scans
 
-`scanner/` est un paquet Python (OpenCV) : il lira les scans, hors de PHP. Pour l'instant : lecture du QR code des pages et vérification de sa clé, avec un test qui compile les copies d'exemple (`templates/typst/exemple.json`, régénéré par `bin/console app:copie:exemple`) et les relit à 150 et 200 ppp. `make test-scanner` ; job CI dédié.
+`scanner/` est un paquet Python (OpenCV) : il lira les scans, hors de PHP. Pour l'instant : lecture du QR code des pages (et vérification de sa clé) et des repères ArUco des coins. `make test-scanner` ; job CI dédié.
+
+Les tests compilent les copies d'exemple (`templates/typst/exemple.json`, régénéré par `bin/console app:copie:exemple`), les rendent comme un scanner à 150 ou 200 ppp, puis les dégradent (`scanner/tests/scanlike.py`) : rotation jusqu'à 4°, page à l'envers ou en paysage, décalage de 5 mm, réduction à 94 %, perspective, bruit, flou, papier gris, JPEG qualité 40, poussières, et tout cela combiné.
+
+Ce que la simulation ne couvre pas, à valider avec de vrais scans : la réaction du copieur de l'établissement (seuils noir et blanc automatiques, nettoyage du fond, redressement automatique), le papier fin qui laisse voir le verso, les cases cochées au crayon à papier, au stylo bleu clair ou au surligneur, les ratures et le correcteur blanc, les feuilles froissées ou agrafées sur un repère, et le bourrage qui étire une page.
 
 ## Données d'exemple
 
