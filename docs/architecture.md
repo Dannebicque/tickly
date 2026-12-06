@@ -88,13 +88,15 @@ Chaque page lue devient un `ScanPage` (copie, page, état et confiance de chaque
 4. **Cases** : part de l'intérieur de la case (0,6 mm de marge) plus sombre que le seuil encre/papier mesuré sur la page (noir des repères, blanc du papier). Au moins 35 % : cochée ; au plus 12 % : vide ; entre les deux : douteuse. Chaque case a une confiance de 0 (à vérifier) à 1.
 5. **À vérifier** (`review`) : cases douteuses, plusieurs cases cochées à une question à réponse unique, colonne du numéro étudiant vide ou multiple. Ces cas iront à l'écran de vérification ; rien n'est deviné.
 
+**Vérification.** Le lecteur enregistre redressée (PNG, 8 px/mm, `var/scans/{épreuve}/pages/{fichier}/`) chaque page qui a des points à vérifier. `ReviewCases` en tire les points à trancher : case à moitié noircie (cochée ou non), plusieurs cases à une question à réponse unique (garder l'une, ou aucune), numéro d'élève incomplet (l'enseignant le recopie). Chaque point porte la zone à montrer et les cases à entourer, en mm : l'îlot `VerificationQueue` découpe l'extrait dans l'image avec un `viewBox` SVG. Les décisions sont enregistrées une à une dans `ScanPage::decisions` (clés `box:N`, `q:N`, `id`) ; quand il n'en reste plus, l'étape est terminée. Les images ne sont servies qu'à l'enseignant de l'épreuve.
+
 Les tests compilent les copies d'exemple (`templates/typst/exemple.json`, régénéré par `bin/console app:copie:exemple`), les rendent comme un scanner à 150 ou 200 ppp, puis les dégradent (`scanner/tests/scanlike.py`) : rotation jusqu'à 4°, page à l'envers ou en paysage, décalage de 5 mm, réduction à 94 %, perspective, bruit, flou, papier gris, JPEG qualité 40, poussières, et tout cela combiné.
 
 Ce que la simulation ne couvre pas, à valider avec de vrais scans : la réaction du copieur de l'établissement (seuils noir et blanc automatiques, nettoyage du fond, redressement automatique), le papier fin qui laisse voir le verso, les cases cochées au crayon à papier, au stylo bleu clair ou au surligneur, les ratures et le correcteur blanc, les feuilles froissées ou agrafées sur un repère, et le bourrage qui étire une page.
 
 ## Données d'exemple
 
-Création, titre, date, questions, mise en page, barème, impression et scans fonctionnent sur l'épreuve enregistrée. Les étapes Vérification à Notes lisent encore `src/Demo/DemoData.php` et l'annoncent à l'écran. `make db` crée le compte de démonstration et y charge quatre épreuves d'exemple (`app:demo:charger`).
+Création, titre, date, questions, mise en page, barème, impression, scans et vérification fonctionnent sur l'épreuve enregistrée. L'épreuve d'exemple « derivation » reçoit des pages lues (sans image) pour que la vérification ne soit pas vide. Les étapes Identification et Notes lisent encore `src/Demo/DemoData.php` et l'annoncent à l'écran. `make db` crée le compte de démonstration et y charge quatre épreuves d'exemple (`app:demo:charger`).
 
 ## Séparation open core
 
