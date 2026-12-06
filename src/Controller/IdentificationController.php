@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Entity\Exam;
 use App\Entity\User;
 use App\Exam\ExamStep;
+use App\Identification\AbsenceReason;
 use App\Identification\ExamIdentifier;
 use App\Repository\ExamRepository;
 use App\Repository\StudentListRepository;
@@ -24,9 +25,6 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 #[Route('/epreuves/{slug}/identification')]
 final class IdentificationController extends AbstractController
 {
-    /** Motifs d'absence proposés pour un élève sans copie. */
-    public const array ABSENCE_REASONS = ['absent' => 'Absent', 'excused' => 'Absent justifié'];
-
     public function __construct(
         private readonly ExamRepository $exams,
         private readonly ExamIdentifier $identifier,
@@ -114,7 +112,7 @@ final class IdentificationController extends AbstractController
             return $this->back($slug, 'sans-copie');
         }
         foreach ($request->request->all('absences') as $studentId => $reason) {
-            if (\is_string($reason) && isset(self::ABSENCE_REASONS[$reason])) {
+            if (\is_string($reason) && null !== AbsenceReason::tryFrom($reason)) {
                 $exam->setAbsence((int) $studentId, $reason);
             }
         }

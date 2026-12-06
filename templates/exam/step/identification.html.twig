@@ -92,8 +92,8 @@
                                             <td>
                                                 <label class="sr-only" for="absence-{{ id }}">Motif pour {{ s.fullName }}</label>
                                                 <select id="absence-{{ id }}" name="absences[{{ id }}]" style="max-width: 240px">
-                                                    {% for value, label in constant('App\\Controller\\IdentificationController::ABSENCE_REASONS') %}
-                                                        <option value="{{ value }}" {{ (absences[id] ?? 'absent') == value ? 'selected' }}>{{ label }}</option>
+                                                    {% for reason in enum('App\\Identification\\AbsenceReason').cases %}
+                                                        <option value="{{ reason.value }}" {{ (absences[id] ?? 'absent') == reason.value ? 'selected' }}>{{ reason.label }}</option>
                                                     {% endfor %}
                                                 </select>
                                             </td>

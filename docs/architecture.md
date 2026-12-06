@@ -102,9 +102,20 @@ Les tests compilent les copies d'exemple (`templates/typst/exemple.json`, régé
 
 Ce que la simulation ne couvre pas, à valider avec de vrais scans : la réaction du copieur de l'établissement (seuils noir et blanc automatiques, nettoyage du fond, redressement automatique), le papier fin qui laisse voir le verso, les cases cochées au crayon à papier, au stylo bleu clair ou au surligneur, les ratures et le correcteur blanc, les feuilles froissées ou agrafées sur un repère, et le bourrage qui étire une page.
 
+## Notes
+
+`ExamGrades` calcule les notes à chaque affichage : pas de note enregistrée, donc un changement de barème ou une décision de vérification se répercute aussitôt. Pour chaque élève rapproché d'une copie :
+
+1. `CopyBuilder::answerKey` reconstruit la copie à partir de la graine : numéro de chaque question sur la copie et ordre des réponses affichées. Les notes supposent que le sujet n'a pas changé depuis l'impression (le sujet modifié rend les copies obsolètes à l'écran Impression).
+2. `CopyMarks` relève les cases cochées de la copie, décisions de la vérification appliquées (`box:N`, `q:N`).
+3. `Grader` applique le barème, comme les règles imprimées sur la copie : réponse unique (pénalité réglable pour une case fausse, 0 sans réponse ou avec plusieurs cases), plusieurs réponses (tout ou rien, prorata des cases justes, ou un point retiré par case fausse, plancher à 0 ; aucune case cochée vaut 0 sauf s'il n'y avait pas de bonne réponse), question rédigée (note cochée par l'enseignant, la plus haute si plusieurs). Les réponses contradictoires et les questions rédigées sans note sont signalées « à revoir ».
+4. Total plancher à 0, puis note sur 20 arrondie au quart ou au demi-point, ou total brut (`FinalGrade`).
+
+Export CSV (`GradesCsv`) : point-virgule, virgule décimale, UTF-8 avec BOM, une cellule qui commencerait par `=`, `+`, `-` ou `@` est neutralisée. Un élève sans copie apparaît « Sans copie » tant que l'identification n'est pas validée, puis « Absent » ou le motif choisi.
+
 ## Données d'exemple
 
-Toutes les étapes sauf Notes fonctionnent sur l'épreuve enregistrée. L'épreuve d'exemple « derivation » reçoit des pages lues (sans image) pour que vérification et identification ne soient pas vides (51 copies, dont un conflit et un numéro incomplet), et la liste « 1re spé maths, groupes A et B » (52 élèves). L'étape Notes lit encore `src/Demo/DemoData.php` et l'annonce à l'écran. `make db` crée le compte de démonstration et y charge quatre épreuves d'exemple (`app:demo:charger`).
+Toutes les étapes fonctionnent sur l'épreuve enregistrée. `make db` crée le compte de démonstration et y charge quatre épreuves d'exemple (`app:demo:charger`). L'épreuve « derivation » reçoit des pages lues sans image (`DemoData::scanPages`, plus une page de réponses par copie cochée d'après les résultats simulés des élèves) et la liste « 1re spé maths, groupes A et B » (52 élèves) : vérification, identification (un conflit, un numéro incomplet) et notes ne sont pas vides.
 
 ## Séparation open core
 

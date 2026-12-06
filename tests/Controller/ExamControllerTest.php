@@ -183,17 +183,6 @@ final class ExamControllerTest extends WebTestCase
         self::assertNull(static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($teacher, 'a-renommer'));
     }
 
-    public function testSampleDataStepsSayItOnScreen(): void
-    {
-        $client = self::createLoggedInClient(withDemo: true);
-
-        $client->request('GET', '/epreuves/derivation/notes');
-        self::assertSelectorTextContains('.alert--info', 'données d\'exemple');
-
-        $client->request('GET', '/epreuves/derivation/questions');
-        self::assertSelectorNotExists('.alert--info');
-    }
-
     private function persistExam(User $owner, string $slug): Exam
     {
         $exam = (new Exam($owner, 'Épreuve '.$slug))->setSlug($slug);

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Demo\DemoData;
 use App\Entity\Exam;
 use App\Entity\Question;
 use App\Entity\ScanFile;
@@ -23,6 +22,8 @@ use App\Form\ScanUploadFormType;
 use App\Format\SubjectFormat;
 use App\Format\SubjectImporter;
 use App\Format\TicklyText;
+use App\Grading\ExamGrades;
+use App\Grading\GradesCsv;
 use App\Identification\CopyIdentity;
 use App\Identification\CopySheets;
 use App\Identification\ExamIdentifier;
@@ -54,7 +55,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 /**
  * Les épreuves d'un enseignant et les sept étapes d'une épreuve.
  *
- * Toutes les étapes fonctionnent sur l'épreuve enregistrée, sauf les notes, qui montrent encore des données d'exemple.
+ * Toutes les étapes fonctionnent sur l'épreuve enregistrée.
  */
 #[Route('/epreuves')]
 final class ExamController extends AbstractController
@@ -63,7 +64,6 @@ final class ExamController extends AbstractController
         private readonly ExamRepository $exams,
         private readonly EntityManagerInterface $entityManager,
         private readonly SubjectMapper $subjectMapper,
-        private readonly DemoData $demo,
         private readonly CopyGenerator $copies,
         private readonly ScanFileRepository $scanFiles,
         private readonly ScanStorage $scanStorage,
@@ -554,14 +554,28 @@ final class ExamController extends AbstractController
     }
 
     #[Route('/{slug}/notes', name: 'app_exam_notes', methods: ['GET'])]
-    public function grades(#[CurrentUser] User $user, string $slug): Response
+    public function grades(#[CurrentUser] User $user, string $slug, ExamGrades $grades): Response
     {
-        return $this->step($this->find($user, $slug), ExamStep::Grades, [
-            'students' => $this->demo->students(),
-            'questions' => $this->demo->questions(),
-            'stats' => $this->demo->gradeStats(),
-            'totalPoints' => $this->demo->totalPoints(),
-            'subject' => $this->demo->subject(),
+        $exam = $this->find($user, $slug);
+        $sheet = $grades->of($exam);
+
+        return $this->step($exam, ExamStep::Grades, [
+            'sheet' => $sheet,
+            'stats' => $sheet?->stats(),
+            'copyCount' => \count(CopySheets::of($this->scanFiles->findByExam($exam))),
+        ]);
+    }
+
+    /** Notes au format CSV (point-virgule, UTF-8 avec BOM) : s'ouvre tel quel dans un tableur français. */
+    #[Route('/{slug}/notes.csv', name: 'app_exam_notes_csv', methods: ['GET'])]
+    public function gradesCsv(#[CurrentUser] User $user, string $slug, ExamGrades $grades): Response
+    {
+        $exam = $this->find($user, $slug);
+        $sheet = $grades->of($exam) ?? throw $this->createNotFoundException('Aucune liste d\'élèves rattachée à l\'épreuve.');
+
+        return new Response("\u{FEFF}".GradesCsv::of($sheet, $exam->isDone(ExamStep::Identification)), headers: [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, 'notes-'.$exam->getSlug().'.csv'),
         ]);
     }
 
@@ -617,10 +631,8 @@ final class ExamController extends AbstractController
             'step' => $step,
             'steps' => ExamStep::cases(),
             // Étapes pas encore branchées sur la base : données d'exemple, signalées à l'écran
-            'sampleData' => $step->index() > ExamStep::Identification->index(),
             // Pastilles de la ligne d'étapes : points à vérifier qui restent
             'pending' => $this->pending($exam),
-            'studentCount' => \count($this->demo->students()),
         ] + $parameters, new Response(status: $status));
     }
 }

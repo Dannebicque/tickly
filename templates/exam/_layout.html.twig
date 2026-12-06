@@ -3,15 +3,6 @@
 
 {% block title %}{{ step.title }} – {{ exam.title }}{% endblock %}
 
-{# Étapes pas encore branchées sur la base : on le dit, sans masquer l'écran. #}
-{% block body_intro %}
-    {% if sampleData|default(false) %}
-        <twig:Alert type="info">
-            <p><b>Aperçu avec des données d'exemple.</b> Cette étape n'utilise pas encore votre épreuve : elle arrive dans une prochaine version.</p>
-        </twig:Alert>
-    {% endif %}
-{% endblock %}
-
 {% block exam_head %}
     <div class="exam-head">
         <div class="wrap">
