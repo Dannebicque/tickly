@@ -31,6 +31,8 @@ const PAGES = [
     '/eleves/nouvelle',
     '/eleves/nouvelle?erreurs=1',
     '/eleves/nouvelle?apercu=1',
+    '/depots',
+    '/depots?erreurs=1',
     '/compte',
     '/design-system',
     ...STEPS.map((step) => `/epreuves/derivation/${step}`),

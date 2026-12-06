@@ -14,8 +14,13 @@ from .pagecode import parse
 from .qr import read_qr
 
 
-def read_page(image: np.ndarray, layout: Layout, seed: int, exam: int, keep_image: bool = False) -> dict[str, Any]:
+def read_page(
+    image: np.ndarray, layout: Layout, seed: int, exam: int, keep_image: bool = False, forced: tuple[int, int] | None = None
+) -> dict[str, Any]:
     """Résultat d'une page, sérialisable en JSON (sauf ``_image``, la page redressée, avec ``keep_image``).
+
+    ``forced`` (copie, page) : page rattachée à la main par l'enseignant (dépôt depuis l'accueil),
+    lue comme cette page de cette copie sans regarder le QR code, illisible ou inconnu.
 
     ``status`` :
     - ``ok`` : page identifiée et lue (certaines cases peuvent rester à vérifier) ;
@@ -28,20 +33,27 @@ def read_page(image: np.ndarray, layout: Layout, seed: int, exam: int, keep_imag
     text = (read_qr(page) if page is not None else None) or read_qr(image)
     result: dict[str, Any] = {"status": "ok", "qr": text, "markers": markers, "copy": None, "page": None}
 
-    if text is None:
+    if forced is not None:
+        if forced[1] > layout.page_count(forced[0]):
+            result["status"] = "foreign"
+            return result
+        result.update(copy=forced[0], page=forced[1], forced=True)
+    elif text is None:
         result["status"] = "blank" if markers == 0 else "unidentified"
         return result
-    code = parse(text, seed)
-    if code is None or code.exam != exam:
-        result["status"] = "foreign"
-        return result
-    result.update(copy=code.copy, page=code.page)
+    else:
+        code = parse(text, seed)
+        if code is None or code.exam != exam:
+            result["status"] = "foreign"
+            return result
+        result.update(copy=code.copy, page=code.page)
+    copy, number = result["copy"], result["page"]
     if page is None:
         result["status"] = "unaligned"
         return result
 
     threshold = ink_threshold(page)
-    readings = [read_box(page, box, threshold) for box in layout.boxes(code.copy, code.page)]
+    readings = [read_box(page, box, threshold) for box in layout.boxes(copy, number)]
     result["boxes"] = [
         {**{k: v for k, v in asdict(r.box).items() if v is not None}, "fill": r.fill, "state": r.state, "confidence": r.confidence}
         for r in readings

@@ -1,0 +1,11 @@
+/* Dépôt de scans depuis l'accueil : file « à rattacher à la main » */
+.deposit-queue { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.deposit-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.deposit-page--thumb { grid-template-columns: 200px minmax(0, 1fr); }
+.deposit-page__thumb { display: grid; gap: 4px; text-decoration: none; justify-items: start; }
+/* L'aperçu est une page scannée : il reste sur fond papier en mode sombre */
+.deposit-page__thumb img { width: 200px; height: auto; border: 1px solid var(--color-line); border-radius: 4px; background: var(--paper-bg); }
+.deposit-page__fields { display: grid; grid-template-columns: minmax(12em, 2fr) minmax(6em, 1fr) minmax(6em, 1fr); gap: 0 12px; }
+@media (max-width: 640px) {
+  .deposit-page--thumb, .deposit-page__fields { grid-template-columns: minmax(0, 1fr); }
+}

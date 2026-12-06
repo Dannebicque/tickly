@@ -29,19 +29,71 @@ final readonly class PythonScanReader implements ScanReader
     ) {
     }
 
-    public function read(string $layoutPath, int $seed, int $examId, string $file, ?string $imagesDir = null): array
+    public function read(string $layoutPath, int $seed, int $examId, string $file, ?string $imagesDir = null, ?array $forced = null): array
     {
-        return '' !== $this->url
-            ? $this->overHttp($layoutPath, $seed, $examId, $file, $imagesDir)
-            : $this->inProcess($layoutPath, $seed, $examId, $file, $imagesDir);
+        $command = ['tickly_scanner', '--layout', $layoutPath, '--seed', (string) $seed, '--exam', (string) $examId];
+        if (null !== $imagesDir) {
+            array_push($command, '--images', $imagesDir);
+        }
+        if (null !== $forced) {
+            array_push($command, '--copy', (string) $forced['copy'], '--page', (string) $forced['page']);
+        }
+        $body = $this->call(
+            '/read',
+            ['layout' => $layoutPath, 'seed' => $seed, 'exam' => $examId, 'files' => [$file], 'images' => $imagesDir, 'forced' => $forced],
+            [...$command, $file],
+        );
+
+        return self::pages($body);
     }
 
-    /** @return list<array<string, mixed>> */
-    private function overHttp(string $layoutPath, int $seed, int $examId, string $file, ?string $imagesDir): array
+    public function sort(string $file, ?string $thumbsDir = null): array
+    {
+        $command = ['tickly_scanner.sort', 'sort'];
+        if (null !== $thumbsDir) {
+            array_push($command, '--thumbs', $thumbsDir);
+        }
+
+        return self::pages($this->call('/sort', ['file' => $file, 'thumbs' => $thumbsDir], [...$command, $file]));
+    }
+
+    public function split(array $pages, string $output): int
+    {
+        $body = $this->call(
+            '/split',
+            ['pages' => $pages, 'output' => $output],
+            ['tickly_scanner.sort', 'split', '--output', $output, ...array_map(static fn (array $p): string => $p['file'].':'.$p['page'], $pages)],
+        );
+        if (!\is_int($body['pages'] ?? null)) {
+            throw ScanReaderException::unavailable('Réponse inattendue.');
+        }
+
+        return $body['pages'];
+    }
+
+    /**
+     * Même travail par le service HTTP ou en ligne de commande ($command : module Python et arguments).
+     *
+     * @param array<string, mixed> $json
+     * @param list<string>         $command
+     *
+     * @return array<mixed>
+     */
+    private function call(string $route, array $json, array $command): array
+    {
+        return '' !== $this->url ? $this->overHttp($route, $json) : $this->inProcess($command);
+    }
+
+    /**
+     * @param array<string, mixed> $json
+     *
+     * @return array<mixed>
+     */
+    private function overHttp(string $route, array $json): array
     {
         try {
-            $response = $this->httpClient->request('POST', rtrim($this->url, '/').'/read', [
-                'json' => ['layout' => $layoutPath, 'seed' => $seed, 'exam' => $examId, 'files' => [$file], 'images' => $imagesDir],
+            $response = $this->httpClient->request('POST', rtrim($this->url, '/').$route, [
+                'json' => $json,
                 'timeout' => self::TIMEOUT,
                 'max_duration' => self::TIMEOUT,
             ]);
@@ -58,21 +110,17 @@ final readonly class PythonScanReader implements ScanReader
             throw ScanReaderException::unavailable(\sprintf('Réponse %d : %s', $status, \is_string($body['error'] ?? null) ? $body['error'] : ''));
         }
 
-        return self::pages($body);
+        return $body;
     }
 
-    /** @return list<array<string, mixed>> */
-    private function inProcess(string $layoutPath, int $seed, int $examId, string $file, ?string $imagesDir): array
+    /**
+     * @param list<string> $command
+     *
+     * @return array<mixed>
+     */
+    private function inProcess(array $command): array
     {
-        $command = [$this->python, '-m', 'tickly_scanner', '--layout', $layoutPath, '--seed', (string) $seed, '--exam', (string) $examId];
-        if (null !== $imagesDir) {
-            array_push($command, '--images', $imagesDir);
-        }
-        $process = new Process(
-            [...$command, $file],
-            $this->scannerDir,
-            timeout: self::TIMEOUT,
-        );
+        $process = new Process([$this->python, '-m', ...$command], $this->scannerDir, timeout: self::TIMEOUT);
         try {
             $process->run();
         } catch (\Throwable $e) {
@@ -92,7 +140,7 @@ final readonly class PythonScanReader implements ScanReader
             throw ScanReaderException::unavailable('Réponse inattendue.', $e);
         }
 
-        return self::pages(\is_array($body) ? $body : []);
+        return \is_array($body) ? $body : [];
     }
 
     /**

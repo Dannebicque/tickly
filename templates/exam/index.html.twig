@@ -13,6 +13,17 @@
         </twig:EmptyState>
     {% endif %}
 
+    {% if exams is not empty %}
+        <section class="panel" aria-labelledby="deposer-titre" style="margin-bottom: 24px">
+            <div class="row" style="justify-content: space-between; margin-bottom: 12px">
+                <h2 id="deposer-titre">Déposer des scans</h2>
+                <a href="{{ path('app_deposit_index') }}">{{ pendingPages > 0 ? pendingPages ~ ' page' ~ (pendingPages > 1 ? 's') ~ ' à rattacher à la main' : 'Fichiers déjà déposés' }}</a>
+            </div>
+            <p class="note" style="margin: 0 0 12px">Toutes épreuves confondues : chaque page rejoint son épreuve grâce à son QR code.</p>
+            {{ include('scan/_upload_form.html.twig', {form: depositForm, labelledby: 'deposer-titre'}) }}
+        </section>
+    {% endif %}
+
     <div class="cards">
         {% for exam in exams %}
             {% set step = exam.currentStep %}

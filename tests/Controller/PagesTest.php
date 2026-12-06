@@ -28,6 +28,7 @@ final class PagesTest extends WebTestCase
         yield 'listes d\'élèves' => ['/eleves'];
         yield 'nouvelle liste d\'élèves' => ['/eleves/nouvelle'];
         yield 'identification d\'une copie' => ['/epreuves/derivation/identification/copies/44'];
+        yield 'déposer des scans' => ['/depots'];
         yield 'compte' => ['/compte'];
         yield 'design system' => ['/design-system'];
         yield 'connexion' => ['/connexion'];

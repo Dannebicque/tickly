@@ -37,7 +37,9 @@ def pages_of(path: Path) -> Iterator[tuple[int, np.ndarray]]:
     yield 1, image
 
 
-def read_files(layout: Layout, seed: int, exam: int, files: list[Path], images: Path | None = None) -> list[dict[str, Any]]:
+def read_files(
+    layout: Layout, seed: int, exam: int, files: list[Path], images: Path | None = None, forced: tuple[int, int] | None = None
+) -> list[dict[str, Any]]:
     """Une entrée par page, dans l'ordre des fichiers.
 
     Avec ``images`` (dossier), chaque page qui a des points à vérifier ou la grille du numéro
@@ -48,7 +50,7 @@ def read_files(layout: Layout, seed: int, exam: int, files: list[Path], images: 
     results = []
     for index, path in enumerate(files):
         for number, image in pages_of(path):
-            result = read_page(image, layout, seed, exam, keep_image=images is not None)
+            result = read_page(image, layout, seed, exam, keep_image=images is not None, forced=forced)
             page = result.pop("_image", None)
             if result.get("boxes"):
                 result["studentNumber"] = student_number(result["boxes"])

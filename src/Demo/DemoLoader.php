@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Demo;
 
+use App\Deposit\DepositPageState;
+use App\Deposit\PendingReason;
 use App\Entity\Exam;
+use App\Entity\ScanDeposit;
 use App\Entity\ScanFile;
 use App\Entity\ScanPage;
 use App\Entity\StudentList;
@@ -33,6 +36,7 @@ final readonly class DemoLoader
     public function load(User $user): int
     {
         $added = 0;
+        $derivation = null;
         foreach ($this->demo->exams() as $data) {
             if ($this->exams->slugExists($user, $data['slug'])) {
                 continue;
@@ -48,10 +52,15 @@ final readonly class DemoLoader
             if ('derivation' === $data['slug']) {
                 $this->entityManager->persist($this->scans($exam));
                 $exam->setStudentList($this->studentList($user));
+                $derivation = $exam;
             }
             ++$added;
         }
         $this->entityManager->flush();
+        if (null !== $derivation) {
+            $this->entityManager->persist($this->deposit($user, (int) $derivation->getId()));
+            $this->entityManager->flush();
+        }
 
         return $added;
     }
@@ -66,6 +75,22 @@ final readonly class DemoLoader
         $this->entityManager->persist($list);
 
         return $list;
+    }
+
+    /** Un dépôt depuis l'accueil déjà trié, sans fichier ni aperçu sur le disque : deux pages à rattacher à la main. */
+    private function deposit(User $user, int $examId): ScanDeposit
+    {
+        $deposit = new ScanDeposit($user, 'copieur-salle-C.pdf', 'exemple.pdf');
+        $pages = [];
+        foreach ([1, 2, 3, 4] as $n) {
+            $pages[] = ScanDeposit::newPage($n, DepositPageState::Attached, exam: $examId, copy: intdiv($n + 1, 2) + 51, page: 2 - $n % 2);
+        }
+        $pages[] = ScanDeposit::newPage(5, DepositPageState::Blank);
+        $pages[] = ScanDeposit::newPage(6, DepositPageState::Pending, PendingReason::Unreadable);
+        $pages[] = ScanDeposit::newPage(7, DepositPageState::Pending, PendingReason::Unknown, copy: 3, page: 1);
+        $deposit->markSorted($pages);
+
+        return $deposit;
     }
 
     /** Un fichier de scans déjà lu, sans fichier ni image sur le disque. */

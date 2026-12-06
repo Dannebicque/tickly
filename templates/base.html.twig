@@ -25,10 +25,11 @@
                     <span>Tickly</span>
                 </a>
                 {% if app.user %}
-                    {% set section = app.current_route starts with 'app_exam' ? 'exam' : (app.current_route starts with 'app_student_list' ? 'students' : app.current_route) %}
+                    {% set section = app.current_route starts with 'app_exam' ? 'exam' : (app.current_route starts with 'app_student_list' ? 'students' : (app.current_route starts with 'app_deposit' ? 'deposits' : app.current_route)) %}
                     <nav class="main-nav" aria-label="Navigation principale">
                         <ul>
                             <li><a href="{{ path('app_exam_index') }}" {% if section == 'exam' %}aria-current="page"{% endif %}>Épreuves</a></li>
+                            <li><a href="{{ path('app_deposit_index') }}" {% if section == 'deposits' %}aria-current="page"{% endif %}>Déposer des scans</a></li>
                             <li><a href="{{ path('app_student_list_index') }}" {% if section == 'students' %}aria-current="page"{% endif %}>Listes d'élèves</a></li>
                             <li><a href="{{ path('app_account') }}" {% if section == 'app_account' %}aria-current="page"{% endif %}>Compte</a></li>
                         </ul>
@@ -70,7 +71,7 @@
 
         <footer class="site-footer">
             <div class="wrap row" style="justify-content: space-between">
-                <p>Version en développement : les copies annotées et le dépôt des scans depuis l'accueil restent à venir.</p>
+                <p>Version en développement : les copies annotées restent à venir.</p>
                 <p><a href="{{ path('app_design_system') }}">Design system</a> · <a href="https://github.com/Dannebicque/tickly">Code source (AGPL-3.0)</a></p>
             </div>
         </footer>

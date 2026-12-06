@@ -67,3 +67,7 @@ class Layout:
 
     def boxes(self, copy: int, page: int) -> list[Box]:
         return self.pages.get((copy, page), [])
+
+    def page_count(self, copy: int) -> int:
+        """Pages de la copie qui ont des cases (0 si la copie n'existe pas)."""
+        return max((page for c, page in self.pages if c == copy), default=0)

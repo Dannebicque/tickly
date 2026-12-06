@@ -28,8 +28,8 @@ def server(tmp_path):
     httpd.shutdown()
 
 
-def _post(url: str, body: object) -> tuple[int, dict]:
-    request = urllib.request.Request(url + "/read", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+def _post(url: str, body: object, path: str = "/read") -> tuple[int, dict]:
+    request = urllib.request.Request(url + path, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(request) as response:
             return response.status, json.loads(response.read())
@@ -108,3 +108,33 @@ def test_images_directory_stays_under_root(server, example_pdf, example_layout_f
     for images in ("/tmp/ailleurs", str(root / ".." / "ailleurs"), str(root)):
         status, body = _post(url, {"layout": str(root / "layout.json"), "seed": 1, "exam": 0, "files": [str(root / "scan.pdf")], "images": images})
         assert (status, body["error"]) == (400, "Dossier refusé.")
+
+
+def test_sort_and_split_over_http(server, example_pdf):
+    root, url = server
+    shutil.copy(example_pdf, root / "depot.pdf")
+
+    status, body = _post(url, {"file": str(root / "depot.pdf"), "thumbs": str(root / "vignettes")}, "/sort")
+    assert status == 200
+    assert [p["thumb"] for p in body["pages"]] == ["1.png", "2.png", "3.png", "4.png"]
+    assert (root / "vignettes" / "1.png").exists()
+
+    pages = [{"file": str(root / "depot.pdf"), "page": n} for n in (3, 4)]
+    status, body = _post(url, {"pages": pages, "output": str(root / "epreuve" / "tri.pdf")}, "/split")
+    assert (status, body) == (200, {"pages": 2})
+
+    # Jamais hors de la racine, jamais par-dessus un fichier existant
+    for output in (str(root / ".." / "x.pdf"), str(root / "epreuve" / "tri.pdf"), str(root / "x.png")):
+        assert _post(url, {"pages": pages, "output": output}, "/split")[0] == 400
+
+
+def test_forced_copy_and_page(server, example_pdf, example_layout_file):
+    root, url = server
+    shutil.copy(example_pdf, root / "scan.pdf")
+    shutil.copy(example_layout_file, root / "layout.json")
+    request = {"layout": str(root / "layout.json"), "seed": 1, "exam": 0, "files": [str(root / "scan.pdf")]}
+
+    status, body = _post(url, {**request, "forced": {"copy": 2, "page": 1}})
+    assert status == 200
+    assert {(p["status"], p["copy"], p["page"]) for p in body["pages"]} == {("ok", 2, 1)}
+    assert _post(url, {**request, "forced": {"copy": "2"}})[0] == 400

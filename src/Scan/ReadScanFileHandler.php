@@ -51,7 +51,7 @@ final readonly class ReadScanFileHandler
         $this->storage->removeImages($file);
 
         try {
-            $pages = $this->reader->read($layout, $exam->getShuffleSeed(), (int) $exam->getId(), $this->storage->path($file), $this->storage->imagesDirectory($file));
+            $pages = $this->reader->read($layout, $exam->getShuffleSeed(), (int) $exam->getId(), $this->storage->path($file), $this->storage->imagesDirectory($file), $file->getForced());
         } catch (ScanReaderException $e) {
             if (!$e->isFileProblem()) {
                 // Le fichier reste en attente : Messenger réessaie, l'enseignant peut aussi relancer

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 
+import cv2
 import numpy as np
 import pytest
 import scanlike
@@ -121,3 +122,27 @@ def test_command_line(example_pdf, example_layout_file, capsys):
     assert all(b["state"] == "empty" for p in pages for b in p["boxes"])
     assert pages[0]["studentNumber"] is None
     assert {"reason": "id-missing", "kind": "id", "digit": 0} in pages[0]["review"]
+
+
+def _without_qr(image: np.ndarray) -> np.ndarray:
+    """La page avec son QR code effacé (tache, déchirure)."""
+    found, points = cv2.QRCodeDetector().detect(image)
+    assert found
+    x0, y0 = points[0].min(axis=0).astype(int) - 10
+    x1, y1 = points[0].max(axis=0).astype(int) + 10
+    page = image.copy()
+    page[y0:y1, x0:x1] = 255
+    return page
+
+
+def test_page_attached_by_hand(filled_pages, layout):
+    page = _without_qr(filled_pages[0])
+    assert read_page(page, layout, EXAMPLE_SEED, exam=0)["status"] == "unidentified"
+
+    result = read_page(page, layout, EXAMPLE_SEED, exam=0, forced=(1, 1))
+    assert (result["status"], result["copy"], result["page"], result["forced"]) == ("ok", 1, 1, True)
+    assert student_number(result["boxes"]) == STUDENT
+
+    # Page qui n'existe pas dans cette épreuve
+    assert read_page(page, layout, EXAMPLE_SEED, exam=0, forced=(1, 9))["status"] == "foreign"
+    assert read_page(page, layout, EXAMPLE_SEED, exam=0, forced=(99, 1))["status"] == "foreign"

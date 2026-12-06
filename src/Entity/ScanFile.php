@@ -50,6 +50,13 @@ class ScanFile
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $readAt = null;
 
+    /** Page rattachée à la main depuis le dépôt de l'accueil (QR code illisible) : sa copie et sa page. */
+    #[ORM\Column(type: Types::SMALLINT, nullable: true)]
+    private ?int $forcedCopy = null;
+
+    #[ORM\Column(type: Types::SMALLINT, nullable: true)]
+    private ?int $forcedPage = null;
+
     /** @var Collection<int, ScanPage> */
     #[ORM\OneToMany(targetEntity: ScanPage::class, mappedBy: 'file', cascade: ['persist', 'remove'], orphanRemoval: true)]
     #[ORM\OrderBy(['filePage' => 'ASC'])]
@@ -102,6 +109,19 @@ class ScanFile
     public function getReadAt(): ?\DateTimeImmutable
     {
         return $this->readAt;
+    }
+
+    /** @return array{copy: int, page: int}|null */
+    public function getForced(): ?array
+    {
+        return null !== $this->forcedCopy && null !== $this->forcedPage ? ['copy' => $this->forcedCopy, 'page' => $this->forcedPage] : null;
+    }
+
+    /** Toutes les pages du fichier sont lues comme cette page de cette copie, sans leur QR code. */
+    public function force(int $copy, int $page): void
+    {
+        $this->forcedCopy = $copy;
+        $this->forcedPage = $page;
     }
 
     /** @return Collection<int, ScanPage> */
