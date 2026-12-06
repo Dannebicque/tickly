@@ -8,6 +8,7 @@ services:
       SERVER_NAME: ":80"
       DATABASE_URL: postgresql://${POSTGRES_USER:-tickly}:${POSTGRES_PASSWORD:-tickly}@database:5432/${POSTGRES_DB:-tickly}?serverVersion=${POSTGRES_VERSION:-17}&charset=utf8
       XDEBUG_MODE: "${XDEBUG_MODE:-off}"
+      MAILER_DSN: smtp://mailpit:1025
     volumes:
       - ./:/app
       - ./docker/frankenphp/Caddyfile:/etc/caddy/Caddyfile:ro
@@ -22,18 +23,20 @@ services:
         condition: service_healthy
     tty: true
 
-  # Tâches de fond : lecture des scans (Messenger), même image que php
+  # Tâches de fond : lecture des scans (Messenger) et, chaque nuit, conservation des scans
+  # (planificateur « retention »), même image que php
   worker:
     build:
       context: .
       target: dev
     # Attend vendor/ (installé par le conteneur php au premier démarrage). Après un changement
     # de code PHP : make worker-restart (le worker garde le code chargé au démarrage).
-    command: sh -c "until [ -f vendor/autoload_runtime.php ]; do echo 'En attente de vendor/ (composer)…'; sleep 3; done; exec php bin/console messenger:consume async --time-limit=3600 --memory-limit=256M -vv"
+    command: sh -c "until [ -f vendor/autoload_runtime.php ]; do echo 'En attente de vendor/ (composer)…'; sleep 3; done; exec php bin/console messenger:consume async scheduler_retention --time-limit=3600 --memory-limit=256M -vv"
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-tickly}:${POSTGRES_PASSWORD:-tickly}@database:5432/${POSTGRES_DB:-tickly}?serverVersion=${POSTGRES_VERSION:-17}&charset=utf8
       SCANNER_URL: http://scanner:8000
+      MAILER_DSN: smtp://mailpit:1025
     volumes:
       - ./:/app
     depends_on:
@@ -55,6 +58,12 @@ services:
       - ./var:/app/var
       # Code monté en développement : un changement demande seulement docker compose restart scanner
       - ./scanner/tickly_scanner:/scanner/tickly_scanner:ro
+
+  # E-mails de développement (avertissements de conservation) : http://localhost:6603
+  mailpit:
+    image: axllent/mailpit:v1.34
+    ports:
+      - "${MAILPIT_PORT:-6603}:8025"
 
   # Serveur Vite (Symfony Reprise) : Stimulus, îlots Vue et CSS avec rechargement à chaud
   node:

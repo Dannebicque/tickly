@@ -53,6 +53,10 @@ class ScanDeposit
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $sortedAt = null;
 
+    /** Avertissement envoyé avant l'effacement du dépôt (App\Retention\ScanRetention). */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $retentionWarnedAt = null;
+
     /** @var list<DepositPage> */
     #[ORM\Column(type: Types::JSON)]
     private array $pages = [];
@@ -103,6 +107,16 @@ class ScanDeposit
     public function getSortedAt(): ?\DateTimeImmutable
     {
         return $this->sortedAt;
+    }
+
+    public function getRetentionWarnedAt(): ?\DateTimeImmutable
+    {
+        return $this->retentionWarnedAt;
+    }
+
+    public function markRetentionWarned(\DateTimeImmutable $at): void
+    {
+        $this->retentionWarnedAt = $at;
     }
 
     /** @return list<DepositPage> */

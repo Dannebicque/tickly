@@ -5,6 +5,10 @@
 {% block body %}
     <twig:PageHead title="Déposer des scans" lead="Déposez les scans de plusieurs épreuves en une fois : chaque page rejoint son épreuve grâce à son QR code." />
 
+    {% if nextErasure %}
+        <twig:Alert type="warn"><p><b>Des fichiers déposés ici seront effacés à partir du {{ nextErasure|fr_date }}</b>, avec leurs pages encore à rattacher. Rattachez-les ou écartez-les d'ici là.</p></twig:Alert>
+    {% endif %}
+
     <div class="grid-2">
         <div>
             <h2 id="deposer-titre" style="margin-bottom: 12px">Fichiers à envoyer</h2>
@@ -17,6 +21,7 @@
                 <li>Les pages blanches, les versos et les énoncés sans QR code sont ignorés.</li>
                 <li>Une page dont le QR code est illisible attend ci-dessous : dites de quelle épreuve, de quelle copie et de quelle page il s'agit.</li>
                 <li>Vous pouvez toujours déposer les scans d'une seule épreuve depuis son étape Scans.</li>
+                <li>Un fichier déposé ici est effacé {{ constant('App\\Retention\\ScanRetention::MONTHS') }} mois après son dépôt, avec un avertissement {{ constant('App\\Retention\\ScanRetention::WARNING_DAYS') }} jours avant. Les pages déjà rattachées suivent la règle de leur épreuve.</li>
             </ul>
         </div>
     </div>

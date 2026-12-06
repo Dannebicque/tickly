@@ -1,0 +1,19 @@
+Bonjour {{ owner.displayName }},
+
+Tickly garde les scans des copies {{ months }} mois après leur dépôt : ils montrent l'écriture et le numéro de vos élèves. Les scans ci-dessous seront effacés à partir du {{ first|fr_date }}.
+
+{% for item in exams %}
+- {{ item.exam.title }} : {{ item.files }} fichier{{ item.files > 1 ? 's' }}, effacé{{ item.files > 1 ? 's' }} à partir du {{ item.erasesAt|fr_date }}
+  {{ url('app_exam_scans', {slug: item.exam.slug}) }}
+{% endfor %}
+{% for deposit in deposits %}
+- Dépôt « {{ deposit.originalName }} » (pages à rattacher à la main)
+  {{ url('app_deposit_index') }}
+{% endfor %}
+
+Ce qui reste : les réponses lues, vos décisions de vérification, l'identification des élèves et les notes.
+Ce qui part : les fichiers déposés et les images des pages.
+
+Si vous avez besoin des notes, téléchargez-les avant cette date depuis l'étape Notes de chaque épreuve.
+
+Tickly

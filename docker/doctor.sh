@@ -5,6 +5,7 @@
 HTTP_PORT="${HTTP_PORT:-6600}"
 VITE_PORT="${VITE_PORT:-6601}"
 DB_PORT="${DB_PORT:-6602}"
+MAILPIT_PORT="${MAILPIT_PORT:-6603}"
 problems=0
 
 ok()   { printf '  \033[32m✓\033[0m %s\n' "$1"; }
@@ -108,7 +109,7 @@ for url in https://deb.debian.org https://github.com https://registry.npmjs.org 
 done
 
 section 'Ports'
-for port in "$HTTP_PORT" "$VITE_PORT" "$DB_PORT"; do
+for port in "$HTTP_PORT" "$VITE_PORT" "$DB_PORT" "$MAILPIT_PORT"; do
     owner=$(docker ps --format '{{.Names}} {{.Ports}}' | grep -E "[:.]$port->" | cut -d' ' -f1 | head -n 1)
     if [ -n "$owner" ]; then
         case "$owner" in

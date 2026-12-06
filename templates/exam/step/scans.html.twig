@@ -7,6 +7,13 @@
         {% endif %}
     </twig:PageHead>
 
+    {% if nextErasure %}
+        <twig:Alert type="warn">
+            <p><b>Des scans de cette épreuve seront effacés à partir du {{ nextErasure|fr_date }}</b>, {{ constant('App\\Retention\\ScanRetention::MONTHS') }} mois après leur dépôt. Les réponses lues, vos décisions et les notes restent ; seules les images des copies partent.</p>
+            <p><a href="{{ path('app_exam_notes', {slug: exam.slug}) }}">Télécharger les notes</a></p>
+        </twig:Alert>
+    {% endif %}
+
     <div class="grid-2">
         <div>
             {% if not copiesReady %}
@@ -30,6 +37,7 @@
                 <li>L'ordre et le sens des pages n'ont pas d'importance ; un fichier peut contenir plusieurs copies.</li>
                 <li>Scannez les copies entières : l'énoncé (sans QR code), les pages blanches et les versos vides sont ignorés.</li>
                 <li>Une page mal scannée : scannez-la à nouveau et déposez-la seule.</li>
+                <li>Les scans sont effacés {{ constant('App\\Retention\\ScanRetention::MONTHS') }} mois après leur dépôt, avec un avertissement {{ constant('App\\Retention\\ScanRetention::WARNING_DAYS') }} jours avant. Les résultats restent.</li>
             </ul>
         </div>
     </div>
@@ -58,7 +66,9 @@
                                 <span>
                                     <span class="name">{{ file.originalName }}</span><br>
                                     <span class="note">
-                                        {%- if status.value == 'done' -%}
+                                        {%- if file.erased -%}
+                                            Fichier et images effacés le {{ file.erasedAt|fr_date }}, {{ constant('App\\Retention\\ScanRetention::MONTHS') }} mois après le dépôt ; les résultats de lecture restent.
+                                        {%- elseif status.value == 'done' -%}
                                             {% set total = file.pages|length %}
                                             {% set ok = file.pages|filter(p => p.status.value == 'ok')|length %}
                                             {% set blank = file.pages|filter(p => p.status.value == 'blank')|length %}
@@ -84,7 +94,7 @@
                                 </span>
                                 <span class="row" style="gap: 8px">
                                     <twig:Badge type="{{ status.badge }}">{{ status.label }}</twig:Badge>
-                                    {% if status.value == 'failed' or file.error is not null or stalled %}
+                                    {% if not file.erased and (status.value == 'failed' or file.error is not null or stalled) %}
                                         <form method="post" action="{{ path('app_exam_scan_retry', {slug: exam.slug, id: file.id}) }}" data-turbo-frame="_top">
                                             <input type="hidden" name="_token" value="{{ csrf_token('read-scan-' ~ file.id) }}">
                                             <button class="btn btn--sm" type="submit">Relire<span class="sr-only"> le fichier {{ file.originalName }}</span></button>

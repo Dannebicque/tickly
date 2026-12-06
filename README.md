@@ -33,6 +33,9 @@ make install
 | `php`      | FrankenPHP (Caddy + PHP 8.4, Alpine) et Typst en version figée |
 | `node`     | Serveur Vite (Symfony Reprise) avec rechargement à chaud, port 6601 |
 | `database` | PostgreSQL 17, port 6602 sur la machine (comptes, épreuves ; base `tickly_test` recréée à chaque lancement des tests) |
+| `worker`   | Tâches de fond : lecture et tri des scans, conservation des scans chaque nuit (Messenger + Scheduler) |
+| `scanner`  | Lecteur des scans (Python, OpenCV), service interne |
+| `mailpit`  | Reçoit les e-mails envoyés en développement, port 6603 |
 
 ## Développement
 
@@ -56,7 +59,7 @@ make install
 | `make build`      | Reconstruit les images de zéro (`--pull --no-cache`)               |
 | `make doctor`     | Diagnostique Docker, l'horloge, le disque, le réseau et les ports  |
 
-**Ports par défaut** : 6600 (application), 6601 (Vite), 6602 (PostgreSQL, pour un client SQL : utilisateur, mot de passe et base `tickly`).
+**Ports par défaut** : 6600 (application), 6601 (Vite), 6602 (PostgreSQL, pour un client SQL : utilisateur, mot de passe et base `tickly`), 6603 (Mailpit, les e-mails de développement).
 
 **Réglages locaux** : `.env.local` (copié depuis [`.env.local.dist`](.env.local.dist), non versionné) change les ports, Xdebug ou la base. Le Makefile le passe à Docker Compose.
 
@@ -88,7 +91,7 @@ make reset && make up
 2. **Docker Desktop trop ancien** (Engine avant 25, soit avant 2024) : son filtre seccomp ne connaît pas des appels système récents, gpgv échoue et apt l'annonce comme une signature invalide. Si `docker run --rm --security-opt seccomp=unconfined debian:bookworm-slim apt-get update` passe alors que la même commande sans l'option échoue, c'est cela : mettez Docker Desktop à jour.
 3. **L'horloge est décalée** (machine ou machine virtuelle de Docker) : activez le réglage automatique de la date et de l'heure, redémarrez Docker Desktop, puis `make build`. Attention : les conteneurs affichent l'heure UTC, une heure d'écart avec Paris en hiver (deux en été) est normale. `make doctor` compare les horloges en UTC.
 
-**« port is already allocated » ou « address already in use »** : un autre programme occupe 6600, 6601 ou 6602. `make doctor` dit lequel ; changez `HTTP_PORT`, `VITE_PORT` ou `DB_PORT` dans `.env.local`, puis `make restart`.
+**« port is already allocated » ou « address already in use »** : un autre programme occupe 6600, 6601, 6602 ou 6603. `make doctor` dit lequel ; changez `HTTP_PORT`, `VITE_PORT`, `DB_PORT` ou `MAILPIT_PORT` dans `.env.local`, puis `make restart`.
 
 **La page s'affiche sans style ni script** : le serveur Vite n'est pas prêt. `make vite` montre son avancement ; au premier démarrage il attend `vendor/` puis installe les paquets npm.
 

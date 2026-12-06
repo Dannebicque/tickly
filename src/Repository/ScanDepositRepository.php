@@ -42,4 +42,27 @@ final class ScanDepositRepository extends ServiceEntityRepository
 
         return $count;
     }
+
+    /** @return list<ScanDeposit> dépôts bientôt effacés, pas encore annoncés */
+    public function toWarn(\DateTimeImmutable $before): array
+    {
+        /* @var list<ScanDeposit> */
+        return $this->createQueryBuilder('d')
+            ->andWhere('d.retentionWarnedAt IS NULL AND d.uploadedAt <= :before')
+            ->setParameter('before', $before)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /** @return list<ScanDeposit> dépôts à effacer : délai passé et avertissement envoyé assez tôt */
+    public function toErase(\DateTimeImmutable $uploadedBefore, \DateTimeImmutable $warnedBefore): array
+    {
+        /* @var list<ScanDeposit> */
+        return $this->createQueryBuilder('d')
+            ->andWhere('d.uploadedAt <= :uploaded AND d.retentionWarnedAt <= :warned')
+            ->setParameter('uploaded', $uploadedBefore)
+            ->setParameter('warned', $warnedBefore)
+            ->getQuery()
+            ->getResult();
+    }
 }

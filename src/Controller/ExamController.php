@@ -34,6 +34,7 @@ use App\Repository\ExamRepository;
 use App\Repository\ScanDepositRepository;
 use App\Repository\ScanFileRepository;
 use App\Repository\StudentListRepository;
+use App\Retention\ScanRetention;
 use App\Scan\ReadScanFile;
 use App\Scan\ReviewCases;
 use App\Scan\ScanStorage;
@@ -405,6 +406,7 @@ final class ExamController extends AbstractController
             'files' => $files,
             'summary' => ScanSummary::of($files),
             'copyCount' => CopyBuilder::copyCount($exam),
+            'nextErasure' => ScanRetention::nextErasure($files),
             // Fichier en attente depuis longtemps : le worker ou le service de lecture est peut-être arrêté
             'stalledBefore' => new \DateTimeImmutable('-2 minutes'),
         ], $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK);
@@ -414,7 +416,9 @@ final class ExamController extends AbstractController
     public function retryScan(Request $request, #[CurrentUser] User $user, string $slug, int $id): Response
     {
         $file = $this->scanFile($user, $slug, $id);
-        if ($this->isCsrfTokenValid('read-scan-'.$id, $request->request->getString('_token'))) {
+        if ($file->isErased()) {
+            $this->addFlash('warn', \sprintf('« %s » a été effacé au bout de la durée de conservation : il ne peut plus être relu.', $file->getOriginalName()));
+        } elseif ($this->isCsrfTokenValid('read-scan-'.$id, $request->request->getString('_token'))) {
             $file->requeue();
             $this->entityManager->flush();
             $this->bus->dispatch(new ReadScanFile($id));

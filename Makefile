@@ -25,6 +25,7 @@ COMPOSER = $(PHP) composer
 HTTP_PORT ?= $(or $(shell sed -n 's/^HTTP_PORT=//p' .env.local 2>/dev/null),6600)
 VITE_PORT ?= $(or $(shell sed -n 's/^VITE_PORT=//p' .env.local 2>/dev/null),6601)
 DB_PORT   ?= $(or $(shell sed -n 's/^DB_PORT=//p' .env.local 2>/dev/null),6602)
+MAILPIT_PORT ?= $(or $(shell sed -n 's/^MAILPIT_PORT=//p' .env.local 2>/dev/null),6603)
 APP_URL   ?= http://localhost:$(HTTP_PORT)
 
 # Compte de démonstration créé par `make db` (développement seulement), utilisé par l'audit a11y
@@ -62,7 +63,7 @@ install: .env.local ## Première mise en route : image, conteneurs, dépendances
 	@echo "→ .env.local créé depuis .env.local.dist (à adapter si besoin)."
 
 doctor: ## Diagnostique l'environnement (Docker, horloge, disque, réseau, ports)
-	@HTTP_PORT=$(HTTP_PORT) VITE_PORT=$(VITE_PORT) DB_PORT=$(DB_PORT) sh docker/doctor.sh
+	@HTTP_PORT=$(HTTP_PORT) VITE_PORT=$(VITE_PORT) DB_PORT=$(DB_PORT) MAILPIT_PORT=$(MAILPIT_PORT) sh docker/doctor.sh
 
 ##@ Conteneurs
 

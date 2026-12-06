@@ -14,6 +14,7 @@ use App\Entity\User;
 use App\Form\ScanUploadFormType;
 use App\Repository\ExamRepository;
 use App\Repository\ScanDepositRepository;
+use App\Retention\ScanRetention;
 use App\Scan\ScanStorage;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -87,6 +88,7 @@ final class ScanDepositController extends AbstractController
             'targets' => $targets,
             'pending' => $pending,
             'stalledBefore' => new \DateTimeImmutable('-2 minutes'),
+            'nextErasure' => ScanRetention::nextErasure($deposits),
         ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
     }
 
