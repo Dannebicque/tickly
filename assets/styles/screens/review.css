@@ -20,3 +20,6 @@
 @media (max-width: 900px) {
   .review { grid-template-columns: 1fr; }
 }
+/* Case concernée, entourée sur l'extrait du scan (coordonnées en mm) */
+.scan-mark { fill: none; stroke: var(--color-accent); stroke-width: 0.6; }
+.scan-crop svg image { image-rendering: auto; }

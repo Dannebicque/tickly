@@ -27,7 +27,7 @@
                 <span class="note">{{ exam.examDate|fr_date }}</span>
                 <a class="btn btn--sm btn--ghost" href="{{ path('app_exam_edit', {slug: exam.slug}) }}">Modifier<span class="sr-only"> le titre et la date</span></a>
             </div>
-            <twig:Stepper :exam="exam" :current="step" :pending="exam.stepsDone == 4 ? {verification: 7, identification: 2} : (exam.stepsDone == 5 ? {identification: 1} : {})" />
+            <twig:Stepper :exam="exam" :current="step" :pending="pending|default({})" />
         </div>
     </div>
 {% endblock %}

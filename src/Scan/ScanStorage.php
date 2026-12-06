@@ -6,6 +6,7 @@ namespace App\Scan;
 
 use App\Entity\Exam;
 use App\Entity\ScanFile;
+use App\Entity\ScanPage;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -43,9 +44,33 @@ final readonly class ScanStorage
         return $this->examDirectory($file->getExam()).'/'.$file->getStoredName();
     }
 
+    /** Dossier des pages à vérifier, redressées par le lecteur (une image PNG par page). */
+    public function imagesDirectory(ScanFile $file): string
+    {
+        return \sprintf('%s/pages/%d', $this->examDirectory($file->getExam()), $file->getId() ?? 0);
+    }
+
+    /** Image redressée de la page, si le lecteur l'a gardée. */
+    public function imagePath(ScanPage $page): ?string
+    {
+        $image = $page->getImage();
+        if (null === $image || 1 !== preg_match('/^[\w-]+\.png$/', $image)) {
+            return null;
+        }
+        $path = $this->imagesDirectory($page->getFile()).'/'.$image;
+
+        return is_file($path) ? $path : null;
+    }
+
+    /** Images de la lecture précédente, avant une nouvelle lecture. */
+    public function removeImages(ScanFile $file): void
+    {
+        (new Filesystem())->remove($this->imagesDirectory($file));
+    }
+
     public function remove(ScanFile $file): void
     {
-        (new Filesystem())->remove($this->path($file));
+        (new Filesystem())->remove([$this->path($file), $this->imagesDirectory($file)]);
     }
 
     /** L'épreuve est supprimée : tous ses scans partent avec elle. */

@@ -35,7 +35,7 @@ final class ScanTest extends WebTestCase
     public function testCopiesMustBeGeneratedFirst(): void
     {
         $client = self::createLoggedInClient(withDemo: true);
-        $client->request('GET', self::URL);
+        $client->request('GET', '/epreuves/thermo/scans');
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.alert', 'Les copies ne sont pas encore générées');
@@ -214,7 +214,12 @@ final class ScanTest extends WebTestCase
         FakeScanReader::willReturn([]);
         $exam = $this->exam($teacher);
         $exam->markCopiesGenerated();
-        static::getContainer()->get(EntityManagerInterface::class)->flush();
+        // Les scans d'exemple du compte de démonstration sont retirés : chaque test part de zéro
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        foreach ($entityManager->getRepository(ScanFile::class)->findBy(['exam' => $exam]) as $file) {
+            $entityManager->remove($file);
+        }
+        $entityManager->flush();
         (new Filesystem())->dumpFile($this->layoutPath($exam), '{"boxes": [], "copies": []}');
 
         return $client;

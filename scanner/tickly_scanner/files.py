@@ -37,13 +37,24 @@ def pages_of(path: Path) -> Iterator[tuple[int, np.ndarray]]:
     yield 1, image
 
 
-def read_files(layout: Layout, seed: int, exam: int, files: list[Path]) -> list[dict[str, Any]]:
-    """Une entrée par page, dans l'ordre des fichiers."""
+def read_files(layout: Layout, seed: int, exam: int, files: list[Path], images: Path | None = None) -> list[dict[str, Any]]:
+    """Une entrée par page, dans l'ordre des fichiers.
+
+    Avec ``images`` (dossier), chaque page qui a des points à vérifier y est enregistrée
+    redressée (PNG en niveaux de gris, 8 px/mm, coordonnées en mm comme les cases) :
+    l'écran de vérification en montre des extraits. ``image`` donne alors le nom du fichier.
+    """
     results = []
-    for path in files:
+    for index, path in enumerate(files):
         for number, image in pages_of(path):
-            result = read_page(image, layout, seed, exam)
+            result = read_page(image, layout, seed, exam, keep_image=images is not None)
+            page = result.pop("_image", None)
             if result.get("boxes"):
                 result["studentNumber"] = student_number(result["boxes"])
+            if images is not None and page is not None and result.get("review"):
+                name = f"{index + 1}-{number}.png"
+                images.mkdir(parents=True, exist_ok=True)
+                cv2.imwrite(str(images / name), page, [cv2.IMWRITE_PNG_COMPRESSION, 9])
+                result["image"] = name
             results.append({"file": path.name, "filePage": number, **result})
     return results

@@ -2,8 +2,9 @@
 
     python -m tickly_scanner.server   # écoute sur le port 8000
 
-POST /read avec un JSON ``{"layout": …, "seed": …, "exam": …, "files": […]}`` : chemins de
-fichiers partagés avec l'application (volume var/), jamais en dehors de TICKLY_ROOT.
+POST /read avec un JSON ``{"layout": …, "seed": …, "exam": …, "files": […], "images": …}`` :
+chemins partagés avec l'application (volume var/), jamais en dehors de TICKLY_ROOT. ``images``
+(facultatif) : dossier où enregistrer les pages à vérifier, redressées.
 Réponse : ``{"pages": […]}`` comme la ligne de commande, ou ``{"error": …}``.
 GET /health répond « ok » (contrôle de santé du conteneur).
 
@@ -39,12 +40,23 @@ def resolve(root: Path, value: Any) -> Path:
     return path
 
 
+def directory(root: Path, value: Any) -> Path:
+    """Dossier sous ``root`` (créé au besoin), sans en sortir."""
+    if not isinstance(value, str) or value == "":
+        raise BadRequest("Dossier attendu.")
+    path = Path(value).resolve()
+    if not path.is_relative_to(root.resolve()) or path == root.resolve():
+        raise BadRequest("Dossier refusé.")
+    return path
+
+
 def handle(root: Path, request: dict[str, Any]) -> dict[str, Any]:
     seed, exam, files = request.get("seed"), request.get("exam"), request.get("files")
     if not isinstance(seed, int) or not isinstance(exam, int) or not isinstance(files, list) or not files:
         raise BadRequest("Champs attendus : layout, seed, exam, files.")
     layout = Layout.load(resolve(root, request.get("layout")))
-    return {"pages": read_files(layout, seed, exam, [resolve(root, f) for f in files])}
+    images = directory(root, request["images"]) if request.get("images") is not None else None
+    return {"pages": read_files(layout, seed, exam, [resolve(root, f) for f in files], images)}
 
 
 class Handler(BaseHTTPRequestHandler):

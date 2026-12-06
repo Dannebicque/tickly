@@ -9,6 +9,7 @@ import urllib.error
 import urllib.request
 from http.server import HTTPServer
 
+import cv2
 import pytest
 from conftest import EXAMPLE_SEED
 
@@ -78,3 +79,30 @@ def test_malformed_request(server):
     _, url = server
     assert _post(url, {"seed": "1"})[0] == 400
     assert _post(url, [1, 2])[0] == 400
+
+
+def test_pages_to_review_are_saved_as_images(server, example_pdf, example_layout_file):
+    root, url = server
+    shutil.copy(example_pdf, root / "scan.pdf")
+    shutil.copy(example_layout_file, root / "layout.json")
+    images = root / "scans" / "7" / "pages" / "3"
+
+    status, body = _post(url, {"layout": str(root / "layout.json"), "seed": EXAMPLE_SEED, "exam": 0, "files": [str(root / "scan.pdf")], "images": str(images)})
+
+    assert status == 200
+    # Copies vierges : numéro d'élève absent, à vérifier sur la page qui porte la grille
+    with_review = [p for p in body["pages"] if p["review"]]
+    assert with_review and all(p["image"] == f"1-{p['filePage']}.png" for p in with_review)
+    assert all("image" not in p for p in body["pages"] if not p["review"])
+    saved = cv2.imread(str(images / with_review[0]["image"]), cv2.IMREAD_GRAYSCALE)
+    assert saved.shape == (2376, 1680)  # A4 à 8 px/mm
+
+
+def test_images_directory_stays_under_root(server, example_pdf, example_layout_file):
+    root, url = server
+    shutil.copy(example_pdf, root / "scan.pdf")
+    shutil.copy(example_layout_file, root / "layout.json")
+
+    for images in ("/tmp/ailleurs", str(root / ".." / "ailleurs"), str(root)):
+        status, body = _post(url, {"layout": str(root / "layout.json"), "seed": 1, "exam": 0, "files": [str(root / "scan.pdf")], "images": images})
+        assert (status, body["error"]) == (400, "Dossier refusé.")

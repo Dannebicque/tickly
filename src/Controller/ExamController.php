@@ -8,6 +8,7 @@ use App\Demo\DemoData;
 use App\Entity\Exam;
 use App\Entity\Question;
 use App\Entity\ScanFile;
+use App\Entity\ScanPage;
 use App\Entity\User;
 use App\Exam\ExamSlugger;
 use App\Exam\ExamStep;
@@ -27,12 +28,14 @@ use App\Print\CopyGenerator;
 use App\Repository\ExamRepository;
 use App\Repository\ScanFileRepository;
 use App\Scan\ReadScanFile;
+use App\Scan\ReviewCases;
 use App\Scan\ScanStorage;
 use App\Scan\ScanSummary;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Exception\JsonException;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -46,8 +49,8 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 /**
  * Les épreuves d'un enseignant et les sept étapes d'une épreuve.
  *
- * Questions, mise en page, impression et scans fonctionnent sur l'épreuve enregistrée ; les étapes
- * suivantes (vérification, identification, notes) montrent encore des données d'exemple.
+ * Questions, mise en page, impression, scans et vérification fonctionnent sur l'épreuve enregistrée ;
+ * les étapes suivantes (identification, notes) montrent encore des données d'exemple.
  */
 #[Route('/epreuves')]
 final class ExamController extends AbstractController
@@ -433,10 +436,72 @@ final class ExamController extends AbstractController
     #[Route('/{slug}/verification', name: 'app_exam_verification', methods: ['GET'])]
     public function verification(#[CurrentUser] User $user, string $slug): Response
     {
-        return $this->step($this->find($user, $slug), ExamStep::Verification, [
-            'cases' => $this->demo->verificationCases(),
-            'questions' => $this->demo->questions(),
+        $exam = $this->find($user, $slug);
+        $files = $this->scanFiles->findByExam($exam);
+
+        return $this->step($exam, ExamStep::Verification, [
+            'cases' => $this->reviewCases($exam, $files),
+            'pagesRead' => ScanSummary::of($files)->pagesRecognized,
         ]);
+    }
+
+    /**
+     * Décision de l'enseignant sur un point à vérifier (JSON), envoyée par l'îlot VerificationQueue.
+     * Le jeton CSRF arrive dans l'en-tête X-CSRF-Token.
+     */
+    #[Route('/{slug}/verification/decision', name: 'app_exam_verification_decide', methods: ['POST'])]
+    public function decide(Request $request, #[CurrentUser] User $user, string $slug): JsonResponse
+    {
+        $exam = $this->find($user, $slug);
+        if (!$this->isCsrfTokenValid('verification-'.$exam->getId(), (string) $request->headers->get('X-CSRF-Token'))) {
+            return new JsonResponse(['error' => 'La page a expiré : rechargez-la, puis tranchez à nouveau.'], Response::HTTP_FORBIDDEN);
+        }
+        try {
+            $payload = $request->toArray();
+        } catch (JsonException) {
+            return new JsonResponse(['error' => 'Requête illisible.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $cases = $this->reviewCases($exam, $this->scanFiles->findByExam($exam));
+        $case = array_values(array_filter($cases, static fn (array $c): bool => $c['id'] === ($payload['case'] ?? null)))[0] ?? null;
+        if (null === $case) {
+            return new JsonResponse(['error' => 'Ce point à vérifier n\'existe plus : rechargez la page.'], Response::HTTP_NOT_FOUND);
+        }
+        $value = ReviewCases::validValue($case, $payload['value'] ?? null);
+        if (null === $value) {
+            return new JsonResponse(['error' => 'id' === $case['type']
+                ? \sprintf('Le numéro d\'élève compte %d chiffres.', CopyBuilder::ID_DIGITS)
+                : 'Décision non valable pour ce point.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $page = $this->entityManager->find(ScanPage::class, $case['pageId']);
+        \assert($page instanceof ScanPage);
+        $page->decide($case['key'], $value[0]);
+        $pending = ReviewCases::pendingCount($this->reviewCases($exam, $this->scanFiles->findByExam($exam)));
+        if (0 === $pending) {
+            $exam->completeStep(ExamStep::Verification);
+        }
+        $this->entityManager->flush();
+
+        return new JsonResponse(['pending' => $pending]);
+    }
+
+    /** Page scannée redressée, gardée pour la vérification : servie seulement à l'enseignant de l'épreuve. */
+    #[Route('/{slug}/scans/pages/{id<\d+>}.png', name: 'app_exam_scan_page_image', methods: ['GET'])]
+    public function scanPageImage(#[CurrentUser] User $user, string $slug, int $id): BinaryFileResponse
+    {
+        $exam = $this->find($user, $slug);
+        $page = $this->entityManager->find(ScanPage::class, $id);
+        $path = null !== $page && $page->getFile()->getExam() === $exam ? $this->scanStorage->imagePath($page) : null;
+        if (null === $path) {
+            throw $this->createNotFoundException('Image de la page introuvable.');
+        }
+
+        $response = new BinaryFileResponse($path, headers: ['Content-Type' => 'image/png']);
+        $response->setPrivate();
+        $response->setMaxAge(3600);
+
+        return $response;
     }
 
     #[Route('/{slug}/identification', name: 'app_exam_identification', methods: ['GET'])]
@@ -500,6 +565,17 @@ final class ExamController extends AbstractController
         ]);
     }
 
+    /**
+     * @param list<ScanFile> $files
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function reviewCases(Exam $exam, array $files): array
+    {
+        return ReviewCases::of($files, fn (ScanPage $page): ?string => null === $page->getImage() ? null
+            : $this->generateUrl('app_exam_scan_page_image', ['slug' => $exam->getSlug(), 'id' => $page->getId()]));
+    }
+
     private function scanFile(User $user, string $slug, int $id): ScanFile
     {
         $file = $this->scanFiles->find($id);
@@ -524,7 +600,11 @@ final class ExamController extends AbstractController
             'step' => $step,
             'steps' => ExamStep::cases(),
             // Étapes pas encore branchées sur la base : données d'exemple, signalées à l'écran
-            'sampleData' => $step->index() > ExamStep::Scans->index(),
+            'sampleData' => $step->index() > ExamStep::Verification->index(),
+            // Pastilles de la ligne d'étapes : points à vérifier qui restent
+            'pending' => $exam->isDone(ExamStep::Scans) && !$exam->isDone(ExamStep::Verification)
+                ? ['verification' => ReviewCases::pendingCount($this->reviewCases($exam, $this->scanFiles->findByExam($exam)))]
+                : [],
             'studentCount' => \count($this->demo->students()),
         ] + $parameters, new Response(status: $status));
     }
