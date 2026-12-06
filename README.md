@@ -3,7 +3,7 @@
 > Créer, imprimer et corriger des QCM papier depuis le navigateur.
 > Une alternative web, moderne et accessible à [Auto Multiple Choice](https://www.auto-multiple-choice.net/).
 
-**État : maquettes navigables.** Les écrans existent avec des données factices ; la logique métier (génération des copies, lecture des scans, notes) reste à écrire. Tickly est un nom de travail.
+**État : maquettes navigables, comptes réels.** La connexion et l'inscription fonctionnent et le modèle de données est en base ; les écrans d'épreuve affichent encore des données factices. La logique métier (génération des copies, lecture des scans, notes) reste à écrire. Tickly est un nom de travail.
 
 ## Vision
 
@@ -26,13 +26,13 @@ cd tickly
 make install
 ```
 
-`make install` crée `.env.local`, construit l'image, démarre les conteneurs, installe les dépendances PHP et JS et prépare la base. Ouvrez ensuite <http://localhost:6600>. Le serveur Vite démarre en une minute environ au premier lancement (`make vite` pour le suivre) ; les pages chargent leurs scripts depuis <http://localhost:6601>.
+`make install` crée `.env.local`, construit l'image, démarre les conteneurs, installe les dépendances PHP et JS et prépare la base avec un compte de démonstration : `demo@tickly.test`, mot de passe `demonstration-tickly` (développement seulement). Ouvrez ensuite <http://localhost:6600>. Le serveur Vite démarre en une minute environ au premier lancement (`make vite` pour le suivre) ; les pages chargent leurs scripts depuis <http://localhost:6601>.
 
 | Service    | Rôle                                                          |
 |------------|---------------------------------------------------------------|
 | `php`      | FrankenPHP (Caddy + PHP 8.4, Alpine) et Typst en version figée |
 | `node`     | Serveur Vite (Symfony Reprise) avec rechargement à chaud, port 6601 |
-| `database` | PostgreSQL 17, port 6602 sur la machine (pas encore utilisé par les maquettes) |
+| `database` | PostgreSQL 17, port 6602 sur la machine (comptes, épreuves ; base `tickly_test` recréée à chaque lancement des tests) |
 
 ## Développement
 
@@ -126,8 +126,10 @@ assets/
   vue/components/    composants internes aux îlots
   vue/lib/           modèle du sujet, formats texte et LaTeX (testés avec node:test)
 src/
-  Controller/        un contrôleur par zone (épreuves, élèves, compte, design system)
-  Exam/              Exam, ExamStep (les 7 étapes)
+  Controller/        un contrôleur par zone (épreuves, élèves, compte, connexion, design system)
+  Entity/            modèle Doctrine : User, Exam, SubjectItem (Section, SharedText, Question), Answer
+  Exam/              étapes (ExamStep), types et réglages (QuestionType, barème…), ExamSlugger
+  Form/              formulaires Symfony (thème accessible : templates/form/)
   Demo/DemoData.php  données factices des maquettes (à remplacer)
   Typst/             rendu PDF via le binaire Typst
 templates/
@@ -135,7 +137,7 @@ templates/
   exam/step/         un gabarit par étape
   typst/copie.typ    la copie imprimée validée
 tests/
-  Controller/, Unit/ PHPUnit
+  Controller/, Unit/, Integration/  PHPUnit (Integration : base PostgreSQL réelle)
   a11y/audit.mjs     audit axe-core (WCAG 2.2 AA) de tous les écrans, clair et sombre
 docs/                architecture, choix techniques
 ```

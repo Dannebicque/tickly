@@ -10,3 +10,9 @@ parameters:
         - config/reference.php
     symfony:
         containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml
+    ignoreErrors:
+        # Identifiants attribués par Doctrine à l'enregistrement : PHPStan ne le voit pas sans l'extension Doctrine
+        -
+            identifier: property.unusedType
+            path: src/Entity/*
+            message: '#::\$id \(int\|null\) is never assigned int#'

@@ -1,0 +1,204 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Entity;
+
+use App\Repository\ExamRepository;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
+
+/**
+ * Une épreuve : son sujet (sections, textes communs, questions), sa mise en page et son barème.
+ */
+#[ORM\Entity(repositoryClass: ExamRepository::class)]
+#[ORM\UniqueConstraint(name: 'exam_owner_slug', columns: ['owner_id', 'slug'])]
+#[ORM\HasLifecycleCallbacks]
+class Exam
+{
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
+    private ?int $id = null;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    private User $owner;
+
+    #[ORM\Column(length: 150)]
+    #[Assert\NotBlank(message: "Indiquez un titre pour l'épreuve.")]
+    #[Assert\Length(max: 150, maxMessage: 'Le titre ne doit pas dépasser {{ limit }} caractères.')]
+    private string $title = '';
+
+    /** Identifiant lisible dans l'adresse, unique pour un enseignant. */
+    #[ORM\Column(length: 160)]
+    private string $slug = '';
+
+    #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $examDate = null;
+
+    /** Nombre d'étapes terminées, de 0 (brouillon) à 7 (terminée). */
+    #[ORM\Column(type: Types::SMALLINT, options: ['default' => 0])]
+    private int $stepsDone = 0;
+
+    /** @var Collection<int, SubjectItem> */
+    #[ORM\OneToMany(targetEntity: SubjectItem::class, mappedBy: 'exam', cascade: ['persist', 'remove'], orphanRemoval: true)]
+    #[ORM\OrderBy(['position' => 'ASC'])]
+    private Collection $items;
+
+    #[ORM\Embedded(class: ExamSettings::class, columnPrefix: 'layout_')]
+    #[Assert\Valid]
+    private ExamSettings $settings;
+
+    #[ORM\Embedded(class: Scoring::class, columnPrefix: 'scoring_')]
+    #[Assert\Valid]
+    private Scoring $scoring;
+
+    #[ORM\Column]
+    private \DateTimeImmutable $createdAt;
+
+    #[ORM\Column]
+    private \DateTimeImmutable $updatedAt;
+
+    public function __construct(User $owner, string $title = '')
+    {
+        $this->owner = $owner;
+        $this->title = trim($title);
+        $this->items = new ArrayCollection();
+        $this->settings = new ExamSettings();
+        $this->scoring = new Scoring();
+        $this->createdAt = new \DateTimeImmutable();
+        $this->updatedAt = $this->createdAt;
+    }
+
+    #[ORM\PreUpdate]
+    public function touch(): void
+    {
+        $this->updatedAt = new \DateTimeImmutable();
+    }
+
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
+
+    public function getOwner(): User
+    {
+        return $this->owner;
+    }
+
+    public function getTitle(): string
+    {
+        return $this->title;
+    }
+
+    public function setTitle(string $title): static
+    {
+        $this->title = trim($title);
+
+        return $this;
+    }
+
+    public function getSlug(): string
+    {
+        return $this->slug;
+    }
+
+    public function setSlug(string $slug): static
+    {
+        $this->slug = $slug;
+
+        return $this;
+    }
+
+    public function getExamDate(): ?\DateTimeImmutable
+    {
+        return $this->examDate;
+    }
+
+    public function setExamDate(?\DateTimeImmutable $examDate): static
+    {
+        $this->examDate = $examDate;
+
+        return $this;
+    }
+
+    public function getStepsDone(): int
+    {
+        return $this->stepsDone;
+    }
+
+    public function setStepsDone(int $stepsDone): static
+    {
+        $this->stepsDone = max(0, $stepsDone);
+
+        return $this;
+    }
+
+    /** @return Collection<int, SubjectItem> */
+    public function getItems(): Collection
+    {
+        return $this->items;
+    }
+
+    /** Ajoute un élément à la fin du sujet. */
+    public function addItem(SubjectItem $item): static
+    {
+        if (!$this->items->contains($item)) {
+            $item->setExam($this);
+            $item->setPosition($this->items->count());
+            $this->items->add($item);
+        }
+
+        return $this;
+    }
+
+    public function removeItem(SubjectItem $item): static
+    {
+        $this->items->removeElement($item);
+
+        return $this;
+    }
+
+    /** Vide le sujet (avant de le remplacer en entier, comme le fait l'éditeur). */
+    public function clearItems(): static
+    {
+        $this->items->clear();
+
+        return $this;
+    }
+
+    /** @return list<Question> */
+    public function getQuestions(): array
+    {
+        return array_values(array_filter($this->items->toArray(), static fn (SubjectItem $item): bool => $item instanceof Question));
+    }
+
+    public function getTotalPoints(): float
+    {
+        return (float) array_sum(array_map(static fn (Question $q): float => $q->getPoints(), $this->getQuestions()));
+    }
+
+    public function getSettings(): ExamSettings
+    {
+        return $this->settings;
+    }
+
+    public function getScoring(): Scoring
+    {
+        return $this->scoring;
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function getUpdatedAt(): \DateTimeImmutable
+    {
+        return $this->updatedAt;
+    }
+}

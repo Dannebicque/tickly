@@ -1,0 +1,3 @@
+# Nécessaire à login_throttling (config/packages/security.yaml)
+framework:
+    rate_limiter: ~

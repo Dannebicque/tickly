@@ -1,0 +1,5 @@
+# Jetons CSRF en session : les formulaires fonctionnent aussi sans JavaScript
+framework:
+    csrf_protection: ~
+    form:
+        csrf_protection: ~

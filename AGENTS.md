@@ -8,7 +8,7 @@ Tickly crée, imprime et corrige des QCM papier depuis le navigateur (alternativ
 
 - Symfony 7.4 LTS, PHP 8.4 (FrankenPHP), Twig + Turbo + Stimulus, îlots Vue 3 via Symfony UX Vue, build Vite via Symfony Reprise.
 - PDF des copies : Typst en version figée (`Dockerfile`), gabarit `templates/typst/copie.typ`.
-- État : maquettes navigables avec données factices (`src/Demo/DemoData.php`).
+- État : comptes et modèle de données en base (`src/Entity/`) ; écrans d'épreuve encore sur données factices (`src/Demo/DemoData.php`).
 - Architecture et décisions : [docs/architecture.md](docs/architecture.md).
 
 ## Langue
@@ -23,6 +23,7 @@ Le `Makefile` est le point d'entrée : `make` liste les cibles. Réutilisez-les 
 
 ```bash
 make install        # première mise en route (image, conteneurs, dépendances, base)
+make db             # migrations + compte demo@tickly.test / demonstration-tickly
 make up / make down # stack complète, http://localhost:6600 (Vite 6601, Postgres 6602)
 make qa             # style PHP/Twig, lint Symfony, PHPStan, PHPUnit, tests JS (comme la CI)
 make test-js        # tests JS (node --test, pas vitest)
@@ -61,6 +62,8 @@ La CI (`.github/workflows/ci.yaml`) lance tout cela, a11y comprise : une PR doit
 
 ## Pièges connus
 
+- Les tests PHPUnit recréent la base `<base>_test` à chaque lancement (`tests/bootstrap.php`) : PostgreSQL doit être joignable. `TICKLY_KEEP_TEST_DB=1` garde la base existante.
+- Formulaires : Symfony Form avec le thème `templates/form/tickly_theme.html.twig` et le récapitulatif `templates/form/_error_summary.html.twig`. Messages de validation écrits en français dans les contraintes (pas de traducteur).
 - `.npmrc` contient `install-links=true` : nécessaire pour les paquets `@symfony/ux-*` livrés par Composer (`file:vendor/…`). Lancez `composer install` avant `npm ci`.
 - PHP 8.4 est requis (Symfony Reprise). En local avec une version inférieure, n'ajoutez pas de contournement au dépôt.
 - Un `composer remove` d'un bundle avec recette Flex peut supprimer `package.json` : vérifiez le diff.

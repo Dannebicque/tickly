@@ -1,0 +1,22 @@
+{#
+  Récapitulatif des erreurs en tête de formulaire (RGAA 11.10, 11.11) : annoncé dès l'affichage,
+  chaque erreur est un lien vers son champ.
+  Paramètre : form (FormView soumis).
+#}
+{% set fields = form.children|filter(child => child.vars.errors|length > 0) %}
+{% set count = fields|reduce((total, child) => total + child.vars.errors|length, form.vars.errors|length) %}
+{% if count > 0 %}
+    <twig:Alert type="error" role="alert" class="form-summary">
+        <p><b>{{ count > 1 ? 'Le formulaire contient ' ~ count ~ ' erreurs.' : 'Le formulaire contient 1 erreur.' }}</b></p>
+        <ul>
+            {% for error in form.vars.errors %}
+                <li>{{ error.message }}</li>
+            {% endfor %}
+            {% for child in fields %}
+                {% for error in child.vars.errors %}
+                    <li><a href="#{{ child.vars.id }}">{{ error.message }}</a></li>
+                {% endfor %}
+            {% endfor %}
+        </ul>
+    </twig:Alert>
+{% endif %}
