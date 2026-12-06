@@ -180,8 +180,9 @@ a11y: ## Audit axe-core clair et sombre de la stack lancée (Playwright en Docke
 a11y-host: ## Même audit avec Node et Playwright installés sur la machine
 	BASE_URL=$(APP_URL) A11Y_EMAIL=$(DEMO_EMAIL) A11Y_PASSWORD=$(DEMO_PASSWORD) npm run a11y
 
-copie: ## Génère var/copie-exemple.pdf avec Typst
+copie: ## Génère avec Typst var/copie-exemple.pdf (maquette) et var/copies-exemple.pdf (épreuve d'exemple)
 	$(CONSOLE) app:copie:rendre
+	$(CONSOLE) app:copie:rendre var/copies-exemple.pdf --gabarit=epreuve.typ
 
 ci: qa a11y copie ## Tout ce que vérifie la CI (stack lancée)
 	$(DC) config --quiet

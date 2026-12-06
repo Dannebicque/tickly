@@ -7,8 +7,8 @@ Ce fichier s'adresse aux agents de code (Claude Code, Codex, Copilot…) qui tra
 Tickly crée, imprime et corrige des QCM papier depuis le navigateur (alternative web à Auto Multiple Choice), pour les enseignants de lycée et du supérieur. Open core : ce dépôt est le cœur sous AGPL-3.0.
 
 - Symfony 7.4 LTS, PHP 8.4 (FrankenPHP), Twig + Turbo + Stimulus, îlots Vue 3 via Symfony UX Vue, build Vite via Symfony Reprise.
-- PDF des copies : Typst en version figée (`Dockerfile`), gabarit `templates/typst/copie.typ`.
-- État : comptes, épreuves, sujet, mise en page et barème en base (`src/Entity/`) ; étapes Impression à Notes encore sur données d'exemple (`src/Demo/DemoData.php`).
+- PDF des copies : Typst en version figée (`Dockerfile`), gabarit `templates/typst/epreuve.typ` (données de `App\Print\CopyBuilder`) ; `copie.typ` reste la maquette validée.
+- État : comptes, épreuves, sujet, mise en page, barème et génération des copies réels (`src/Entity/`, `src/Print/`) ; étapes Scans à Notes encore sur données d'exemple (`src/Demo/DemoData.php`).
 - Architecture et décisions : [docs/architecture.md](docs/architecture.md).
 
 ## Langue

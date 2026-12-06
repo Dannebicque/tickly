@@ -19,7 +19,7 @@
                     <label class="option">{{ form_widget(form.shuffleQuestions) }}<span><b>{{ form.shuffleQuestions.vars.label }}</b><span class="option__desc">Chaque copie reçoit un ordre différent ; les sections et les textes communs restent d'un bloc.</span></span></label>
                     <label class="option">{{ form_widget(form.shuffleAnswers) }}<span><b>{{ form.shuffleAnswers.vars.label }}</b></span></label>
                 </fieldset>
-                {{ form_row(form.copies, {help: 'Laissez vide pour imprimer une copie par élève de la liste, plus une réserve.', row_attr: {class: 'field--narrow'}}) }}
+                {{ form_row(form.copies, {help: '30 par défaut. Se règle aussi au moment de générer les copies, à l\'étape Impression.', row_attr: {class: 'field--narrow'}}) }}
             </div>
             <div class="card" style="margin-bottom: 16px">
                 {% for name in ['answerSheet', 'template'] %}

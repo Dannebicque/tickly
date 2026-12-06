@@ -52,7 +52,39 @@ final readonly class TypstRenderer
      */
     public function render(string $template, array $inputs = []): string
     {
-        $source = $this->templateDir.'/'.$template;
+        return $this->compile($this->templateDir, $template, $inputs);
+    }
+
+    /**
+     * Compile un gabarit avec des données JSON, lues par `json(sys.inputs.data)`.
+     * Les données passent par un fichier : trop volumineuses pour la ligne de commande.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @return string le contenu du PDF
+     */
+    public function renderWithData(string $template, array $data): string
+    {
+        $filesystem = new Filesystem();
+        $workDir = $filesystem->tempnam(sys_get_temp_dir(), 'tickly-typst-');
+        $filesystem->remove($workDir);
+        try {
+            // Gabarits et images copiés à côté des données : Typst ne lit rien hors de sa racine
+            $filesystem->mirror($this->templateDir, $workDir);
+            $filesystem->dumpFile($workDir.'/data.json', json_encode($data, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR));
+
+            return $this->compile($workDir, $template, ['data' => 'data.json']);
+        } finally {
+            $filesystem->remove($workDir);
+        }
+    }
+
+    /**
+     * @param array<string, string> $inputs
+     */
+    private function compile(string $root, string $template, array $inputs): string
+    {
+        $source = $root.'/'.$template;
         if (!is_file($source)) {
             throw new \InvalidArgumentException(\sprintf('Gabarit Typst introuvable : %s', $template));
         }
@@ -60,7 +92,7 @@ final readonly class TypstRenderer
         $filesystem = new Filesystem();
         $output = $filesystem->tempnam(sys_get_temp_dir(), 'tickly-', '.pdf');
 
-        $command = [$this->typstBin, 'compile', '--root', $this->templateDir];
+        $command = [$this->typstBin, 'compile', '--root', $root];
         foreach ($inputs as $key => $value) {
             $command[] = '--input';
             $command[] = $key.'='.$value;
@@ -68,7 +100,8 @@ final readonly class TypstRenderer
         $command[] = $source;
         $command[] = $output;
 
-        $process = new Process($command, $this->templateDir, timeout: 60);
+        // Plusieurs centaines de copies : jusqu'à quelques minutes
+        $process = new Process($command, $root, timeout: 600);
         $process->run();
 
         if (!$process->isSuccessful()) {

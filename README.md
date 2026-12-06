@@ -3,7 +3,7 @@
 > Créer, imprimer et corriger des QCM papier depuis le navigateur.
 > Une alternative web, moderne et accessible à [Auto Multiple Choice](https://www.auto-multiple-choice.net/).
 
-**État : premières fonctions réelles.** Comptes, épreuves, éditeur de questions (enregistrement automatique, import AMC-TXT et GIFT, export texte), mise en page et barème sont enregistrés en base. Impression, scans, vérification, identification et notes affichent encore des données d'exemple. La logique métier (génération des copies, lecture des scans, notes) reste à écrire. Tickly est un nom de travail.
+**État : premières fonctions réelles.** Comptes, épreuves, éditeur de questions (enregistrement automatique, import AMC-TXT et GIFT, export texte), mise en page et barème sont enregistrés en base, et les copies PDF se génèrent (Typst, questions et réponses mélangées par copie). Scans, vérification, identification et notes affichent encore des données d'exemple. La lecture des scans et le calcul des notes restent à écrire. Tickly est un nom de travail.
 
 ## Vision
 
@@ -106,7 +106,7 @@ Logo « Repères », couleur encre violette, polices Figtree et Libertinus Serif
 | `/epreuves/nouvelle`                  | Nouvelle épreuve             | Twig, validation serveur     |
 | `/epreuves/{id}/questions`            | 1. Questions                 | îlot Vue `QuestionEditor`    |
 | `/epreuves/{id}/mise-en-page`         | 2. Mise en page et barème    | Twig + îlot `PaperPreview`   |
-| `/epreuves/{id}/impression`           | 3. Impression                | Twig, PDF Typst d'exemple    |
+| `/epreuves/{id}/impression`           | 3. Impression                | Twig, copies PDF Typst       |
 | `/epreuves/{id}/scans`                | 4. Scans                     | Twig + Stimulus              |
 | `/epreuves/{id}/verification`         | 5. Vérification              | îlot Vue `VerificationQueue` |
 | `/epreuves/{id}/identification`       | 6. Identification            | Twig + Stimulus + Turbo Frame|

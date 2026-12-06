@@ -37,7 +37,7 @@ User ─1─n─ Exam ─1─n─ SubjectItem (ordonné par position)
 - **Relationnel plutôt qu'un document JSON** : les questions et réponses ont une identité stable, nécessaire plus tard pour relier une case lue sur un scan à la réponse et pour garder les corrections quand le sujet change.
 - **Héritage en une seule table** (`subject_item`, discriminant `kind` = `sec`, `grp`, `q`) : le sujet se lit d'une requête, dans l'ordre. Les codes reprennent le modèle JSON partagé avec l'éditeur Vue (`assets/vue/lib/subject.js`), qui reste le format d'échange entre le navigateur et le serveur.
 - **Identifiant lisible** (`slug`) unique par enseignant : les adresses restent `/epreuves/{slug}/…`.
-- Les listes d'élèves, copies et scans viendront avec leurs étapes.
+- Les listes d'élèves et scans viendront avec leurs étapes. Les copies ne sont pas stockées une à une : la graine du mélange suffit à les reconstruire.
 
 ## Comptes
 
@@ -45,7 +45,7 @@ Connexion par adresse e-mail et mot de passe (`form_login`, 12 caractères minim
 
 ## Enregistrement du sujet
 
-L'éditeur (îlot Vue) envoie le sujet entier en JSON (`PUT /epreuves/{slug}/sujet`, jeton CSRF dans l'en-tête `X-CSRF-Token`) une seconde après la dernière modification (`assets/vue/lib/autosave.js`). `App\Exam\SubjectMapper` valide la structure et remplace le sujet en base ; un refus renvoie un message lisible, affiché dans l'éditeur avec un bouton Réessayer. À revoir quand les copies seront imprimées : un sujet imprimé ne devra plus être remplacé en entier.
+L'éditeur (îlot Vue) envoie le sujet entier en JSON (`PUT /epreuves/{slug}/sujet`, jeton CSRF dans l'en-tête `X-CSRF-Token`) une seconde après la dernière modification (`assets/vue/lib/autosave.js`). `App\Exam\SubjectMapper` valide la structure et remplace le sujet en base ; un refus renvoie un message lisible, affiché dans l'éditeur avec un bouton Réessayer. Après la génération des copies, un enregistrement les rend obsolètes (voir plus bas). À revoir avec la lecture des scans : un sujet déjà passé par les élèves ne devra plus être remplacé en entier.
 
 ## Formats de sujet
 
@@ -57,9 +57,22 @@ L'éditeur (îlot Vue) envoie le sujet entier en JSON (`PUT /epreuves/{slug}/suj
 
 Chaque import renvoie des remarques en français sur ce qui n'a pas été repris tel quel ; elles s'affichent après l'import. `SubjectFormat::detect()` devine le format quand l'enseignant ne le précise pas.
 
+## Génération des copies
+
+`App\Print\CopyBuilder` prépare, pour chaque copie, le sujet dans l'ordre de cette copie ; `templates/typst/epreuve.typ` le met en page ; `App\Print\CopyGenerator` compile le tout avec Typst et garde le PDF dans `var/copies/`.
+
+- **Mélange reproductible** : l'ordre d'une copie ne dépend que de la graine de l'épreuve (`exam.shuffle_seed`, tirée une fois) et du numéro de copie (`Random\Randomizer` sur `Xoshiro256StarStar`). Rien d'autre n'est stocké : la copie 12 se reconstruit à l'identique pour la correction (`key` : question et réponses d'origine, dans l'ordre affiché).
+- **Règles** : les parties restent dans l'ordre et leurs questions se mélangent ; un texte commun garde ses questions rattachées, dans l'ordre ; les réponses se mélangent entre elles.
+- **Formules** : les `$…$` des énoncés (LaTeX, comme KaTeX dans l'éditeur) sont convertis en mathématiques Typst par `App\Typst\LatexToTypst`. Une commande inconnue est écrite en toutes lettres plutôt que de bloquer la génération.
+- **Feuille réponse** : séparée (sujet à lettres, puis feuille à cases avec repères) ou dans le sujet (maquette validée). Chaque copie et chaque feuille réponse commence sur une page impaire, pour le recto verso.
+- **Sujet figé** : `exam.copies_generated_at` date la génération. Enregistrer le sujet ou la mise en page rend les copies obsolètes (le PDF est retiré) en gardant la graine.
+- Repères ArUco et grille d'identification sont repris tels quels de `copie.typ`. Le QR de chaque page reste l'image d'exemple : son contenu viendra avec la lecture des scans.
+- **Nombre de copies** : choisi librement au moment de générer (1 à 2000, 30 par défaut), sans liste d'élèves. Les copies nominatives viendront en option avec les listes d'élèves.
+- Génération synchrone pour l'instant ; Messenger quand les volumes l'exigeront.
+
 ## Données d'exemple
 
-Création, titre, date, questions, mise en page et barème sont enregistrés. Les étapes Impression à Notes lisent encore `src/Demo/DemoData.php` et l'annoncent à l'écran. `make db` crée le compte de démonstration et y charge quatre épreuves d'exemple (`app:demo:charger`).
+Création, titre, date, questions, mise en page, barème et impression fonctionnent sur l'épreuve enregistrée. Les étapes Scans à Notes lisent encore `src/Demo/DemoData.php` et l'annoncent à l'écran. `make db` crée le compte de démonstration et y charge quatre épreuves d'exemple (`app:demo:charger`).
 
 ## Séparation open core
 
