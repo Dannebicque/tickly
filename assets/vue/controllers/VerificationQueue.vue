@@ -19,13 +19,13 @@
                     </div>
                 </div>
 
-                <div class="scan-crop">
-                    <svg v-if="current.image" :viewBox="viewBox" role="img" :aria-label="cropDescription(current)">
+                <div v-if="current.image" class="scan-crop">
+                    <svg :viewBox="viewBox" role="img" :aria-label="cropDescription(current)">
                         <image :href="current.image" x="0" y="0" width="210" height="297" preserveAspectRatio="none" />
                         <rect v-for="(m, i) in current.marks" :key="i" class="scan-mark" :x="m.x - 1.2" :y="m.y - 1.2" :width="m.w + 2.4" :height="m.h + 2.4" rx="1" />
                     </svg>
-                    <p v-else class="note" style="padding: 24px">Extrait indisponible : l'image de cette page n'a pas été gardée. Consultez la copie papier.</p>
                 </div>
+                <p v-else class="card note">Extrait indisponible : l'image de cette page n'a pas été gardée. Consultez la copie papier.</p>
 
                 <dl class="facts">
                     <div><dt>Copie</dt><dd>{{ copyLabel(current.copy) }}, page {{ current.page }}</dd></div>
