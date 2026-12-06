@@ -28,6 +28,8 @@ const PAGES = [
     '/epreuves/derivation/importer?erreurs=1',
     '/eleves',
     '/eleves?premiere=1',
+    '/eleves?modifier=1',
+    '/eleves?modifier=erreurs',
     '/eleves/nouvelle',
     '/eleves/nouvelle?erreurs=1',
     '/eleves/nouvelle?apercu=1',
@@ -50,6 +52,7 @@ let failures = 0;
 
 /**
  * Ouvre la page. « ?erreurs=1 » envoie le formulaire vide pour auditer l'affichage des erreurs ;
+ * « ?modifier=1 » ouvre la modification de la première liste (« modifier=erreurs » l'envoie avec un nom vide) ;
  * « ?mdp=1 » envoie vide le formulaire du mot de passe (compte) ; « ?apercu=1 » colle une liste d'élèves et affiche son aperçu ; « ?premiere=1 » ouvre le premier lien du tableau.
  */
 async function open(page, path) {
@@ -66,6 +69,15 @@ async function open(page, path) {
         await page.getByLabel('Ou collez les cellules de votre tableur').fill('Numéro;Nom;Prénom\n22134087;Petit;Noah\n;Roux;Rose\n');
         await page.getByRole('button', { name: "Voir l'aperçu" }).click();
         await page.waitForLoadState('networkidle');
+    } else if (query?.startsWith('modifier=')) {
+        await page.locator('main tbody a').first().click();
+        await page.getByRole('link', { name: 'Modifier la liste' }).click();
+        await page.waitForLoadState('networkidle');
+        if (query === 'modifier=erreurs') {
+            await page.locator('main tbody input[type="text"]').first().fill('');
+            await page.getByRole('button', { name: 'Enregistrer la liste' }).click();
+            await page.waitForLoadState('networkidle');
+        }
     } else if (query === 'premiere=1') {
         await page.locator('main tbody a').first().click();
         await page.waitForLoadState('networkidle');

@@ -43,6 +43,7 @@ User ─1─n─ StudentList ─1─n─ Student (numéro à 8 chiffres facultat
 - Les copies ne sont pas stockées une à une : la graine du mélange suffit à les reconstruire.
 - **Listes d'élèves** indépendantes des épreuves : une classe sert à plusieurs épreuves ; supprimer une liste laisse l'épreuve sans liste (`SET NULL`). Le nombre de copies imprimées ne dépend pas de la liste.
 - **Import des listes** (`App\Roster\RosterParser`) : CSV ou cellules collées, séparateur et encodage (UTF-8, Windows-1252) devinés, colonnes reconnues par leur en-tête ou leur contenu, colonne unique « NOM Prénom » de Pronote découpée. Aperçu avant création, sans rien enregistrer. Les fichiers XLSX et ODS ne sont pas lus (il faudrait PhpSpreadsheet) : l'enseignant les enregistre en CSV ou colle les cellules.
+- **Modifier une liste** (`/eleves/{id}/modifier`) : nom de la liste, chaque élève (corriger, retirer) et trois lignes d'ajout, sans JavaScript ; mêmes règles qu'à l'import (nom obligatoire, numéro de 4 à 12 chiffres, pas deux fois le même). Un élève retiré libère sa copie : les choix d'identification qui le désignaient sont ignorés.
 
 ## Comptes
 

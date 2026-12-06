@@ -64,6 +64,13 @@ class Student
         return $this->firstName;
     }
 
+    public function update(string $lastName, string $firstName, ?string $number): void
+    {
+        $this->lastName = $lastName;
+        $this->firstName = $firstName;
+        $this->number = '' === $number ? null : $number;
+    }
+
     public function getFullName(): string
     {
         return trim($this->firstName.' '.$this->lastName);

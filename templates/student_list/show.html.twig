@@ -12,7 +12,8 @@
     {% set count = list.students|length %}
     {% set withoutNumber = list.students|filter(s => s.number is null)|length %}
     <twig:PageHead title="{{ list.name }}" lead="{{ count }} élève{{ count > 1 ? 's' }}{{ withoutNumber > 0 ? ', dont ' ~ withoutNumber ~ ' sans numéro' }}. Importée le {{ list.createdAt|fr_date }}.">
-        <a class="btn" href="{{ path('app_student_list_delete', {id: list.id}) }}">Supprimer la liste…</a>
+        <a class="btn" href="{{ path('app_student_list_edit', {id: list.id}) }}">Modifier la liste</a>
+        <a class="btn btn--ghost" href="{{ path('app_student_list_delete', {id: list.id}) }}">Supprimer la liste…</a>
     </twig:PageHead>
 
     <div class="grid-2">
