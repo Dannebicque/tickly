@@ -1,0 +1,44 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ form.vars.submitted and not form.vars.valid ? 'Erreur : ' }}Importer des questions – {{ exam.title }}{% endblock %}
+
+{% block body %}
+    <div style="max-width: 760px">
+        <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+            <ol>
+                <li><a href="{{ path('app_exam_index') }}">Épreuves</a></li>
+                <li><a href="{{ path('app_exam_questions', {slug: exam.slug}) }}">{{ exam.title }}</a></li>
+                <li aria-current="page">Importer des questions</li>
+            </ol>
+        </nav>
+        <h1 tabindex="-1">Importer des questions</h1>
+        <p class="lead">Reprenez un sujet écrit au format texte de Tickly, pour Auto Multiple Choice (AMC-TXT) ou pour Moodle (GIFT).</p>
+
+        <div style="margin-top: 16px">{{ include('form/_error_summary.html.twig') }}</div>
+
+        {{ form_start(form, {attr: {novalidate: 'novalidate', style: 'margin-top: 24px'}}) }}
+            {{ form_row(form.file) }}
+            {{ form_row(form.source) }}
+            {{ form_row(form.format) }}
+            <fieldset>
+                <legend>{{ form.placement.vars.label }}</legend>
+                {% for choice in form.placement %}
+                    <label class="option">{{ form_widget(choice) }}<span><b>{{ choice.vars.label }}</b>{% if choice.vars.value == 'replace' %}<span class="option__desc">Les {{ exam.questions|length }} question{{ exam.questions|length > 1 ? 's' }} actuelle{{ exam.questions|length > 1 ? 's' }} seront effacée{{ exam.questions|length > 1 ? 's' }}.</span>{% endif %}</span></label>
+                {% endfor %}
+            </fieldset>
+            <div class="row">
+                <button class="btn btn--primary" type="submit">Importer</button>
+                <a class="btn" href="{{ path('app_exam_questions', {slug: exam.slug}) }}">Annuler</a>
+            </div>
+        {{ form_end(form) }}
+
+        <details class="panel" style="margin-top: var(--space-6)">
+            <summary><b>Ce qui est repris</b></summary>
+            <ul style="padding-left: 20px; margin-top: 8px">
+                <li><b>AMC-TXT</b> : groupes (devenus sections), questions à une ou plusieurs réponses, questions ouvertes (<code>&lt;lines=…&gt;</code>), points <code>b</code>, <code>haut</code> ou <code>MAX</code>. Les barèmes détaillés et les images ne sont pas repris.</li>
+                <li><b>GIFT</b> : catégories (devenues sections), choix unique, choix multiple pondéré, vrai ou faux, questions à développement. Les réponses courtes, numériques et d'association deviennent des réponses rédigées.</li>
+                <li>Après l'import, un message liste ce qui n'a pas pu être repris tel quel.</li>
+            </ul>
+        </details>
+    </div>
+{% endblock %}

@@ -47,6 +47,16 @@ Connexion par adresse e-mail et mot de passe (`form_login`, 12 caractères minim
 
 L'éditeur (îlot Vue) envoie le sujet entier en JSON (`PUT /epreuves/{slug}/sujet`, jeton CSRF dans l'en-tête `X-CSRF-Token`) une seconde après la dernière modification (`assets/vue/lib/autosave.js`). `App\Exam\SubjectMapper` valide la structure et remplace le sujet en base ; un refus renvoie un message lisible, affiché dans l'éditeur avec un bouton Réessayer. À revoir quand les copies seront imprimées : un sujet imprimé ne devra plus être remplacé en entier.
 
+## Formats de sujet
+
+`src/Format/` lit les sujets écrits ailleurs et produit le modèle JSON de l'éditeur, ensuite validé par `SubjectMapper` :
+
+- **Texte Tickly** (`TicklyText`) : même grammaire que `assets/vue/lib/textFormat.js`, en lecture et en écriture (téléchargement `sujet.txt`). Toute évolution de la syntaxe se fait des deux côtés, avec les tests correspondants.
+- **AMC-TXT** (`AmcTxtImporter`) : groupes, questions simples, multiples et ouvertes, points `b`, `haut` ou `MAX`. Barèmes détaillés et images non repris.
+- **GIFT** (`GiftImporter`) : catégories, choix unique, multiple pondéré, vrai ou faux, développement. Réponses courtes, numériques et d'association reprises en réponse rédigée.
+
+Chaque import renvoie des remarques en français sur ce qui n'a pas été repris tel quel ; elles s'affichent après l'import. `SubjectFormat::detect()` devine le format quand l'enseignant ne le précise pas.
+
 ## Données d'exemple
 
 Création, titre, date, questions, mise en page et barème sont enregistrés. Les étapes Impression à Notes lisent encore `src/Demo/DemoData.php` et l'annoncent à l'écran. `make db` crée le compte de démonstration et y charge quatre épreuves d'exemple (`app:demo:charger`).

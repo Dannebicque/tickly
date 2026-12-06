@@ -44,3 +44,11 @@ legend { padding: 0; margin-bottom: 8px; }
 .dropzone:focus-within { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 .field--date input { max-width: 220px; }
 .field--narrow input { max-width: 140px; }
+
+/* Champ fichier : bouton à la taille des cibles tactiles */
+input[type="file"] { font: inherit; font-size: var(--text-sm); color: var(--color-ink); min-height: var(--target-min); }
+input[type="file"]::file-selector-button {
+  font: inherit; font-weight: 600; min-height: var(--target-min); margin-right: 12px; padding: 0 16px; cursor: pointer;
+  color: var(--color-ink); background: var(--color-bg); border: 1px solid var(--color-field-border); border-radius: 8px;
+}
+textarea.code--short { min-height: 200px; }

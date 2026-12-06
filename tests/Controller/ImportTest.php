@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Controller;
+
+use App\Entity\Exam;
+use App\Entity\User;
+use App\Repository\ExamRepository;
+use App\Tests\Support\LoggedInClientTrait;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
+
+final class ImportTest extends WebTestCase
+{
+    use LoggedInClientTrait;
+
+    private const GIFT = "::Q1:: Unité de la pression ? {=Pa ~J ~W}\n\nCapitale de l'Italie ? {=Rome}\n";
+
+    public function testPastedGiftIsAppendedAndWarningsAreShown(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
+        $client->request('GET', '/epreuves/derivation/importer');
+        $client->submitForm('Importer', ['import_form[source]' => self::GIFT]);
+
+        self::assertResponseRedirects('/epreuves/derivation/questions', 303);
+        $client->followRedirect();
+        self::assertSelectorTextContains('.alert--ok', '2 questions importées.');
+        self::assertSelectorTextContains('main', 'reprises en réponse rédigée');
+
+        $questions = $this->exam($teacher, 'derivation')->getQuestions();
+        self::assertCount(8, $questions, '6 questions d\'exemple + 2 importées');
+        self::assertSame('Unité de la pression ?', $questions[6]->getStatement());
+    }
+
+    public function testUploadedAmcFileReplacesTheSubject(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
+        $path = tempnam(sys_get_temp_dir(), 'amc');
+        file_put_contents($path, "Title: Test\n\n*( Partie 1\n* Question A ?\n+ oui\n- non\n*)\n");
+
+        $client->request('GET', '/epreuves/derivation/importer');
+        $client->submitForm('Importer', [
+            'import_form[file]' => new UploadedFile($path, 'sujet.txt', 'text/plain', test: true),
+            'import_form[format]' => 'amc-txt',
+            'import_form[placement]' => 'replace',
+        ]);
+
+        self::assertResponseRedirects('/epreuves/derivation/questions', 303);
+        $exam = $this->exam($teacher, 'derivation');
+        self::assertCount(2, $exam->getItems());
+        self::assertSame('Question A ?', $exam->getQuestions()[0]->getStatement());
+    }
+
+    public function testEmptyImportIsRefusedAccessibly(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true);
+        $client->request('GET', '/epreuves/derivation/importer');
+        $client->submitForm('Importer');
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertPageTitleContains('Erreur');
+        self::assertSelectorTextContains('#import_form_file_error1', 'Choisissez un fichier ou collez le texte');
+    }
+
+    public function testTextWithoutQuestionsIsRefused(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true);
+        $client->request('GET', '/epreuves/derivation/importer');
+        $client->submitForm('Importer', ['import_form[source]' => 'Bonjour à tous']);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('#import_form_source_error1', 'Aucune question reconnue');
+    }
+
+    public function testBinaryFileIsRefused(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true);
+        $path = tempnam(sys_get_temp_dir(), 'bin');
+        file_put_contents($path, "\xFF\xD8\xFF\xE0 pas du texte \xC3");
+
+        $client->request('GET', '/epreuves/derivation/importer');
+        $client->submitForm('Importer', ['import_form[file]' => new UploadedFile($path, 'photo.jpg', 'image/jpeg', test: true)]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('#import_form_file_error1', 'pas un texte lisible');
+    }
+
+    public function testSubjectIsExportedAsTicklyText(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true);
+        $client->request('GET', '/epreuves/derivation/sujet.txt');
+
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('Content-Type', 'text/plain; charset=UTF-8');
+        self::assertStringContainsString('attachment; filename=derivation.txt', (string) $client->getResponse()->headers->get('Content-Disposition'));
+        $text = (string) $client->getResponse()->getContent();
+        self::assertStringStartsWith('## Partie A : calcul de dérivées', $text);
+        self::assertStringContainsString('# Sur quels intervalles $f$ est-elle croissante ? {multiple, 2 pts}', $text);
+    }
+
+    private function exam(User $owner, string $slug): Exam
+    {
+        static::getContainer()->get(EntityManagerInterface::class)->clear();
+        $exam = static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($owner, $slug);
+        self::assertInstanceOf(Exam::class, $exam);
+
+        return $exam;
+    }
+}

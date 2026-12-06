@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit\Format;
+
+use App\Demo\DemoData;
+use App\Format\TicklyText;
+use PHPUnit\Framework\TestCase;
+
+/** Même grammaire que assets/vue/lib/textFormat.js (mêmes cas que textFormat.test.js). */
+final class TicklyTextTest extends TestCase
+{
+    private const SAMPLE = <<<'TXT'
+        ## Partie A
+
+        # Dérivée de $x^2$ ? {1 pt}
+        + $2x$
+        - $x$
+
+        >>> Une fonction
+        On pose $f(x)=x^3$.
+
+        # Intervalles ? {multiple, 2 pts}
+        + A
+        - B
+        + C
+
+        # Justifiez. {rédigée, 6 lignes, 3 pts}
+
+        <<<
+        TXT;
+
+    public function testSectionsSharedTextsAndQuestionTypes(): void
+    {
+        $items = (new TicklyText())->parse(self::SAMPLE)->items;
+
+        self::assertSame(['sec', 'q', 'grp', 'q', 'q'], array_column($items, 'k'));
+        self::assertSame('On pose $f(x)=x^3$.', $items[2]['x']);
+        self::assertSame('m', $items[3]['ty']);
+        self::assertTrue($items[3]['g']);
+        self::assertSame('o', $items[4]['ty']);
+        self::assertSame(6, $items[4]['l']);
+        self::assertSame(3.0, $items[4]['p']);
+    }
+
+    public function testRoundTripIsStable(): void
+    {
+        $format = new TicklyText();
+        $once = $format->serialize($format->parse(self::SAMPLE)->items);
+
+        self::assertSame($once, $format->serialize($format->parse($once)->items));
+        self::assertStringContainsString('# Intervalles ? {multiple, 2 pts}', $once);
+        self::assertStringContainsString('# Justifiez. {rédigée, 6 lignes, 3 pts}', $once);
+    }
+
+    public function testSeveralCorrectAnswersMakeAMultipleQuestion(): void
+    {
+        self::assertSame('m', (new TicklyText())->parse("# Q\n+ a\n+ b\n- c")->items[0]['ty']);
+    }
+
+    public function testPointsAcceptAComma(): void
+    {
+        self::assertSame(1.5, (new TicklyText())->parse("# Q {1,5 pt}\n+ a")->items[0]['p']);
+    }
+
+    public function testDemoSubjectSurvivesExportThenImport(): void
+    {
+        $format = new TicklyText();
+        $subject = (new DemoData())->subject();
+        $back = $format->parse($format->serialize($subject))->items;
+
+        self::assertSame(array_column($subject, 'k'), array_column($back, 'k'));
+        self::assertSame(array_column($subject, 'e'), array_values(array_filter(array_column($back, 'e'))));
+    }
+}

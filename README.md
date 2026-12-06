@@ -3,7 +3,7 @@
 > Créer, imprimer et corriger des QCM papier depuis le navigateur.
 > Une alternative web, moderne et accessible à [Auto Multiple Choice](https://www.auto-multiple-choice.net/).
 
-**État : premières fonctions réelles.** Comptes, épreuves, éditeur de questions (enregistrement automatique), mise en page et barème sont enregistrés en base. Impression, scans, vérification, identification et notes affichent encore des données d'exemple. La logique métier (génération des copies, lecture des scans, notes) reste à écrire. Tickly est un nom de travail.
+**État : premières fonctions réelles.** Comptes, épreuves, éditeur de questions (enregistrement automatique, import AMC-TXT et GIFT, export texte), mise en page et barème sont enregistrés en base. Impression, scans, vérification, identification et notes affichent encore des données d'exemple. La logique métier (génération des copies, lecture des scans, notes) reste à écrire. Tickly est un nom de travail.
 
 ## Vision
 
@@ -130,6 +130,7 @@ src/
   Entity/            modèle Doctrine : User, Exam, SubjectItem (Section, SharedText, Question), Answer
   Exam/              étapes (ExamStep), types et réglages (QuestionType, barème…), ExamSlugger
   Form/              formulaires Symfony (thème accessible : templates/form/)
+  Format/            lecture et écriture des sujets : texte Tickly, AMC-TXT, GIFT
   Demo/              données d'exemple (étapes pas encore branchées, compte de démonstration)
   Typst/             rendu PDF via le binaire Typst
 templates/

@@ -2,7 +2,11 @@
 
 {% block body %}
     <twig:PageHead title="Questions" lead="Écrivez dans le mode qui vous va ; l'aperçu de la copie se met à jour en direct.">
-        <a class="btn" href="{{ path('app_exam_mise_en_page', {slug: exam.slug}) }}">Étape suivante : mise en page</a>
+        <div class="row">
+            <a class="btn btn--ghost" href="{{ path('app_exam_import', {slug: exam.slug}) }}">Importer des questions</a>
+            <a class="btn btn--ghost" href="{{ path('app_exam_export_text', {slug: exam.slug}) }}" download>Télécharger le sujet (texte)</a>
+            <a class="btn" href="{{ path('app_exam_mise_en_page', {slug: exam.slug}) }}">Étape suivante : mise en page</a>
+        </div>
     </twig:PageHead>
 
     {# Îlot Vue : liste du sujet, formulaire / texte / LaTeX, aperçu de la copie #}

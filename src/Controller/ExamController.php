@@ -12,11 +12,17 @@ use App\Exam\ExamStep;
 use App\Exam\InvalidSubjectException;
 use App\Exam\SubjectMapper;
 use App\Form\ExamFormType;
+use App\Form\ImportFormType;
 use App\Form\LayoutFormType;
+use App\Format\SubjectFormat;
+use App\Format\SubjectImporter;
+use App\Format\TicklyText;
 use App\Repository\ExamRepository;
 use App\Typst\TypstRenderer;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormError;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -160,6 +166,65 @@ final class ExamController extends AbstractController
         return $this->json([
             'questions' => \count($exam->getQuestions()),
             'totalPoints' => $exam->getTotalPoints(),
+        ]);
+    }
+
+    /** Import d'un sujet écrit ailleurs : format Tickly, AMC-TXT ou GIFT. */
+    #[Route('/{slug}/importer', name: 'app_exam_import', methods: ['GET', 'POST'])]
+    public function import(Request $request, #[CurrentUser] User $user, string $slug, SubjectImporter $importer): Response
+    {
+        $exam = $this->find($user, $slug);
+        $form = $this->createForm(ImportFormType::class);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            /** @var array{file: ?UploadedFile, source: string, format: string, placement: string} $data */
+            $data = $form->getData();
+            $text = null !== $data['file'] ? (string) file_get_contents($data['file']->getPathname()) : $data['source'];
+
+            if (!mb_check_encoding($text, 'UTF-8')) {
+                $form->get('file')->addError(new FormError('Ce fichier n\'est pas un texte lisible (UTF-8). Enregistrez-le en texte UTF-8, puis réessayez.'));
+            } else {
+                $result = $importer->import($text, SubjectFormat::tryFrom($data['format']));
+                $items = 'replace' === $data['placement'] ? $result->items : [...$this->subjectMapper->toArray($exam), ...$result->items];
+
+                if (0 === $result->questionCount()) {
+                    $form->get('source')->addError(new FormError('Aucune question reconnue. Vérifiez le format choisi.'));
+                } else {
+                    try {
+                        $this->subjectMapper->replace($exam, $items);
+                        $exam->completeStep(ExamStep::Questions);
+                        $exam->touch();
+                        $this->entityManager->flush();
+                        $plural = $result->questionCount() > 1 ? 's' : '';
+                        $this->addFlash('ok', \sprintf('%d question%s importée%s.', $result->questionCount(), $plural, $plural));
+                        foreach ($result->warnings as $warning) {
+                            $this->addFlash('warn', $warning);
+                        }
+
+                        return $this->redirectToRoute('app_exam_questions', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+                    } catch (InvalidSubjectException $e) {
+                        $form->get('source')->addError(new FormError($e->getMessage()));
+                    }
+                }
+            }
+        }
+
+        return $this->render('exam/import.html.twig', [
+            'exam' => $exam,
+            'form' => $form,
+        ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
+    }
+
+    /** Le sujet au format texte Tickly, à garder ou à reprendre ailleurs. */
+    #[Route('/{slug}/sujet.txt', name: 'app_exam_export_text', methods: ['GET'])]
+    public function exportText(#[CurrentUser] User $user, string $slug, TicklyText $format): Response
+    {
+        $exam = $this->find($user, $slug);
+
+        return new Response($format->serialize($this->subjectMapper->toArray($exam))."\n", Response::HTTP_OK, [
+            'Content-Type' => 'text/plain; charset=UTF-8',
+            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $exam->getSlug().'.txt'),
         ]);
     }
 
