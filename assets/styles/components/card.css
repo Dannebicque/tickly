@@ -1,0 +1,28 @@
+/* Surfaces : carte bordée, panneau teinté, état vide */
+.card { border: 1px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-bg); padding: var(--space-5); }
+.panel { background: var(--color-panel); border-radius: var(--radius-lg); padding: var(--space-5); }
+.card > h2 + *, .panel > h2 + * { margin-top: var(--space-2); }
+
+.empty { text-align: center; padding: 48px 20px; border: 2px dashed var(--color-line); border-radius: var(--radius-lg); }
+.empty p { color: var(--color-muted); margin: 8px auto 16px; max-width: 52ch; }
+
+/* Notes de conception repliables (maquettes) */
+.design-notes { margin-top: 28px; border-top: 1px solid var(--color-line); padding-top: 12px; }
+.design-notes summary { cursor: pointer; font-weight: 700; min-height: var(--target-min); display: flex; align-items: center; gap: 8px; }
+.design-notes ul { margin: 4px 0 0; padding-left: 20px; color: var(--color-muted); max-width: 90ch; }
+.design-notes li { margin-bottom: 4px; }
+
+/* Chiffres clés */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); gap: 12px; margin: 0 0 var(--space-5); padding: 0; list-style: none; }
+.kpi { border: 1px solid var(--color-line); border-radius: 12px; padding: 12px 16px; }
+.kpi b { display: block; font-size: clamp(24px, 3vw, 32px); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.kpi span { font-size: var(--text-sm); color: var(--color-muted); }
+
+/* Fichiers téléchargeables ou reçus */
+.files { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.files li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1px solid var(--color-line); border-radius: var(--radius); }
+.files .name { font-weight: 600; }
+.design-notes summary { list-style: none; }
+.design-notes summary::-webkit-details-marker { display: none; }
+.design-notes summary::before { content: "▸"; color: var(--color-accent); }
+.design-notes[open] summary::before { content: "▾"; }

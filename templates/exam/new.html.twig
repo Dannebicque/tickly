@@ -1,0 +1,57 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ errors is empty ? '' : 'Erreur : ' }}Nouvelle épreuve{% endblock %}
+
+{% block body %}
+    <div style="max-width: 640px">
+        <h1 tabindex="-1">Nouvelle épreuve</h1>
+        <p class="lead">Trois informations suffisent pour commencer. Tout se modifie ensuite.</p>
+
+        {% if errors is not empty %}
+            <twig:Alert type="error" role="alert" style="margin-top: 16px">
+                <p><b>Le formulaire contient 1 erreur.</b> <a href="#title">Indiquez un titre pour l'épreuve.</a></p>
+            </twig:Alert>
+        {% endif %}
+
+        <form method="post" action="{{ path('app_exam_new') }}" novalidate style="margin-top: 24px">
+            <div class="field">
+                <label for="title">Titre de l'épreuve <span aria-hidden="true">*</span><span class="sr-only">(obligatoire)</span></label>
+                <input type="text" id="title" name="title" value="{{ title }}" required autocomplete="off"
+                       aria-describedby="title-hint{{ errors.title is defined ? ' title-error' }}"
+                       {% if errors.title is defined %}aria-invalid="true" autofocus{% endif %}>
+                <p class="hint" id="title-hint">Il apparaît en haut de chaque copie. Exemple : Probabilités, contrôle 3.</p>
+                {% if errors.title is defined %}<p class="field-error" id="title-error">{{ errors.title }}</p>{% endif %}
+            </div>
+            <div class="field">
+                <label for="list">Liste d'élèves</label>
+                <select id="list" name="list" aria-describedby="list-hint">
+                    {% for list in studentLists|slice(0, 3) %}
+                        <option>{{ list.name }} ({{ list.count }} élèves)</option>
+                    {% endfor %}
+                    <option value="">Choisir plus tard</option>
+                </select>
+                <p class="hint" id="list-hint">Sert à reconnaître les numéros cochés sur les copies. <a href="{{ path('app_student_list_index') }}">Importer une nouvelle liste</a></p>
+            </div>
+            <div class="field">
+                <label for="date">Date de l'épreuve</label>
+                <input type="date" id="date" name="date" value="2026-12-18" style="max-width: 220px">
+            </div>
+            <fieldset>
+                <legend>Comment préférez-vous écrire les questions ?</legend>
+                <label class="option"><input type="radio" name="format" value="form" checked><span><b>Formulaire guidé</b><span class="option__desc">Une question à la fois, avec l'aperçu de la copie.</span></span></label>
+                <label class="option"><input type="radio" name="format" value="text"><span><b>Texte</b><span class="option__desc">Rapide à taper ou à coller : <code># question</code>, puis <code>+</code> bonne réponse, <code>-</code> mauvaise.</span></span></label>
+                <label class="option"><input type="radio" name="format" value="latex"><span><b>LaTeX</b><span class="option__desc">Pour reprendre des sujets Auto Multiple Choice existants.</span></span></label>
+                <p class="hint">Vous pourrez changer de mode à tout moment : les trois affichent les mêmes questions.</p>
+            </fieldset>
+            <div class="row">
+                <button class="btn btn--primary" type="submit">Créer et écrire les questions</button>
+                <a class="btn" href="{{ path('app_exam_index') }}">Annuler</a>
+            </div>
+        </form>
+    </div>
+
+    <twig:DesignNotes>
+        <li>Validation côté serveur, sans JavaScript : erreur annoncée en tête (<code>role="alert"</code>, lien vers le champ) et à côté du champ (<code>aria-describedby</code>, <code>aria-invalid</code>), titre de page préfixé par « Erreur » (RGAA 11.10, 11.11, 8.6).</li>
+        <li>Le format préféré n'enferme pas : il choisit seulement l'onglet ouvert par défaut.</li>
+    </twig:DesignNotes>
+{% endblock %}

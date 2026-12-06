@@ -1,0 +1,22 @@
+/* Écrans Vérification et Identification */
+.review { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-6); align-items: start; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); gap: 8px 16px; margin: 14px 0; }
+.facts dt { font-size: 13px; color: var(--color-muted); }
+.facts dd { margin: 0; font-weight: 700; }
+.decide { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.queue { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.queue button { width: 100%; font: inherit; color: var(--color-ink); text-align: left; display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 48px; padding: 6px 12px; border-radius: var(--radius); border: 1px solid var(--color-line); background: var(--color-bg); cursor: pointer; }
+.queue button[aria-current="true"] { border-color: var(--color-accent); box-shadow: inset 3px 0 0 var(--color-accent); background: var(--color-accent-bg); }
+.queue small { display: block; color: var(--color-muted); font-size: 13px; }
+
+.conflict { border-color: var(--color-warn); border-width: 2px; background: var(--color-warn-bg); margin-bottom: 8px; }
+.conflict .lead { color: var(--color-ink); }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: var(--space-4); }
+.pair figure { margin: 0; }
+.pair figcaption { font-size: var(--text-sm); color: var(--color-muted); margin-top: 4px; }
+.pair .hand-crop { width: 100%; min-height: 64px; }
+.id-table td { vertical-align: middle; }
+
+@media (max-width: 900px) {
+  .review { grid-template-columns: 1fr; }
+}

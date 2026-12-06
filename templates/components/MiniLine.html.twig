@@ -1,0 +1,8 @@
+{# Mini-ligne d'étapes des cartes d'épreuve : décorative, l'étape est écrite en texte à côté. #}
+{% props exam %}
+<div class="mini-line" aria-hidden="true">
+    {%- for step in enum('App\\Exam\\ExamStep').cases() -%}
+        {%- if not loop.first %}<i class="{{ step.index <= exam.stepsDone ? 'is-on' }}"></i>{% endif -%}
+        <b class="{{ step.index < exam.stepsDone ? 'is-done' : (step.index == exam.stepsDone ? 'is-next') }}"></b>
+    {%- endfor -%}
+</div>

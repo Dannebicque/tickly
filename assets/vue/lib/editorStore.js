@@ -1,0 +1,139 @@
+/*
+ * État de l'éditeur de questions : le sujet, l'élément sélectionné, les actions.
+ * Partagé entre les composants de l'îlot par provide / inject.
+ */
+import { reactive } from 'vue';
+import { LETTERS, inGroup, newQuestion, normalize } from './subject.js';
+
+export const EDITOR_KEY = Symbol('tickly-editor');
+
+export function createEditorStore(initialItems) {
+    const state = reactive({
+        items: normalize(JSON.parse(JSON.stringify(initialItems))),
+        selected: initialItems.length > 1 ? 1 : 0,
+        saving: false,
+        announcement: '',
+    });
+
+    let saveTimer;
+    const touch = () => {
+        normalize(state.items);
+        state.saving = true;
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => (state.saving = false), 600);
+    };
+
+    const announce = (message) => {
+        // Vider puis remplir pour que deux annonces identiques soient lues
+        state.announcement = '';
+        setTimeout(() => (state.announcement = message), 30);
+    };
+
+    const current = () => state.items[state.selected];
+
+    const insertAfterSelected = (...added) => {
+        let at = state.selected + 1;
+        const sel = current();
+        if (sel && sel.k === 'grp' && added[0].k !== 'q') {
+            while (inGroup(state.items, at)) at++;
+        }
+        state.items.splice(at, 0, ...added);
+        state.selected = at;
+        touch();
+    };
+
+    const skipGroup = () => {
+        while (inGroup(state.items, state.selected + 1)) state.selected++;
+    };
+
+    return {
+        state,
+        touch,
+        announce,
+        current,
+        select(i) {
+            state.selected = i;
+        },
+        replaceAll(items) {
+            state.items.splice(0, state.items.length, ...items);
+            state.selected = Math.min(state.selected, Math.max(0, items.length - 1));
+            touch();
+        },
+        addQuestion() {
+            insertAfterSelected(newQuestion(inGroup(state.items, state.selected)));
+        },
+        addGroup() {
+            if (inGroup(state.items, state.selected)) skipGroup();
+            insertAfterSelected({ k: 'grp', t: '', x: '' }, newQuestion(true));
+        },
+        addSection() {
+            skipGroup();
+            insertAfterSelected({ k: 'sec', t: '' });
+        },
+        addGroupQuestion() {
+            skipGroup();
+            state.items.splice(state.selected + 1, 0, newQuestion(true));
+            state.selected++;
+            touch();
+        },
+        move(delta) {
+            const from = state.selected;
+            const to = from + delta;
+            if (to < 0 || to >= state.items.length) return;
+            const item = state.items[from];
+            [state.items[from], state.items[to]] = [state.items[to], state.items[from]];
+            state.selected = to;
+            if (item.k === 'q' && inGroup(state.items, to - 1)) item.g = true;
+            touch();
+            announce('Élément déplacé');
+        },
+        duplicate() {
+            state.items.splice(state.selected + 1, 0, JSON.parse(JSON.stringify(current())));
+            state.selected++;
+            touch();
+            announce('Élément dupliqué');
+        },
+        remove() {
+            const removed = current();
+            state.items.splice(state.selected, 1);
+            state.selected = Math.max(0, Math.min(state.selected, state.items.length - 1));
+            touch();
+            announce(removed.k === 'sec' ? 'Section supprimée' : removed.k === 'grp' ? 'Texte commun supprimé ; ses questions restent' : 'Question supprimée');
+        },
+        setType(type) {
+            const q = current();
+            q.ty = type;
+            if (type === 'o') q.l = q.l || 5;
+            else if (!q.a.length) q.a = [{ t: '', ok: true }, { t: '', ok: false }];
+            if (type === 'u') {
+                let found = false;
+                q.a.forEach((a) => {
+                    if (a.ok && found) a.ok = false;
+                    if (a.ok) found = true;
+                });
+            }
+            touch();
+        },
+        setCorrect(j, checked) {
+            const q = current();
+            if (q.ty === 'm') q.a[j].ok = checked;
+            else q.a.forEach((a, k) => (a.ok = k === j));
+            touch();
+        },
+        addAnswer() {
+            current().a.push({ t: '', ok: false });
+            touch();
+        },
+        moveAnswer(j, delta) {
+            const a = current().a;
+            [a[j + delta], a[j]] = [a[j], a[j + delta]];
+            touch();
+            announce(`Réponse déplacée en ${LETTERS[j + delta]}`);
+        },
+        removeAnswer(j) {
+            current().a.splice(j, 1);
+            touch();
+            announce('Réponse supprimée');
+        },
+    };
+}

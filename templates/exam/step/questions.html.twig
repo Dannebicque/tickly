@@ -1,0 +1,20 @@
+{% extends 'exam/_layout.html.twig' %}
+
+{% block body %}
+    <twig:PageHead title="Questions" lead="Écrivez dans le mode qui vous va ; l'aperçu de la copie se met à jour en direct.">
+        <a class="btn" href="{{ path('app_exam_mise_en_page', {slug: exam.slug}) }}">Étape suivante : mise en page</a>
+    </twig:PageHead>
+
+    {# Îlot Vue : liste du sujet, formulaire / texte / LaTeX, aperçu de la copie #}
+    <div {{ vue_component('QuestionEditor', {subject: subject, examTitle: exam.title}) }}>
+        <p class="note">Chargement de l'éditeur…</p>
+    </div>
+
+    <twig:DesignNotes>
+        <li><span class="tag tag--vue">îlot Vue</span> l'éditeur et l'aperçu partagent le même modèle JSON ; les trois onglets en sont des vues. Le mode Texte est réellement analysé : modifiez-le, la liste et l'aperçu suivent.</li>
+        <li>Onglets selon le motif ARIA (flèches gauche et droite, Début, Fin). Réordonner par boutons Monter et Descendre, pour le clavier.</li>
+        <li>Choix unique : boutons radio ; choix multiple : cases à cocher. Le losange « plusieurs réponses » reprend la copie validée.</li>
+        <li>Formules rendues par KaTeX avec MathML pour les lecteurs d'écran.</li>
+        <li>Contenu prévu, pas encore dans la maquette : images (texte alternatif obligatoire) et listings de code dans les questions et textes communs.</li>
+    </twig:DesignNotes>
+{% endblock %}

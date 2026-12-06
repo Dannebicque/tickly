@@ -1,0 +1,10 @@
+{#
+  Message contextuel. type : warn (défaut), info, ok.
+  Ajouter role="status" ou role="alert" seulement si le message apparaît après une action.
+#}
+{% props type = 'warn' %}
+{% set icon = {warn: 'warning', info: 'info', ok: 'check', error: 'warning'}[type] ?? 'info' %}
+<div {{ attributes.defaults({class: 'alert' ~ (type != 'warn' ? ' alert--' ~ type : '')}) }}>
+    <twig:Icon name="{{ icon }}" size="22" />
+    <div>{% block content %}{% endblock %}</div>
+</div>

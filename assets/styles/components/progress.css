@@ -1,0 +1,21 @@
+/* Progression et jauges */
+.progress { height: 12px; border-radius: 6px; background: var(--color-line); overflow: hidden; }
+.progress > i { display: block; height: 100%; background: var(--color-accent); transition: width 0.2s; }
+.meter { width: 70px; height: 8px; border-radius: 4px; background: var(--color-line); overflow: hidden; }
+.meter > i { display: block; height: 100%; background: var(--color-accent); }
+
+/* Barres horizontales (réussite par question) */
+.bars { display: grid; gap: 8px; margin: 0; }
+.bar { display: grid; grid-template-columns: 7em minmax(0, 1fr) 3.2em; gap: 10px; align-items: center; }
+.bar dt { font-size: var(--text-sm); }
+.bar dd { margin: 0; }
+.bar__track { height: 14px; background: var(--color-panel); border-radius: 4px; overflow: hidden; }
+.bar__track > i { display: block; height: 100%; background: var(--color-accent); }
+.bar__track > i.is-low { background: var(--color-warn); }
+
+/* Histogramme */
+.histogram { display: flex; align-items: flex-end; gap: 4px; height: 160px; border-bottom: 2px solid var(--color-ink); padding-top: 18px; }
+.histogram > div { flex: 1; background: var(--color-accent); border-radius: 3px 3px 0 0; position: relative; }
+.histogram > div span { position: absolute; top: -18px; left: 0; right: 0; text-align: center; font-size: 12px; font-weight: 700; }
+.histogram-axis { display: flex; gap: 4px; font-size: 12px; color: var(--color-muted); }
+.histogram-axis span { flex: 1; text-align: center; }

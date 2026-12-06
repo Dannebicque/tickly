@@ -1,0 +1,4 @@
+/* Onglets (motif ARIA tablist) */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--color-line); margin-bottom: var(--space-4); overflow-x: auto; }
+.tabs [role="tab"] { font: inherit; font-weight: 600; background: none; border: 0; border-bottom: 3px solid transparent; padding: 0 14px; min-height: var(--target-min); color: var(--color-muted); cursor: pointer; white-space: nowrap; }
+.tabs [role="tab"][aria-selected="true"] { color: var(--color-accent); border-bottom-color: var(--color-accent); }

@@ -1,0 +1,23 @@
+{# Gabarit commun aux 7 étapes : fil d'Ariane, titre de l'épreuve, ligne d'étapes. #}
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ step.title }} – {{ exam.title }}{% endblock %}
+
+{% block exam_head %}
+    <div class="exam-head">
+        <div class="wrap">
+            <nav class="breadcrumb" aria-label="Fil d'Ariane">
+                <ol>
+                    <li><a href="{{ path('app_exam_index') }}">Épreuves</a></li>
+                    <li><a href="{{ path(exam.currentStep.route, {slug: exam.slug}) }}">{{ exam.title }}</a></li>
+                    <li aria-current="page">{{ step.label }}</li>
+                </ol>
+            </nav>
+            <div class="exam-title">
+                <strong>{{ exam.title }}</strong>
+                <span class="note">{{ exam.studentList }} · {{ exam.studentCount }} élèves · {{ exam.date }}</span>
+            </div>
+            <twig:Stepper :exam="exam" :current="step" :pending="exam.stepsDone == 4 ? {verification: 7, identification: 2} : (exam.stepsDone == 5 ? {identification: 1} : {})" />
+        </div>
+    </div>
+{% endblock %}

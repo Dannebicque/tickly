@@ -1,0 +1,31 @@
+{% extends 'exam/_layout.html.twig' %}
+
+{% block body %}
+    <twig:PageHead title="Vérification" lead="Seuls les cas où la lecture automatique hésite sont présentés. Tout le reste est déjà noté.">
+        {% if exam.stepsDone == 4 %}
+            <p class="row note">Raccourcis : <kbd>C</kbd> cochée, <kbd>N</kbd> non cochée, <kbd>←</kbd> <kbd>→</kbd> cas précédent ou suivant</p>
+        {% endif %}
+    </twig:PageHead>
+
+    {% if exam.stepsDone < 4 %}
+        <twig:EmptyState title="Rien à vérifier pour l'instant" href="{{ path('app_exam_scans', {slug: exam.slug}) }}" action="Aller aux scans">
+            Les cas douteux apparaîtront ici après le dépôt des scans.
+        </twig:EmptyState>
+    {% elseif exam.stepsDone > 4 %}
+        <twig:EmptyState title="Tout est vérifié" href="{{ path('app_exam_identification', {slug: exam.slug}) }}" action="Contrôler l'identification">
+            Les cas douteux sont tranchés. Reste à contrôler l'identification des copies.
+        </twig:EmptyState>
+    {% else %}
+        {# Îlot Vue : file des cas douteux, utilisable entièrement au clavier #}
+        <div {{ vue_component('VerificationQueue', {cases: cases, questions: questions, identificationUrl: path('app_exam_identification', {slug: exam.slug})}) }}>
+            <p class="note">Chargement de la file de vérification…</p>
+        </div>
+    {% endif %}
+
+    <twig:DesignNotes>
+        <li><span class="tag tag--vue">îlot Vue</span> file utilisable entièrement au clavier ; les raccourcis ne s'activent que dans cette zone et jamais pendant une saisie.</li>
+        <li>La case est montrée avec ses voisines et la consigne, pour juger comme sur papier ; « Voir la page entière » reste à un clic.</li>
+        <li>Chaque décision est annoncée (zone <code>role="status"</code>) et se corrige depuis la liste à droite.</li>
+        <li>Pensé aussi pour la tablette : gros boutons, pas de survol nécessaire.</li>
+    </twig:DesignNotes>
+{% endblock %}

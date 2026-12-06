@@ -1,0 +1,57 @@
+/* La copie papier : aperçu fidèle à la copie Typst (templates/typst/copie.typ).
+ * Toujours blanche, y compris en mode sombre. */
+.paper {
+  background: var(--paper-bg); color: var(--paper-ink);
+  border-radius: 4px; box-shadow: var(--shadow-paper);
+  padding: 28px 30px; position: relative;
+  font-family: var(--font-serif); font-size: 14px; line-height: 1.4;
+  color-scheme: light;
+}
+.paper--big { font-size: 18px; }
+.paper__head { display: flex; justify-content: space-between; gap: 10px; font: 12px/1.3 var(--font-sans); color: #333; border-bottom: 1px solid var(--paper-ink); padding-bottom: 6px; margin-bottom: 12px; }
+.paper__corner { position: absolute; width: 16px; height: 16px; background: var(--paper-ink); }
+.paper__corner--a { top: 8px; left: 8px; } .paper__corner--b { top: 8px; right: 8px; }
+.paper__corner--c { bottom: 8px; left: 8px; } .paper__corner--d { bottom: 8px; right: 8px; }
+
+.paper__id { display: grid; grid-template-columns: auto 1fr; gap: 12px; margin-bottom: 12px; font: 12px var(--font-sans); }
+.paper__id-grid { display: grid; grid-template-columns: repeat(8, auto); gap: 1px 4px; justify-content: start; }
+.paper__id-grid span { width: 9px; height: 9px; border: 1px solid var(--paper-ink); display: grid; place-items: center; font-size: 6px; }
+.paper__name { border: 1px solid var(--paper-ink); height: 44px; padding: 3px 6px; font-size: 11px; }
+
+.paper__section { font: 800 15px var(--font-sans); border-bottom: 2px solid var(--paper-ink); padding: 10px 0 4px; margin: 6px 0 10px; }
+.paper__group { border: 1px solid var(--paper-ink); border-radius: 3px; padding: 8px 10px; margin: 0 0 8px; background: #f7f7f4; }
+.paper__group-head { font: 700 12px var(--font-sans); margin-bottom: 4px; }
+
+.paper__q { padding: 6px 8px; margin: 0 -8px 8px; border-radius: 4px; }
+.paper__q--grouped { margin-left: 4px; padding-left: 12px; border-left: 2px solid #bbb; border-radius: 0; }
+.is-selected { outline: 2px dashed var(--color-accent); outline-offset: 2px; }
+.paper__q-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.paper__q-head b { font-family: var(--font-sans); }
+.paper__points { font: italic 12px var(--font-sans); color: #444; }
+.paper__multi { font: 600 11px var(--font-sans); display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--paper-ink); padding: 0 6px; border-radius: 3px; }
+.paper__answers { list-style: none; padding: 0; margin: 6px 0 0 4px; display: grid; gap: 4px; }
+.paper__answers li { display: flex; gap: 8px; align-items: baseline; }
+.paper__box { width: 12px; height: 12px; border: 1.5px solid var(--paper-ink); flex: none; transform: translateY(2px); display: inline-block; }
+.paper--big .paper__box { width: 16px; height: 16px; }
+.paper__box.is-filled { background: #2a3045; }
+.paper__box.is-expected { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0a7a43; border-radius: 1px; }
+.paper__letter { font: 700 12px var(--font-sans); width: 10px; }
+.paper__lines { margin: 8px 0 6px; position: relative; }
+.paper__line { height: 20px; border-bottom: 1px dotted #888; }
+.paper__grading { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font: 11px var(--font-sans); border: 1px solid var(--paper-ink); padding: 4px 8px; border-radius: 3px; background: #f3f3f0; }
+.paper__grading-label { font-weight: 700; margin-right: 4px; }
+.paper__grading-value { display: inline-flex; gap: 4px; align-items: center; }
+.paper__grading .paper__box { width: 10px; height: 10px; transform: none; }
+
+/* Annotations de correction (copies annotées) */
+.paper__wrong { color: var(--paper-correction); font: 700 15px var(--font-sans); margin-left: 4px; }
+.paper__score { margin-left: auto; font: 600 17px var(--font-hand); color: var(--paper-correction); white-space: nowrap; }
+.paper__total { font: 600 24px var(--font-hand); color: var(--paper-correction); border: 2px solid var(--paper-correction); border-radius: 6px; display: inline-block; padding: 0 10px; margin-bottom: 10px; }
+.paper__total small { font-size: 17px; }
+.handwriting { font: 500 21px/1.1 var(--font-hand); color: #1d2433; }
+
+/* Extraits de scan (vérification, identification) */
+.scan-crop { background: var(--paper-scan); border-radius: var(--radius); overflow: hidden; border: 1px solid var(--color-line); color-scheme: light; }
+.scan-crop svg { display: block; width: 100%; height: auto; }
+.hand-crop { display: inline-flex; align-items: center; background: var(--paper-scan); border: 1px solid var(--color-line); border-radius: var(--radius-sm); padding: 4px 12px; min-height: var(--target-min); min-width: 180px; color-scheme: light; }
+.hand-crop--sm { min-height: 34px; padding: 2px 10px; min-width: 150px; }
