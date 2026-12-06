@@ -64,7 +64,7 @@ build: ## Reconstruit les images de zéro (--pull --no-cache)
 	$(DC) build --pull --no-cache
 
 up: ## Démarre la stack ($(APP_URL))
-	$(DC) up -d --wait
+	@$(DC) up -d --wait || { printf '\n\033[33mLa stack ne démarre pas.\033[0m Voir « docker compose logs database » (ou php, node), make doctor et la section Dépannage du README.\n'; exit 1; }
 	@echo "→ $(APP_URL)"
 
 down: ## Arrête la stack

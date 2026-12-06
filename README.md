@@ -64,10 +64,24 @@ make install
 
 Commencez par `make doctor` : il vérifie Docker, l'horloge, le disque, l'accès aux dépôts et les ports, et propose un remède pour chaque point.
 
-**« At least one invalid signature was encountered » pendant un build** (apt, dans une image Debian). L'image PHP de Tickly est sur Alpine et n'utilise plus apt, mais l'erreur peut revenir avec d'autres images. Causes, de la plus probable à la moins probable :
+**Le disque de Docker est plein.** Symptômes : `make up` échoue avec « dependency database failed to start », et `docker compose logs database` montre « No space left on device » ; ou bien le build échoue sur « At least one invalid signature was encountered ». `make doctor` affiche l'espace libre. Remède :
 
-1. **Docker Desktop trop ancien** (Engine avant 25, soit avant 2024) : son filtre seccomp ne connaît pas des appels système récents, gpgv échoue et apt l'annonce comme une signature invalide. Si `docker run --rm --security-opt seccomp=unconfined debian:bookworm-slim apt-get update` passe alors que la même commande sans l'option échoue, c'est cela : mettez Docker Desktop à jour.
-2. **Le disque de Docker est plein** : `docker system df`, puis `docker builder prune -af` et `docker image prune -af`, puis `make build`.
+```bash
+docker system df            # ce qui occupe la place
+docker builder prune -af    # cache de build
+docker image prune -af      # images non utilisées
+docker volume prune         # volumes orphelins : lisez la liste avant de confirmer
+make reset && make up
+```
+
+`docker volume prune` supprime aussi les volumes d'autres projets dont les conteneurs sont arrêtés (leurs bases de données comprises). Si la place manque toujours, agrandissez le disque virtuel : Docker Desktop › *Settings › Resources › Advanced › Virtual disk limit*.
+
+**La base ne démarre pas pour une autre raison** : `docker compose logs database` donne la cause. `make reset` supprime les conteneurs et le volume de la base (vide pour l'instant), puis `make up` repart de zéro.
+
+**« At least one invalid signature was encountered » pendant un build** (apt, dans une image Debian). L'image PHP de Tickly est sur Alpine et n'utilise plus apt, mais l'erreur peut revenir avec d'autres images. Causes possibles :
+
+1. **Le disque de Docker est plein** : voir ci-dessus.
+2. **Docker Desktop trop ancien** (Engine avant 25, soit avant 2024) : son filtre seccomp ne connaît pas des appels système récents, gpgv échoue et apt l'annonce comme une signature invalide. Si `docker run --rm --security-opt seccomp=unconfined debian:bookworm-slim apt-get update` passe alors que la même commande sans l'option échoue, c'est cela : mettez Docker Desktop à jour.
 3. **L'horloge est décalée** (machine ou machine virtuelle de Docker) : activez le réglage automatique de la date et de l'heure, redémarrez Docker Desktop, puis `make build`. Attention : les conteneurs affichent l'heure UTC, une heure d'écart avec Paris en hiver (deux en été) est normale. `make doctor` compare les horloges en UTC.
 
 **Le port 8000 ou 5173 est déjà pris** : changez `HTTP_PORT` ou `VITE_PORT` dans `.env.local`, puis `make restart`.

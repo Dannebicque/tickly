@@ -67,9 +67,20 @@ if [ -n "$web_date" ]; then
 fi
 
 section 'Disque de Docker'
-# Un disque plein donne aussi l'erreur « invalid signature » au build.
+# Un disque plein donne « No space left on device » (Postgres ne démarre pas)
+# et aussi « At least one invalid signature was encountered » au build.
+free_kb=$(docker run --rm alpine:3 df -Pk / 2>/dev/null | awk 'NR == 2 {print $4}')
+if [ -n "$free_kb" ]; then
+    free_mb=$((free_kb / 1024))
+    if [ "$free_mb" -lt 3072 ]; then
+        warn "Disque de Docker presque plein : ${free_mb} Mo libres. Libérez de la place (ci-dessous) ou agrandissez le disque virtuel (Docker Desktop › Settings › Resources › Advanced)."
+    else
+        ok "Espace libre pour Docker : $((free_mb / 1024)) Go"
+    fi
+fi
 docker system df 2>/dev/null | sed 's/^/    /'
 info 'Pour libérer de la place : docker builder prune -af && docker image prune -af'
+info 'Volumes orphelins (lisez la liste avant de confirmer) : docker volume prune'
 
 section 'Gestionnaires de paquets dans un conteneur'
 if docker run --rm alpine:3 apk update >/dev/null 2>&1; then
