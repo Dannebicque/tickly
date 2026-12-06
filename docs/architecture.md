@@ -23,9 +23,29 @@ Navigateur ── Turbo / Stimulus ── Twig ─┐
 | Dev | Docker Compose (FrankenPHP, Node, PostgreSQL) | Un seul `docker compose up` |
 | Licence | AGPL-3.0-or-later + CLA | Open core : cœur libre, offre hébergée possible |
 
+## Modèle de données
+
+```
+User ─1─n─ Exam ─1─n─ SubjectItem (ordonné par position)
+                │        ├── Section     (titre)
+                │        ├── SharedText  (titre, texte commun)
+                │        └── Question ─1─n─ Answer (texte, juste ou non)
+                ├── ExamSettings (intégré) : mélange, feuille réponse, gabarit, copies
+                └── Scoring (intégré) : barème, d'après la logique d'AMC
+```
+
+- **Relationnel plutôt qu'un document JSON** : les questions et réponses ont une identité stable, nécessaire plus tard pour relier une case lue sur un scan à la réponse et pour garder les corrections quand le sujet change.
+- **Héritage en une seule table** (`subject_item`, discriminant `kind` = `sec`, `grp`, `q`) : le sujet se lit d'une requête, dans l'ordre. Les codes reprennent le modèle JSON partagé avec l'éditeur Vue (`assets/vue/lib/subject.js`), qui reste le format d'échange entre le navigateur et le serveur.
+- **Identifiant lisible** (`slug`) unique par enseignant : les adresses restent `/epreuves/{slug}/…`.
+- Les listes d'élèves, copies et scans viendront avec leurs étapes.
+
+## Comptes
+
+Connexion par adresse e-mail et mot de passe (`form_login`, 12 caractères minimum, 5 essais par minute, « Rester connecté » 30 jours en option). Tout l'espace enseignant (`/epreuves`, `/eleves`, `/compte`) demande un compte ; connexion, inscription et design system sont publics. À venir : vérification de l'adresse et mot de passe oublié (envoi d'e-mails).
+
 ## Maquettes et données factices
 
-`src/Demo/DemoData.php` fournit toutes les données des écrans. Le modèle du sujet (sections, textes communs, questions) est le même côté PHP et côté Vue (`assets/vue/lib/subject.js`) : c'est le futur format JSON stocké en base. Rien n'est enregistré pour l'instant.
+Les écrans d'épreuve lisent encore `src/Demo/DemoData.php` ; ils passent sur la base au fil des étapes suivantes.
 
 ## Séparation open core
 

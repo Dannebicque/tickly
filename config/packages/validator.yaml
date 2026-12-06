@@ -1,0 +1,10 @@
+framework:
+    validation:
+        # Active la contrainte UniqueEntity et la lecture des mappings Doctrine
+        auto_mapping:
+            App\Entity\: []
+
+when@test:
+    framework:
+        validation:
+            not_compromised_password: false
