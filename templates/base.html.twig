@@ -9,10 +9,10 @@
         {# Applique le thème choisi avant l'affichage, pour éviter un flash clair en mode sombre #}
         <script>try{var t=localStorage.getItem('tickly-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
         {% block stylesheets %}
-            {{ encore_entry_link_tags('app') }}
+            {{ reprise_entry_link_tags('app') }}
         {% endblock %}
         {% block javascripts %}
-            {{ encore_entry_script_tags('app') }}
+            {{ reprise_entry_script_tags('app') }}
         {% endblock %}
     </head>
     <body>

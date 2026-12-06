@@ -22,11 +22,16 @@ services:
         condition: service_healthy
     tty: true
 
-  # Compile les assets (Encore : Stimulus, îlots Vue, CSS) et les recompile à chaque modification
+  # Serveur Vite (Symfony Reprise) : Stimulus, îlots Vue et CSS avec rechargement à chaud
   node:
     image: node:22-alpine
     working_dir: /app
-    command: sh -c "until [ -f vendor/autoload.php ]; do echo 'En attente de vendor/ (composer)…'; sleep 3; done; npm install --no-audit --no-fund && npm run watch"
+    command: sh -c "until [ -f vendor/autoload.php ]; do echo 'En attente de vendor/ (composer)…'; sleep 3; done; npm install --no-audit --no-fund && npm run dev"
+    environment:
+      VITE_HOST: 0.0.0.0
+      VITE_DEV_SERVER_ORIGIN: http://localhost:${VITE_PORT:-5173}
+    ports:
+      - "${VITE_PORT:-5173}:5173"
     volumes:
       - ./:/app
     depends_on:

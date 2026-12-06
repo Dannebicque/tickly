@@ -18,7 +18,7 @@ Navigateur ── Turbo / Stimulus ── Twig ─┐
 | Framework | Symfony 7.4 (LTS, support jusqu'en novembre 2028) | Stabilité pour un service hébergé |
 | Pages | Twig + Turbo + Stimulus | Rendu serveur, accessible sans JavaScript, simple à maintenir |
 | Interactions riches | Îlots Vue 3 via Symfony UX Vue | Éditeur, aperçu et vérification ont un état client riche |
-| Build front | Webpack Encore | UX Vue n'accepte les fichiers `.vue` qu'avec un bundler |
+| Build front | Vite + Symfony Reprise | UX Vue n'accepte les fichiers `.vue` qu'avec un bundler ; Reprise est l'héritier officiel d'Encore (rechargement à chaud, `entrypoints.json`, Stimulus). AssetMapper écarté : pas d'étape de build |
 | PDF | Typst en version figée (`TYPST_VERSION` du `Dockerfile`) | Rapide, sans LaTeX, rendu reproductible |
 | Dev | Docker Compose (FrankenPHP, Node, PostgreSQL) | Un seul `docker compose up` |
 | Licence | AGPL-3.0-or-later + CLA | Open core : cœur libre, offre hébergée possible |

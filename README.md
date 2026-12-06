@@ -26,12 +26,12 @@ cd tickly
 docker compose up -d --build --wait
 ```
 
-Puis ouvrez <http://localhost:8000>. Au premier démarrage, le conteneur `php` installe les dépendances Composer et le conteneur `node` compile les assets (une à deux minutes).
+Puis ouvrez <http://localhost:8000>. Au premier démarrage, le conteneur `php` installe les dépendances Composer, puis le conteneur `node` installe les paquets npm et lance le serveur Vite (une à deux minutes). Les pages chargent leurs scripts depuis <http://localhost:5173>.
 
 | Service    | Rôle                                                          |
 |------------|---------------------------------------------------------------|
 | `php`      | FrankenPHP (Caddy + PHP 8.4) et Typst en version figée        |
-| `node`     | Webpack Encore en mode `watch` (Stimulus, îlots Vue, CSS)     |
+| `node`     | Serveur Vite (Symfony Reprise) avec rechargement à chaud, port 5173 |
 | `database` | PostgreSQL 17 (prêt, pas encore utilisé par les maquettes)    |
 
 Commandes utiles (voir `make help`) :
@@ -42,7 +42,7 @@ make copie     # génère var/copie-exemple.pdf avec Typst
 make sh        # shell dans le conteneur PHP
 ```
 
-Sans Docker : PHP 8.4, Composer, Node 22 et le [binaire Typst 0.15.1](https://github.com/typst/typst/releases/tag/v0.15.1), puis `composer install`, `npm ci`, `npm run build` et `symfony serve` (ou `php -S 127.0.0.1:8000 -t public`).
+Sans Docker : PHP 8.4, Composer, Node 22 et le [binaire Typst 0.15.1](https://github.com/typst/typst/releases/tag/v0.15.1), puis `composer install`, `npm ci`, `npm run build` (ou `npm run dev` pour le rechargement à chaud) et `symfony serve` (ou `php -S 127.0.0.1:8000 -t public`).
 
 ## Écrans
 
@@ -89,7 +89,7 @@ docs/                architecture, choix techniques
 ## Choix techniques
 
 - **Symfony 7.4 LTS**, Twig, Turbo et Stimulus pour les pages ; **îlots Vue 3** (Symfony UX Vue) là où l'interaction est riche : éditeur de questions, aperçu de la copie, file de vérification.
-- **Webpack Encore** pour compiler les composants Vue monofichiers (UX Vue ne les prend pas en charge avec AssetMapper).
+- **Vite via [Symfony Reprise](https://github.com/symfony/reprise)** (l'héritier de Webpack Encore) pour compiler les composants Vue monofichiers et servir le rechargement à chaud. AssetMapper est écarté : il n'a pas d'étape de build, donc pas de fichiers `.vue`.
 - **Typst en version figée** (0.15.1, dans le `Dockerfile`) pour générer les copies : rendu rapide, reproductible d'une génération à l'autre.
 - Polices auto-hébergées (Fontsource), formules avec KaTeX (MathML inclus).
 - Détails et décisions à venir : [docs/architecture.md](docs/architecture.md).

@@ -24,8 +24,8 @@ install: ## Installe les dépendances PHP et JS
 	$(PHP) composer install
 	$(DC) run --rm node npm ci
 
-build: ## Compile les assets pour la production
-	$(DC) run --rm node npm run build
+build: ## Compile les assets pour la production (arrêter le serveur Vite avant)
+	$(DC) run --rm --no-deps node npm run build
 
 qa: cs stan test test-js ## Lance toutes les vérifications (sauf a11y)
 
