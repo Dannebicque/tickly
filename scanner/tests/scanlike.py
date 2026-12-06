@@ -75,3 +75,31 @@ def speck(image: np.ndarray, count: int = 400, seed: int = 1) -> np.ndarray:
     for y, x in zip(ys, xs):
         cv2.circle(result, (int(x), int(y)), int(rng.integers(1, 3)), 0, -1)
     return result
+
+
+# --- Cases remplies par un élève ------------------------------------------------
+
+def _box_px(box, dpi: int) -> tuple[int, int, int]:
+    scale = dpi / 25.4
+    return int(round(box.x * scale)), int(round(box.y * scale)), int(round(box.size * scale))
+
+
+def fill(image: np.ndarray, box, dpi: int = 200, ink: int = 35) -> None:
+    """Case noircie au stylo, comme demandé par les consignes (déborde un peu)."""
+    x, y, side = _box_px(box, dpi)
+    cv2.rectangle(image, (x + 2, y + 2), (x + side - 1, y + side - 1), ink, -1)
+
+
+def scribble(image: np.ndarray, box, dpi: int = 200, ink: int = 50) -> None:
+    """Case hachurée à la va-vite : traits serrés qui laissent du blanc."""
+    x, y, side = _box_px(box, dpi)
+    region = image[y : y + side, x : x + side]  # vue : les traits restent dans la case
+    for offset in range(-side, side, 7):
+        cv2.line(region, (offset, side), (offset + side, 0), ink, 2)
+
+
+def tick(image: np.ndarray, box, dpi: int = 200, ink: int = 40) -> None:
+    """Petite coche au lieu de noircir : ni vide ni cochée, l'enseignant tranche."""
+    x, y, side = _box_px(box, dpi)
+    cv2.line(image, (x + side // 4, y + side // 2), (x + side // 2, y + 3 * side // 4), ink, 3)
+    cv2.line(image, (x + side // 2, y + 3 * side // 4), (x + 3 * side // 4, y + side // 4), ink, 3)

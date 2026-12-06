@@ -132,8 +132,16 @@
 
 // --- Briques --------------------------------------------------------------------
 #let bsize = 4mm * k
-#let cb(size: bsize, letter: none) = box(width: size, height: size, stroke: 0.9pt + ink, radius: 0.4mm, baseline: 0.6mm,
-  if letter != none { align(center + horizon, text(size: 6.5pt * k, fill: faint, font: "DejaVu Sans")[#letter]) })
+// Position de chaque case lue par la machine : métadonnée <tk-box> (page, x, y, w en mm
+// depuis le coin haut gauche), relevée par `typst query` après la génération (App\Print\CopyGenerator).
+#let track(info) = context {
+  let p = here().position()
+  [#metadata(info + (page: p.page, x: p.x.mm(), y: p.y.mm())) <tk-box>]
+}
+#let cb(size: bsize, letter: none, info: none) = box(width: size, height: size, stroke: 0.9pt + ink, radius: 0.4mm, baseline: 0.6mm, {
+  if info != none { place(top + left, track(info + (w: size.mm()))) }
+  if letter != none { align(center + horizon, text(size: 6.5pt * k, fill: faint, font: "DejaVu Sans")[#letter]) }
+})
 #let filled = box(width: 3.5mm, height: 3.5mm, fill: ink, radius: 0.3mm, baseline: 0.5mm)
 #let tag-multi = box(inset: (x: 1.5mm, y: 0.8mm), radius: 1mm, stroke: 0.6pt + ink, text(size: 8pt * k, weight: "bold")[◆ Plusieurs réponses possibles])
 #let tag-single = box(inset: (x: 1.5mm, y: 0.8mm), radius: 1mm, stroke: 0.6pt + faint, text(size: 8pt * k, fill: soft)[Une seule réponse])
@@ -151,14 +159,14 @@
   v(1mm)
   align(right, box(fill: luma(240), inset: 2mm, radius: 1mm, text(size: 8.5pt * k)[
     _Réservé à l'enseignant_ #h(2mm)
-    #for v in q.steps [#cb(size: 3.6mm) #v #h(2.5mm)]
+    #for v in q.steps [#cb(size: 3.6mm, info: (kind: "grade", q: q.n, value: v)) #v #h(2.5mm)]
   ]))
 }
 
 #let choices(q, boxes: true) = pad(left: 4mm, grid(
   columns: q.cols, row-gutter: 4.5mm, column-gutter: 4mm, align: left + horizon,
   ..q.a.enumerate().map(((i, a)) => box(inset: (right: 6mm), [
-    #if boxes [#cb() #h(1.5mm)]#text(weight: "bold")[#q.letters.at(i)#if not boxes [.]] #h(1mm) #rich(a)
+    #if boxes [#cb(info: (kind: "answer", q: q.n, a: i, ty: q.ty)) #h(1.5mm)]#text(weight: "bold")[#q.letters.at(i)#if not boxes [.]] #h(1mm) #rich(a)
   ])),
 ))
 
@@ -185,8 +193,10 @@
 
 // --- Identification (grille du numéro étudiant : identique à copie.typ) ----------
 #let digits = exam.digits
-#let idcell(d) = box(width: 4.6mm, height: 4.6mm, stroke: 0.8pt + ink, radius: 0.4mm,
-  align(center + horizon, text(size: 7pt, fill: faint, font: "DejaVu Sans")[#d]))
+#let idcell(d, column) = box(width: 4.6mm, height: 4.6mm, stroke: 0.8pt + ink, radius: 0.4mm, {
+  place(top + left, track((kind: "id", digit: column, value: d, w: 4.6)))
+  align(center + horizon, text(size: 7pt, fill: faint, font: "DejaVu Sans")[#d])
+})
 
 #let identification = block(stroke: 1pt + ink, radius: 2mm, inset: 4mm, width: 100%, breakable: false,
   grid(columns: (1fr, auto), column-gutter: 6mm,
@@ -211,7 +221,7 @@
       #v(1mm)
       #grid(columns: digits, column-gutter: 1.4mm, row-gutter: 1.1mm,
         ..range(digits).map(_ => box(width: 4.6mm, height: 6mm, stroke: 0.8pt + ink)),
-        ..range(10).map(d => range(digits).map(_ => idcell(d))).flatten(),
+        ..range(10).map(d => range(digits).map(c => idcell(d, c))).flatten(),
       )
     ],
   )
@@ -239,7 +249,7 @@
 // --- Feuille réponse séparée -----------------------------------------------------
 #let sheet-row(q) = box(inset: (y: 1.4mm), [
   #box(width: 9mm * k, align(right, text(weight: "bold")[#q.n]))#h(2mm)
-  #for (i, l) in q.letters.enumerate() [#cb(letter: l) #h(1.8mm)]
+  #for (i, l) in q.letters.enumerate() [#cb(letter: l, info: (kind: "answer", q: q.n, a: i, ty: q.ty)) #h(1.8mm)]
   #if q.ty == "m" { text(size: 8pt * k, weight: "bold")[◆] }
 ])
 
@@ -269,6 +279,7 @@
 #for (ci, copy) in data.copies.enumerate() {
   if ci > 0 { pagebreak(to: "odd") }
   [#metadata(copy.no) <copy-start>]
+  context [#metadata((copy: copy.no, page: here().page())) <tk-copy>]
   if exam.separate {
     title-block(copy, [Sujet · Copie n° #copy.no · #exam.questionCount questions#if exam.showPoints [, #exam.totalPoints points]])
     v(2mm)

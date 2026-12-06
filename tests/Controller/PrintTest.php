@@ -106,6 +106,14 @@ final class PrintTest extends WebTestCase
         self::assertSelectorTextContains('.files', '3 copies');
         self::assertSame(3, $this->exam($teacher, 'derivation')->getSettings()->copies);
 
+        // Position des cases relevée pour la lecture des scans : 3 copies, grille d'identification comprise
+        $layoutPath = static::getContainer()->get(CopyGenerator::class)->storedLayout($this->exam($teacher, 'derivation'));
+        self::assertNotNull($layoutPath);
+        $layout = json_decode((string) file_get_contents($layoutPath), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame(['0001', '0002', '0003'], array_column($layout['copies'], 'copy'));
+        self::assertCount(3 * 80, array_filter($layout['boxes'], static fn (array $b): bool => 'id' === $b['kind']));
+        self::assertNotEmpty(array_filter($layout['boxes'], static fn (array $b): bool => 'answer' === $b['kind'] && 1 === $b['q']));
+
         $client->request('GET', '/epreuves/derivation/impression/copies.pdf');
         self::assertResponseIsSuccessful();
         self::assertResponseHeaderSame('Content-Type', 'application/pdf');
@@ -123,6 +131,7 @@ final class PrintTest extends WebTestCase
         $client->request('GET', '/epreuves/derivation/impression');
         self::assertAnySelectorTextContains('.alert', 'ne sont plus à jour');
         self::assertNull($this->exam($teacher, 'derivation')->getCopiesGeneratedAt());
+        self::assertFileDoesNotExist($layoutPath);
     }
 
     public function testLongCopiesGetAQrCodeOnEveryPage(): void
