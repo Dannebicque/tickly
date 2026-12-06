@@ -1,6 +1,6 @@
 """Ligne de commande, utilisée sans Docker (App\\Scan\\PythonScanReader) :
 
-    python -m tickly_scanner --layout mise-en-page.json --seed 1234 --exam 42 [--images dossier/] scan.pdf [photo.jpg …]
+    python -m tickly_scanner --layout mise-en-page.json --seed 1234 --exam 42 [--images dossier/] [--copy 3 --page 1] scan.pdf [photo.jpg …]
 
 Écrit sur la sortie standard un JSON : une entrée par page scannée, dans l'ordre des fichiers.
 Avec Docker, le même travail passe par le service HTTP (tickly_scanner.server).
@@ -23,11 +23,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--exam", type=int, required=True)
     parser.add_argument("--images", type=Path, help="dossier des pages à vérifier, redressées (PNG)")
+    parser.add_argument("--copy", type=int, help="avec --page : pages rattachées à la main à cette copie")
+    parser.add_argument("--page", type=int)
     parser.add_argument("files", type=Path, nargs="+")
     args = parser.parse_args(argv)
+    if (args.copy is None) != (args.page is None):
+        parser.error("--copy et --page vont ensemble")
+    forced = (args.copy, args.page) if args.copy is not None else None
 
     try:
-        pages = read_files(Layout.load(args.layout), args.seed, args.exam, args.files, args.images)
+        pages = read_files(Layout.load(args.layout), args.seed, args.exam, args.files, args.images, forced)
     except UnreadableFile as error:
         print(error, file=sys.stderr)
         return 2
