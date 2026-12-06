@@ -3,24 +3,32 @@
 
 ARG PHP_VERSION=8.4
 
-FROM dunglas/frankenphp:1-php${PHP_VERSION}-bookworm AS base
+# Variante Alpine : paquets installés par apk, sans apt-get. Sur certains Docker
+# Desktop anciens, apt-get update échoue dans les images Debian avec « At least
+# one invalid signature was encountered » (voir Dépannage dans le README).
+FROM dunglas/frankenphp:1-php${PHP_VERSION}-alpine AS base
 
 # Version de Typst figée : le rendu des copies doit être identique d'une
 # génération à l'autre. Changer cette version = valider à nouveau la copie.
 ARG TYPST_VERSION=0.15.1
+# Fourni par BuildKit : amd64 (PC, serveurs) ou arm64 (Mac Apple Silicon)
+ARG TARGETARCH
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        acl file gettext git unzip xz-utils curl ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+RUN apk add --no-cache \
+        acl file gettext git unzip xz curl ca-certificates
 
 RUN install-php-extensions \
         @composer apcu intl opcache pdo_pgsql zip
 
-RUN curl -fsSL "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz" \
+RUN case "${TARGETARCH:-amd64}" in \
+        arm64) TYPST_ARCH=aarch64 ;; \
+        *) TYPST_ARCH=x86_64 ;; \
+    esac \
+    && curl -fsSL "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-${TYPST_ARCH}-unknown-linux-musl.tar.xz" \
         | tar -xJ -C /tmp \
-    && mv /tmp/typst-x86_64-unknown-linux-musl/typst /usr/local/bin/typst \
+    && mv "/tmp/typst-${TYPST_ARCH}-unknown-linux-musl/typst" /usr/local/bin/typst \
     && rm -rf /tmp/typst-* \
     && typst --version
 
