@@ -128,15 +128,8 @@ final class DemoData
             'boxes' => $boxes, 'review' => $review, 'studentNumber' => $studentNumber,
         ];
 
-        $named = ['22134087', '22134229', '22134223'];
-        $present = array_values(array_filter($this->students(), static fn (array $s): bool => !$s['absent'] && !\in_array($s['num'], $named, true)));
-        $identities = [12 => '22134223', 44 => '22134223'];
-        foreach (range(1, 51) as $copy) {
-            if (!isset($identities[$copy]) && 31 !== $copy) {
-                $identities[$copy] = array_shift($present)['num'] ?? throw new \LogicException('Élèves factices trop peu nombreux.');
-            }
-        }
-        ksort($identities);
+        $identities = array_map(static fn (array $s): string => $s['num'], $this->copyStudents());
+        unset($identities[31]);
         $idPages = [];
         foreach ($identities as $copy => $number) {
             $idPages[] = $page(6 + \count($idPages), $copy, 1, $grid($number), [], $number);
@@ -150,6 +143,27 @@ final class DemoData
             $page(5, 40, 3, $answers(2, 75, [0.0, 0.88, 0.0, 0.0]), []),
             ...$idPages,
         ];
+    }
+
+    /**
+     * Élève qui a rempli chaque copie de « derivation » (1 à 51) : la copie 12 est celle de Gabriel Durand,
+     * la 44 celle de Rose Roux qui a coché le numéro de Gabriel, la 31 celle de Noah Petit. Un élève est absent.
+     *
+     * @return array<int, Student>
+     */
+    public function copyStudents(): array
+    {
+        $find = fn (string $number): array => array_values(array_filter($this->students(), static fn (array $s): bool => $number === $s['num']))[0]
+            ?? throw new \LogicException(\sprintf('Élève factice %s absent.', $number));
+        $named = ['22134087', '22134229', '22134223'];
+        $present = array_values(array_filter($this->students(), static fn (array $s): bool => !$s['absent'] && !\in_array($s['num'], $named, true)));
+        $copies = [12 => $find('22134223'), 31 => $find('22134087'), 44 => ['num' => '22134223'] + $find('22134229')];
+        foreach (range(1, 51) as $copy) {
+            $copies[$copy] ??= array_shift($present) ?? throw new \LogicException('Élèves factices trop peu nombreux.');
+        }
+        ksort($copies);
+
+        return $copies;
     }
 
     /**

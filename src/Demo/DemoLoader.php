@@ -9,7 +9,9 @@ use App\Entity\ScanFile;
 use App\Entity\ScanPage;
 use App\Entity\StudentList;
 use App\Entity\User;
+use App\Exam\QuestionType;
 use App\Exam\SubjectMapper;
+use App\Print\CopyBuilder;
 use App\Repository\ExamRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -71,11 +73,80 @@ final readonly class DemoLoader
     {
         $file = new ScanFile($exam, 'copieur-salle-B.pdf', 'exemple.pdf');
         $file->startReading();
-        foreach ($this->demo->scanPages() as $result) {
+        $pages = $this->demo->scanPages();
+        foreach ([...$pages, ...$this->answerPages($exam, $pages)] as $result) {
             $file->addPage(ScanPage::fromReading($file, $result));
         }
         $file->markRead();
 
         return $file;
+    }
+
+    /**
+     * Page de réponses de chaque copie, cochée d'après les résultats simulés de l'élève (DemoData::students) :
+     * l'écran Notes du compte de démonstration a des notes à montrer. Les questions déjà présentes dans les
+     * pages d'exemple (points à vérifier) ne sont pas reprises.
+     *
+     * @param list<array<string, mixed>> $examples
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function answerPages(Exam $exam, array $examples): array
+    {
+        $covered = [];
+        foreach ($examples as $page) {
+            foreach ($page['boxes'] as $box) {
+                if ('answer' === $box['kind']) {
+                    $covered[$page['copy']][$box['question']] = true;
+                }
+            }
+        }
+
+        $pages = [];
+        $filePage = \count($examples);
+        foreach ($this->demo->copyStudents() as $copy => $student) {
+            $boxes = [];
+            foreach (CopyBuilder::answerKey($exam, $copy) as $number => $key) {
+                if (isset($covered[$copy][$number])) {
+                    continue;
+                }
+                $question = $key['question'];
+                $earned = $student['points'][$key['index'] - 1] ?? 0.0;
+                $y = 20.0 + $number * 12;
+                if (QuestionType::Open === $question->getType()) {
+                    foreach (CopyBuilder::gradingSteps($question->getPoints()) as $i => $step) {
+                        $boxes[] = self::box('grade', 30.0 + $i * 9, $y, abs($step - $earned) < 0.01) + ['question' => $number, 'value' => str_replace('.', ',', (string) $step)];
+                    }
+                    continue;
+                }
+                $answers = $question->getAnswers()->getValues();
+                $full = $earned >= $question->getPoints() - 0.01;
+                $mistake = false;
+                foreach ($key['order'] as $shown => $original) {
+                    $correct = $answers[$original]->isCorrect();
+                    // Points pleins : les bonnes cases. Sinon, réponse unique : la première case fausse ;
+                    // plusieurs réponses : les bonnes cases, sauf la première, oubliée
+                    if ($full) {
+                        $checked = $correct;
+                    } elseif (QuestionType::Single === $question->getType()) {
+                        $checked = !$correct && !$mistake;
+                        $mistake = $mistake || $checked;
+                    } else {
+                        $checked = $correct && $mistake;
+                        $mistake = $mistake || $correct;
+                    }
+                    $boxes[] = self::box('answer', 30.0 + $shown * 14, $y, $checked) + ['question' => $number, 'answer' => $shown, 'type' => $question->getType()->value];
+                }
+            }
+            $pages[] = ['filePage' => ++$filePage, 'status' => 'ok', 'copy' => $copy, 'page' => 2, 'confidence' => 1.0, 'boxes' => $boxes, 'review' => [], 'studentNumber' => null];
+        }
+
+        return $pages;
+    }
+
+    /** @return array<string, mixed> */
+    private static function box(string $kind, float $x, float $y, bool $checked): array
+    {
+        return ['kind' => $kind, 'x' => $x, 'y' => $y, 'size' => 4.6, 'fill' => $checked ? 0.8 : 0.0, 'state' => $checked ? 'checked' : 'empty', 'confidence' => 1.0];
     }
 }
