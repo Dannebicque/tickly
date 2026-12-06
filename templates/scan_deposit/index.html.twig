@@ -1,0 +1,159 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Déposer des scans{% endblock %}
+
+{% block body %}
+    <twig:PageHead title="Déposer des scans" lead="Déposez les scans de plusieurs épreuves en une fois : chaque page rejoint son épreuve grâce à son QR code." />
+
+    <div class="grid-2">
+        <div>
+            <h2 id="deposer-titre" style="margin-bottom: 12px">Fichiers à envoyer</h2>
+            {{ include('scan/_upload_form.html.twig', {labelledby: 'deposer-titre'}) }}
+        </div>
+        <div class="panel">
+            <h2>Bon à savoir</h2>
+            <ul style="padding-left: 20px; margin: 10px 0 0">
+                <li>Les pages rejoignent seulement vos épreuves, dans n'importe quel ordre.</li>
+                <li>Les pages blanches, les versos et les énoncés sans QR code sont ignorés.</li>
+                <li>Une page dont le QR code est illisible attend ci-dessous : dites de quelle épreuve, de quelle copie et de quelle page il s'agit.</li>
+                <li>Vous pouvez toujours déposer les scans d'une seule épreuve depuis son étape Scans.</li>
+            </ul>
+        </div>
+    </div>
+
+    {# Avancement du tri : la zone se recharge seule tant qu'un fichier attend, les changements sont annoncés une fois. #}
+    {% set sorting = deposits|filter(d => d.status.pending)|length %}
+    <section aria-labelledby="recus-titre" style="margin-top: 32px" data-controller="scan-progress" data-scan-progress-url-value="{{ path('app_deposit_index') }}">
+        <p class="sr-only" role="status" data-scan-progress-target="status"></p>
+        <turbo-frame id="deposit-results" data-scan-progress-target="frame">
+            {% set announce = sorting > 0
+                ? 'Tri en cours : ' ~ sorting ~ ' fichier' ~ (sorting > 1 ? 's') ~ ' en attente.'
+                : 'Tri terminé' ~ (pending is empty ? '.' : ' : ' ~ pending|length ~ ' page' ~ (pending|length > 1 ? 's') ~ ' à rattacher à la main.') %}
+            <div hidden data-scan-progress-target="announce" data-pending="{{ sorting }}">{{ announce }}</div>
+
+            {% if pending is not empty %}
+                <h2 id="a-rattacher-titre" style="margin-bottom: 4px">À rattacher à la main</h2>
+                <p class="note" style="margin: 0 0 12px">Le numéro de copie et de page est imprimé en haut de chaque page.</p>
+                {% if targets is empty %}
+                    <twig:Alert type="info"><p>Aucune de vos épreuves n'a de copies imprimées à jour : ces pages ne peuvent rejoindre aucune épreuve.</p></twig:Alert>
+                {% endif %}
+                <ul class="deposit-queue" aria-labelledby="a-rattacher-titre">
+                    {% for item in pending %}
+                        {% set deposit = item.deposit %}
+                        {% set page = item.page %}
+                        {% set key = deposit.id ~ '-' ~ page.filePage %}
+                        {% set where = 'page ' ~ page.filePage ~ ' de ' ~ deposit.originalName %}
+                        <li class="card deposit-page{{ page.thumb ? ' deposit-page--thumb' }}">
+                            {% if page.thumb %}
+                                <a class="deposit-page__thumb" href="{{ path('app_deposit_thumb', {id: deposit.id, filePage: page.filePage}) }}" target="_blank" data-turbo="false">
+                                    <img src="{{ path('app_deposit_thumb', {id: deposit.id, filePage: page.filePage}) }}" alt="Aperçu de la {{ where }}" width="200" loading="lazy">
+                                    <span class="note">Agrandir<span class="sr-only"> l'aperçu de la {{ where }} (nouvel onglet)</span></span>
+                                </a>
+                            {% endif %}
+                            <div>
+                                <h3 id="page-{{ key }}" style="font-size: var(--text-lg)">Page {{ page.filePage }} de « {{ deposit.originalName }} »</h3>
+                                <p class="note" style="margin: 2px 0 12px">{{ item.reason.label }}{{ page.copy ? ', copie n° ' ~ page.copy ~ ' page ' ~ page.page ~ ' d\'après le QR code' }}.</p>
+                                {% if targets is not empty %}
+                                    <form method="post" action="{{ path('app_deposit_page', {id: deposit.id, filePage: page.filePage}) }}" data-turbo-frame="_top" aria-labelledby="page-{{ key }}">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('deposit-page-' ~ key) }}">
+                                        <div class="deposit-page__fields">
+                                            <div class="field">
+                                                <label for="exam-{{ key }}">Épreuve</label>
+                                                <select id="exam-{{ key }}" name="exam" required>
+                                                    <option value="">Choisissez…</option>
+                                                    {% for target in targets %}
+                                                        <option value="{{ target.exam.id }}">{{ target.exam.title }}</option>
+                                                    {% endfor %}
+                                                </select>
+                                            </div>
+                                            <div class="field">
+                                                <label for="copy-{{ key }}">Copie n°</label>
+                                                <input type="number" id="copy-{{ key }}" name="copy" min="1" inputmode="numeric" required value="{{ page.copy }}">
+                                            </div>
+                                            <div class="field">
+                                                <label for="page-number-{{ key }}">Page</label>
+                                                <input type="number" id="page-number-{{ key }}" name="page" min="1" inputmode="numeric" required value="{{ page.page }}">
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <button class="btn btn--primary" type="submit">Rattacher</button>
+                                            <button class="btn btn--ghost" type="submit" name="dismiss" value="1" formnovalidate>Écarter cette page</button>
+                                        </div>
+                                    </form>
+                                {% else %}
+                                    <form method="post" action="{{ path('app_deposit_page', {id: deposit.id, filePage: page.filePage}) }}" data-turbo-frame="_top">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('deposit-page-' ~ key) }}">
+                                        <button class="btn btn--ghost" type="submit" name="dismiss" value="1">Écarter<span class="sr-only"> la {{ where }}</span></button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+
+            <h2 id="recus-titre" style="margin: 24px 0 10px">Fichiers reçus</h2>
+            <ul class="files">
+                {% for deposit in deposits %}
+                    {% set status = deposit.status %}
+                    {% set stalled = status.value == 'queued' and deposit.error is null and deposit.uploadedAt < stalledBefore %}
+                    <li>
+                        <span>
+                            <span class="name">{{ deposit.originalName }}</span><br>
+                            <span class="note">
+                                {%- if status.value == 'done' -%}
+                                    {% set total = deposit.pages|length %}
+                                    {% set attached = deposit.attachedCounts %}
+                                    {% set counts = deposit.stateCounts %}
+                                    {% set blank = counts.blank ?? 0 %}
+                                    {% set waiting = counts.pending ?? 0 %}
+                                    {% set dismissed = counts.dismissed ?? 0 %}
+                                    {{ total }} page{{ total > 1 ? 's' }}
+                                    {%- for examId, count in attached %}
+                                        {{- loop.first ? ' : ' : ', ' }}{{ count }} pour
+                                        {% if exams[examId] is defined %}<a href="{{ path('app_exam_scans', {slug: exams[examId].slug}) }}" data-turbo-frame="_top">{{ exams[examId].title }}</a>{% else %}une épreuve supprimée{% endif %}
+                                    {%- endfor %}
+                                    {%- if blank > 0 %}{{ attached is empty ? ' : ' : ', ' }}{{ blank }} ignorée{{ blank > 1 ? 's' }} (page blanche ou énoncé){% endif %}
+                                    {%- if waiting > 0 %}{{ attached is empty and blank == 0 ? ' : ' : ', ' }}{{ waiting }} à rattacher à la main{% endif %}
+                                    {%- if dismissed > 0 %}, {{ dismissed }} écartée{{ dismissed > 1 ? 's' }}{% endif %}.
+                                {%- elseif status.value == 'failed' -%}
+                                    {{ deposit.error }}
+                                {%- elseif status.value == 'reading' -%}
+                                    Tri en cours…
+                                {%- elseif deposit.error is not null -%}
+                                    Nouvel essai prévu. {{ deposit.error }}
+                                {%- elseif stalled -%}
+                                    Le tri n'a pas commencé : le service de lecture est peut-être arrêté.
+                                {%- else -%}
+                                    En attente de tri
+                                {%- endif -%}
+                            </span>
+                        </span>
+                        <span class="row" style="gap: 8px">
+                            <twig:Badge type="{{ status.badge }}">{{ status.value == 'done' ? 'Trié' : (status.value == 'reading' ? 'Tri en cours' : status.label) }}</twig:Badge>
+                            {% if status.value == 'failed' or deposit.error is not null or stalled %}
+                                <form method="post" action="{{ path('app_deposit_retry', {id: deposit.id}) }}" data-turbo-frame="_top">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('deposit-retry-' ~ deposit.id) }}">
+                                    <button class="btn btn--sm" type="submit">Relire<span class="sr-only"> le fichier {{ deposit.originalName }}</span></button>
+                                </form>
+                            {% endif %}
+                            <form method="post" action="{{ path('app_deposit_delete', {id: deposit.id}) }}" data-turbo-frame="_top">
+                                <input type="hidden" name="_token" value="{{ csrf_token('deposit-delete-' ~ deposit.id) }}">
+                                <button class="btn btn--sm btn--ghost" type="submit">Retirer<span class="sr-only"> le fichier {{ deposit.originalName }}</span></button>
+                            </form>
+                        </span>
+                    </li>
+                {% else %}
+                    <li class="note">Aucun fichier pour l'instant.</li>
+                {% endfor %}
+            </ul>
+        </turbo-frame>
+    </section>
+
+    <twig:DesignNotes>
+        <li>Le tri se fait en tâche de fond : seul le QR code de chaque page est lu, puis les pages d'une même épreuve forment un fichier lu à l'étape Scans de cette épreuve.</li>
+        <li>Seules les épreuves du compte sont candidates, et la clé du QR code est vérifiée avec la graine de l'épreuve.</li>
+        <li>Une page rattachée à la main est lue comme la copie et la page indiquées, sans son QR code.</li>
+        <li>« Retirer » efface le fichier déposé et ses aperçus ; les pages déjà rattachées restent dans leur épreuve.</li>
+    </twig:DesignNotes>
+{% endblock %}

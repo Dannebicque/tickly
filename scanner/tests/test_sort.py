@@ -25,7 +25,7 @@ def test_sort_reads_each_qr_and_saves_thumbnails(example_pdf, tmp_path):
     codes = [parse(p["qr"], EXAMPLE_SEED) for p in pages]
     assert [(c.copy, c.page) for c in codes] == [(1, 1), (1, 2), (2, 1), (2, 2)]
     thumb = cv2.imread(str(tmp_path / "vignettes" / pages[0]["thumb"]))
-    assert thumb.shape[1] == 300
+    assert thumb.shape[1] == 800
     assert {p["markers"] for p in pages} == {4}
 
 

@@ -1,0 +1,23 @@
+{# Zone de dépôt des scans (ScanUploadFormType) : étape Scans d'une épreuve et dépôt depuis l'accueil. #}
+{{ include('form/_error_summary.html.twig') }}
+{{ form_start(form, {attr: {novalidate: 'novalidate', 'aria-labelledby': labelledby, 'data-controller': 'dropzone'}}) }}
+    {% set field = form.files %}
+    <label class="dropzone{{ field.vars.errors|length > 0 ? ' is-invalid' }}" for="{{ field.vars.id }}" data-dropzone-target="zone">
+        <twig:Icon name="upload" size="40" />
+        <b>Glissez vos fichiers ici ou cliquez pour les choisir</b>
+        <span class="note" id="{{ field.vars.id }}_help">PDF, JPEG ou PNG, 100 Mo et 20 fichiers au plus par envoi</span>
+        {{ form_widget(field, {attr: {
+            'aria-describedby': field.vars.id ~ '_help' ~ (field.vars.errors|length > 0 ? ' ' ~ field.vars.id ~ '_error1'),
+            'aria-invalid': field.vars.errors|length > 0 ? 'true' : false,
+            'data-dropzone-target': 'input',
+            'data-action': 'change->dropzone#show',
+        }}) }}
+    </label>
+    {% for error in field.vars.errors %}
+        <p class="field-error" id="{{ field.vars.id }}_error{{ loop.index }}">{{ error.message }}</p>
+    {% endfor %}
+    <p class="note" data-dropzone-target="chosen" aria-live="polite" style="margin: 8px 0 0"></p>
+    <div class="row" style="margin-top: 12px">
+        <button class="btn btn--primary" type="submit">Envoyer les fichiers</button>
+    </div>
+{{ form_end(form) }}

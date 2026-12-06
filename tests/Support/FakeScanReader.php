@@ -21,8 +21,14 @@ final class FakeScanReader implements ScanReader
     /** @var list<array<string, mixed>>|ScanReaderException */
     private static array|ScanReaderException $next = [];
 
-    /** @var list<array{layout: string, seed: int, exam: int, file: string, images: string|null}> */
+    /** @var list<array<string, mixed>>|ScanReaderException */
+    private static array|ScanReaderException $nextSort = [];
+
+    /** @var list<array{layout: string, seed: int, exam: int, file: string, images: string|null, forced: array{copy: int, page: int}|null}> */
     public static array $calls = [];
+
+    /** @var list<array{pages: list<array{file: string, page: int}>, output: string}> */
+    public static array $splits = [];
 
     /** @param list<array<string, mixed>>|ScanReaderException $pages */
     public static function willReturn(array|ScanReaderException $pages): void
@@ -31,9 +37,55 @@ final class FakeScanReader implements ScanReader
         self::$calls = [];
     }
 
-    public function read(string $layoutPath, int $seed, int $examId, string $file, ?string $imagesDir = null): array
+    /**
+     * Résultat du tri d'un dépôt depuis l'accueil.
+     *
+     * @param list<array<string, mixed>>|ScanReaderException $pages
+     */
+    public static function willSort(array|ScanReaderException $pages): void
     {
-        self::$calls[] = ['layout' => $layoutPath, 'seed' => $seed, 'exam' => $examId, 'file' => $file, 'images' => $imagesDir];
+        self::$nextSort = $pages;
+        self::$splits = [];
+        self::$calls = [];
+    }
+
+    /**
+     * Pages rassemblées par split() depuis willSort().
+     *
+     * @phpstan-impure change à chaque requête du client de test
+     *
+     * @return list<array{pages: list<array{file: string, page: int}>, output: string}>
+     */
+    public static function splits(): array
+    {
+        return self::$splits;
+    }
+
+    public function sort(string $file, ?string $thumbsDir = null): array
+    {
+        if (self::$nextSort instanceof ScanReaderException) {
+            throw self::$nextSort;
+        }
+        foreach (self::$nextSort as $page) {
+            if (null !== $thumbsDir && \is_string($page['thumb'] ?? null)) {
+                (new Filesystem())->dumpFile($thumbsDir.'/'.$page['thumb'], self::PNG);
+            }
+        }
+
+        return self::$nextSort;
+    }
+
+    public function split(array $pages, string $output): int
+    {
+        self::$splits[] = ['pages' => $pages, 'output' => $output];
+        (new Filesystem())->dumpFile($output, '%PDF-1.7 pages triées');
+
+        return \count($pages);
+    }
+
+    public function read(string $layoutPath, int $seed, int $examId, string $file, ?string $imagesDir = null, ?array $forced = null): array
+    {
+        self::$calls[] = ['layout' => $layoutPath, 'seed' => $seed, 'exam' => $examId, 'file' => $file, 'images' => $imagesDir, 'forced' => $forced];
         if (self::$next instanceof ScanReaderException) {
             throw self::$next;
         }

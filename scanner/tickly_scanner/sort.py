@@ -26,7 +26,8 @@ from .files import UnreadableFile, pages_of
 from .page import straighten
 from .qr import read_qr
 
-THUMB_WIDTH = 300
+# Assez large pour lire le numéro de copie imprimé et le nom écrit par l'élève
+THUMB_WIDTH = 800
 
 
 def sort_file(path: Path, thumbs: Path | None = None) -> list[dict[str, Any]]:
