@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace App\Form;
 
 use App\Entity\Exam;
+use App\Entity\StudentList;
+use App\Entity\User;
+use App\Repository\StudentListRepository;
+use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
@@ -13,7 +17,7 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
- * Titre et date d'une épreuve ; à la création, le mode d'écriture préféré.
+ * Titre, date et liste d'élèves d'une épreuve ; à la création, le mode d'écriture préféré.
  *
  * @extends AbstractType<Exam>
  */
@@ -45,6 +49,15 @@ final class ExamFormType extends AbstractType
                 'invalid_message' => 'Indiquez une date valide, par exemple 18/12/2026.',
                 'row_attr' => ['class' => 'field--date'],
             ])
+            ->add('studentList', EntityType::class, [
+                'label' => 'Liste d\'élèves',
+                'class' => StudentList::class,
+                'choice_label' => 'name',
+                'query_builder' => static fn (StudentListRepository $lists) => $lists->ownedBy($options['owner']),
+                'required' => false,
+                'placeholder' => 'Aucune pour l\'instant',
+                'help' => 'Elle sert à reconnaître les numéros cochés sur les copies. Vous pouvez la choisir plus tard.',
+            ])
         ;
 
         if ($options['with_editor_mode']) {
@@ -66,6 +79,8 @@ final class ExamFormType extends AbstractType
             'with_editor_mode' => false,
             'csrf_message' => 'Le formulaire a expiré. Envoyez-le à nouveau.',
         ]);
+        $resolver->setRequired('owner');
+        $resolver->setAllowedTypes('owner', User::class);
         $resolver->setAllowedTypes('with_editor_mode', 'bool');
     }
 }

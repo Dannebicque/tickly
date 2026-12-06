@@ -79,7 +79,7 @@ final class ExamController extends AbstractController
     public function new(Request $request, #[CurrentUser] User $user, ExamSlugger $slugger): Response
     {
         $exam = new Exam($user);
-        $form = $this->createForm(ExamFormType::class, $exam, ['with_editor_mode' => true]);
+        $form = $this->createForm(ExamFormType::class, $exam, ['with_editor_mode' => true, 'owner' => $user]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -106,7 +106,7 @@ final class ExamController extends AbstractController
     public function edit(Request $request, #[CurrentUser] User $user, string $slug): Response
     {
         $exam = $this->find($user, $slug);
-        $form = $this->createForm(ExamFormType::class, $exam);
+        $form = $this->createForm(ExamFormType::class, $exam, ['owner' => $user]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {

@@ -66,6 +66,11 @@ class Exam
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $copiesGeneratedAt = null;
 
+    /** Liste d'élèves qui ont passé l'épreuve, pour reconnaître les numéros cochés. */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?StudentList $studentList = null;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -273,6 +278,18 @@ class Exam
         $this->copiesGeneratedAt = null;
 
         return $wasGenerated;
+    }
+
+    public function getStudentList(): ?StudentList
+    {
+        return $this->studentList;
+    }
+
+    public function setStudentList(?StudentList $studentList): static
+    {
+        $this->studentList = $studentList;
+
+        return $this;
     }
 
     public function getCreatedAt(): \DateTimeImmutable

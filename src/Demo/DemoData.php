@@ -59,17 +59,6 @@ final class DemoData
         throw new NotFoundHttpException(\sprintf('Épreuve « %s » introuvable.', $slug));
     }
 
-    /** @return list<array{name: string, count: int, usedBy: string}> */
-    public function studentLists(): array
-    {
-        return [
-            ['name' => '1re spé maths, groupes A et B', 'count' => 52, 'usedBy' => 'Dérivation, contrôle 2'],
-            ['name' => 'BUT MMI 1, promo entière', 'count' => 184, 'usedBy' => 'Initiation au développement web'],
-            ['name' => 'L2 Physique, TD 3', 'count' => 31, 'usedBy' => 'Thermodynamique'],
-            ['name' => 'Terminale, groupe 2', 'count' => 29, 'usedBy' => 'La guerre froide'],
-        ];
-    }
-
     /**
      * Le sujet : sections, textes communs et questions, dans l'ordre.
      * Même modèle JSON que l'îlot Vue de l'éditeur (assets/vue/lib/subject.js).

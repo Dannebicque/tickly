@@ -1,0 +1,81 @@
+{% extends 'base.html.twig' %}
+
+{% set failed = (form.vars.submitted and not form.vars.valid) or (roster and not roster.valid) %}
+
+{% block title %}{{ failed ? 'Erreur : ' }}Nouvelle liste d'élèves{% endblock %}
+
+{% block body %}
+    <div style="max-width: 760px">
+        <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+            <ol>
+                <li><a href="{{ path('app_student_list_index') }}">Listes d'élèves</a></li>
+                <li aria-current="page">Nouvelle liste</li>
+            </ol>
+        </nav>
+        <h1 tabindex="-1">Nouvelle liste d'élèves</h1>
+        <p class="lead">Importez l'export de votre tableur ou de votre logiciel de vie scolaire. Les colonnes sont reconnues automatiquement ; vous vérifiez l'aperçu avant de créer la liste.</p>
+
+        <div style="margin-top: 16px">{{ include('form/_error_summary.html.twig') }}</div>
+
+        {% if roster and roster.errors is not empty %}
+            <twig:Alert type="error" role="alert" style="margin-top: 16px">
+                <p><b>{{ roster.errors|length > 1 ? 'La liste contient ' ~ roster.errors|length ~ ' erreurs.' : 'La liste contient 1 erreur.' }}</b> Corrigez le texte ci-dessous ou votre fichier, puis revoyez l'aperçu.</p>
+                <ul>
+                    {% for error in roster.errors|slice(0, 20) %}<li>{{ error }}</li>{% endfor %}
+                    {% if roster.errors|length > 20 %}<li>Et {{ roster.errors|length - 20 }} autres.</li>{% endif %}
+                </ul>
+            </twig:Alert>
+        {% endif %}
+
+        {# L'aperçu répond 200 à l'envoi du formulaire, ce que Turbo n'affiche pas : envoi classique #}
+        {{ form_start(form, {attr: {novalidate: 'novalidate', 'data-turbo': 'false', style: 'margin-top: 24px'}}) }}
+            {{ form_row(form.name) }}
+            {{ form_row(form.file) }}
+            {{ form_row(form.source) }}
+
+            {% if roster and roster.valid %}
+                <section aria-labelledby="preview-title" style="margin-top: var(--space-6)">
+                    <h2 id="preview-title" tabindex="-1">Aperçu : {{ roster.students|length }} élève{{ roster.students|length > 1 ? 's' }}</h2>
+                    <p class="note" style="margin: 4px 0 12px">
+                        Colonnes reconnues : {{ roster.columns|map(c => c.label)|join(', ') }}{{ roster.hasHeader ? ' (première ligne d\'en-têtes ignorée)' : ' (sans ligne d\'en-têtes)' }}.
+                    </p>
+                    {% for warning in roster.warnings %}
+                        <twig:Alert style="margin-bottom: 12px"><p>{{ warning }}</p></twig:Alert>
+                    {% endfor %}
+                    <div class="scroll-x" tabindex="0" role="region" aria-labelledby="preview-title" style="max-height: 420px">
+                        <table>
+                            <caption class="sr-only">Élèves lus</caption>
+                            <thead><tr><th scope="col">Nom</th><th scope="col">Prénom</th><th scope="col">Numéro</th></tr></thead>
+                            <tbody>
+                                {% for student in roster.students %}
+                                    <tr><td>{{ student.lastName }}</td><td>{{ student.firstName }}</td><td class="tabular">{{ student.number ?? 'Sans numéro' }}</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            {% endif %}
+
+            <div class="row" style="margin-top: var(--space-5)">
+                {% if roster and roster.valid %}
+                    {{ form_widget(form.create, {label: 'Créer la liste de ' ~ roster.students|length ~ ' élève' ~ (roster.students|length > 1 ? 's'), attr: {class: 'btn btn--primary'}}) }}
+                    {{ form_widget(form.preview, {label: 'Revoir l\'aperçu', attr: {class: 'btn'}}) }}
+                {% else %}
+                    {{ form_widget(form.preview, {attr: {class: 'btn btn--primary'}}) }}
+                    {% do form.create.setRendered %}
+                {% endif %}
+                <a class="btn" href="{{ path('app_student_list_index') }}">Annuler</a>
+            </div>
+        {{ form_end(form) }}
+
+        <details class="panel" style="margin-top: var(--space-6)">
+            <summary><b>Formats reconnus</b></summary>
+            <ul style="padding-left: 20px; margin-top: 8px">
+                <li>Fichier CSV séparé par des points-virgules, des virgules ou des tabulations, en UTF-8 ou exporté d'Excel sous Windows.</li>
+                <li>En-têtes reconnus : « Numéro », « N° étudiant », « Identifiant » ; « Nom », « Prénom » ; ou une seule colonne « Élève » au format « DUPONT Marie ». Les autres colonnes sont ignorées.</li>
+                <li>Le numéro compte 8 chiffres, comme sur la copie. Un élève sans numéro est accepté : sa copie sera rattachée à la main.</li>
+                <li>Pour un fichier Excel ou LibreOffice, enregistrez-le en CSV, ou copiez les cellules et collez-les ici.</li>
+            </ul>
+        </details>
+    </div>
+{% endblock %}

@@ -3,29 +3,30 @@
 {% block title %}Listes d'élèves{% endblock %}
 
 {% block body %}
-    <twig:PageHead title="Listes d'élèves" lead="Une liste sert à reconnaître les numéros cochés sur les copies. Elle se réutilise d'une épreuve à l'autre." />
+    <twig:PageHead title="Listes d'élèves" lead="Une liste sert à reconnaître les numéros cochés sur les copies. Elle se réutilise d'une épreuve à l'autre.">
+        <a class="btn btn--primary" href="{{ path('app_student_list_new') }}"><twig:Icon name="plus" />Nouvelle liste</a>
+    </twig:PageHead>
 
-    <div class="grid-2">
+    {% if lists is empty %}
+        <twig:EmptyState title="Aucune liste pour l'instant" href="{{ path('app_student_list_new') }}" action="Importer ma première liste">
+            Importez l'export CSV de votre tableur ou de votre logiciel de vie scolaire, ou collez les cellules : numéro, nom et prénom.
+        </twig:EmptyState>
+    {% else %}
         <div class="scroll-x">
             <table>
                 <caption class="sr-only">Vos listes d'élèves</caption>
                 <thead><tr><th scope="col">Liste</th><th scope="col" class="num">Élèves</th><th scope="col">Utilisée par</th></tr></thead>
                 <tbody>
-                    {% for list in lists %}
-                        <tr><td>{{ list.name }}</td><td class="num">{{ list.count }}</td><td>{{ list.usedBy }}</td></tr>
+                    {% for row in lists %}
+                        <tr>
+                            <td><a href="{{ path('app_student_list_show', {id: row.list.id}) }}">{{ row.list.name }}</a></td>
+                            <td class="num">{{ row.count }}</td>
+                            <td>{{ (usedBy[row.list.id] ?? [])|join(', ')|default('Aucune épreuve') }}</td>
+                        </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-        <div class="card">
-            <h2>Importer une liste</h2>
-            <p class="note" style="margin: 6px 0 14px">Un fichier CSV ou tableur avec au moins le numéro, le nom et le prénom. Les colonnes sont reconnues automatiquement ; vous confirmez avant l'import.</p>
-            <label class="dropzone">
-                <twig:Icon name="upload" size="40" />
-                <b>Choisir un fichier</b>
-                <span class="note">CSV, XLSX ou ODS</span>
-                <input type="file" accept=".csv,.xlsx,.ods">
-            </label>
-        </div>
-    </div>
+        <p class="note" style="margin-top: 12px">Pour rattacher une liste à une épreuve, ouvrez l'épreuve puis « Modifier ».</p>
+    {% endif %}
 {% endblock %}
