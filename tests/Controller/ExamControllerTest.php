@@ -6,6 +6,7 @@ namespace App\Tests\Controller;
 
 use App\Entity\Exam;
 use App\Entity\User;
+use App\Exam\ExamStep;
 use App\Exam\FinalGrade;
 use App\Exam\MultipleChoiceRule;
 use App\Exam\PaperTemplate;
@@ -29,6 +30,27 @@ final class ExamControllerTest extends WebTestCase
 
         self::assertSelectorTextContains('.empty h2', 'Aucune épreuve');
         self::assertSelectorExists('.empty a[href="/epreuves/nouvelle"]');
+    }
+
+    public function testCardsShowWhatIsWaiting(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
+        $crawler = $client->request('GET', '/epreuves');
+        $card = static function (string $title) use (&$crawler): string {
+            return $crawler->filter('.card')->reduce(static fn ($c): bool => $c->filter('h2')->text() === $title)->text();
+        };
+
+        self::assertStringContainsString('4 points à vérifier Vérifier 4 points', $card('Dérivation, contrôle 2'));
+        self::assertStringContainsString('Brouillon Écrire les questions', $card('Thermodynamique, évaluation diagnostique'));
+        self::assertStringContainsString('Terminée Voir les notes', $card('La guerre froide, QCM de révision'));
+
+        // Vérification terminée : restent les copies à identifier (conflit, numéro incomplet)
+        $exam = static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($teacher, 'derivation');
+        self::assertNotNull($exam);
+        $exam->completeStep(ExamStep::Verification);
+        static::getContainer()->get(EntityManagerInterface::class)->flush();
+        $crawler = $client->request('GET', '/epreuves');
+        self::assertMatchesRegularExpression('/\\d+ copies à identifier/', $card('Dérivation, contrôle 2'));
     }
 
     public function testCreateExamOpensTheChosenEditorTab(): void

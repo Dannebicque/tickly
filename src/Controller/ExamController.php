@@ -77,8 +77,16 @@ final class ExamController extends AbstractController
     #[Route('', name: 'app_exam_index', methods: ['GET'])]
     public function index(#[CurrentUser] User $user, ScanDepositRepository $deposits): Response
     {
+        $exams = $this->exams->findByOwner($user);
+        $pending = [];
+        foreach ($exams as $exam) {
+            $pending[(int) $exam->getId()] = $this->pending($exam);
+        }
+
         return $this->render('exam/index.html.twig', [
-            'exams' => $this->exams->findByOwner($user),
+            'exams' => $exams,
+            // Ce qui attend l'enseignant, par épreuve : points à vérifier, copies à identifier
+            'pending' => $pending,
             // Dépôt des scans depuis l'accueil, toutes épreuves confondues (ScanDepositController)
             'depositForm' => $this->createForm(ScanUploadFormType::class, options: ['action' => $this->generateUrl('app_deposit_index')]),
             'pendingPages' => $deposits->pendingCount($user),

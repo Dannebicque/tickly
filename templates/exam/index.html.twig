@@ -34,28 +34,35 @@
                 <p class="note">
                     {% if exam.finished %}Terminée{% else %}Étape {{ step.number }} sur 7 : {{ step.label }}{% endif %}
                 </p>
+                {% set waiting = pending[exam.id] ?? {} %}
+                {% set toReview = waiting.verification ?? 0 %}
+                {% set toIdentify = waiting.identification ?? 0 %}
                 <div class="row" style="justify-content: space-between; margin-top: 12px">
                     {% if exam.finished %}
-                        <twig:Badge type="ok">Notes exportées</twig:Badge>
-                    {% elseif exam.stepsDone == 4 %}
-                        <twig:Badge type="warn">7 cases à vérifier</twig:Badge>
-                    {% elseif exam.stepsDone == 5 %}
-                        <twig:Badge type="warn">1 conflit à régler</twig:Badge>
+                        <twig:Badge type="ok">Terminée</twig:Badge>
+                    {% elseif toReview > 0 %}
+                        <twig:Badge type="warn">{{ toReview|fr_number }} point{{ toReview > 1 ? 's' }} à vérifier</twig:Badge>
+                    {% elseif toIdentify > 0 %}
+                        <twig:Badge type="warn">{{ toIdentify|fr_number }} copie{{ toIdentify > 1 ? 's' }} à identifier</twig:Badge>
                     {% elseif exam.stepsDone == 0 %}
                         <twig:Badge>Brouillon</twig:Badge>
                     {% else %}
                         <twig:Badge type="accent">En cours</twig:Badge>
                     {% endif %}
-                    <a class="btn btn--sm{{ exam.finished ? '' : ' btn--primary' }}" href="{{ path(step.route, {slug: exam.slug}) }}">
-                        {{ exam.finished ? 'Voir les notes' : (exam.stepsDone == 4 ? 'Vérifier 7 cases' : step.nextAction) }}<span class="sr-only"> : {{ exam.title }}</span>
-                    </a>
+                    {% if exam.finished %}
+                        <a class="btn btn--sm" href="{{ path('app_exam_notes', {slug: exam.slug}) }}">Voir les notes<span class="sr-only"> : {{ exam.title }}</span></a>
+                    {% elseif toReview > 0 %}
+                        <a class="btn btn--sm btn--primary" href="{{ path('app_exam_verification', {slug: exam.slug}) }}">Vérifier {{ toReview|fr_number }} point{{ toReview > 1 ? 's' }}<span class="sr-only"> : {{ exam.title }}</span></a>
+                    {% else %}
+                        <a class="btn btn--sm btn--primary" href="{{ path(step.route, {slug: exam.slug}) }}">{{ step.nextAction }}<span class="sr-only"> : {{ exam.title }}</span></a>
+                    {% endif %}
                 </div>
             </article>
         {% endfor %}
     </div>
 
     <twig:DesignNotes>
-        <li>Le bouton de chaque carte nomme l'action suivante (« Vérifier 7 cases ») plutôt qu'un « Ouvrir » générique.</li>
+        <li>Le bouton de chaque carte nomme l'action suivante (« Vérifier 3 points ») plutôt qu'un « Ouvrir » générique ; badge et bouton viennent de l'état réel de l'épreuve.</li>
         <li>La mini-ligne est décorative (<code>aria-hidden</code>) ; l'étape est aussi écrite en texte.</li>
         <li>Page Twig rendue côté serveur, Turbo Drive pour la navigation.</li>
     </twig:DesignNotes>
