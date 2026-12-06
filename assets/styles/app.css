@@ -1,3 +1,30 @@
-body {
-    background-color: lightgray;
-}
+/*
+ * Point d'entrée des styles de Tickly.
+ * Ordre : polices, jetons, base, mise en page, composants, écrans.
+ * Le catalogue des composants est visible sur /design-system.
+ */
+@import "@fontsource/figtree/400.css";
+@import "@fontsource/figtree/500.css";
+@import "@fontsource/figtree/600.css";
+@import "@fontsource/figtree/800.css";
+@import "@fontsource/caveat/500.css";
+@import "@fontsource/caveat/600.css";
+@import "katex/dist/katex.min.css";
+
+@import "./tokens.css";
+@import "./base.css";
+@import "./layout.css";
+
+@import "./components/button.css";
+@import "./components/badge.css";
+@import "./components/alert.css";
+@import "./components/card.css";
+@import "./components/form.css";
+@import "./components/table.css";
+@import "./components/progress.css";
+@import "./components/stepper.css";
+@import "./components/tabs.css";
+@import "./components/paper.css";
+
+@import "./screens/editor.css";
+@import "./screens/review.css";

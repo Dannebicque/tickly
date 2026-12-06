@@ -1,0 +1,3 @@
+{# État court. type : neutral (défaut), ok, warn, accent. #}
+{% props type = 'neutral' %}
+<span {{ attributes.defaults({class: 'badge' ~ (type != 'neutral' ? ' badge--' ~ type : '')}) }}>{% block content %}{% endblock %}</span>

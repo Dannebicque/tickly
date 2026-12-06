@@ -1,13 +1,13 @@
+/*
+ * Point d'entrée JavaScript de Tickly.
+ * - Stimulus (contrôleurs de assets/controllers/) et Turbo pour les pages Twig ;
+ * - îlots Vue (assets/vue/controllers/) montés par {{ vue_component() }}.
+ */
 import { registerVueControllerComponents } from '@symfony/ux-vue';
 import './stimulus_bootstrap.js';
-/*
- * Welcome to your app's main JavaScript file!
- *
- * We recommend including the built version of this JavaScript file
- * (and its CSS file) in your base layout (base.html.twig).
- */
-
-// any CSS you import will output into a single css file (app.css in this case)
 import './styles/app.css';
 
-registerVueControllerComponents(require.context('./vue/controllers', true, /\.vue$/));
+registerVueControllerComponents(import.meta.webpackContext('./vue/controllers', {
+    recursive: true,
+    regExp: /\.vue$/,
+}));

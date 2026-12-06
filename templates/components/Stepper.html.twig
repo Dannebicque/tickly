@@ -1,0 +1,22 @@
+{#
+  La ligne de métro d'une épreuve : 7 étapes, toujours cliquables.
+  L'état de chaque étape est donné en texte aux lecteurs d'écran.
+  pending : nombre de points à traiter par étape (clé = valeur de l'enum).
+#}
+{% props exam, current, pending = {} %}
+<nav aria-label="Étapes de l'épreuve" class="scroll-x">
+    <ol class="metro">
+        {% for step in enum('App\\Exam\\ExamStep').cases() %}
+            {% set state = exam.stepState(step) %}
+            {% set count = pending[step.value] ?? 0 %}
+            <li class="is-{{ state }}">
+                <a href="{{ path(step.route, {slug: exam.slug}) }}" {% if step == current %}aria-current="step"{% endif %}>
+                    <span class="metro__dot" aria-hidden="true">{% if state == 'done' %}<twig:Icon name="check" size="14" />{% else %}{{ step.number }}{% endif %}</span>
+                    <span class="metro__label">{{ step.label }}</span>
+                    {% if count > 0 %}<span class="badge badge--warn" aria-hidden="true">{{ count }}</span>{% endif %}
+                    <span class="sr-only">, {{ {done: 'terminée', next: 'étape en cours', todo: 'à venir'}[state] }}{% if count > 0 %}, {{ count }} point{{ count > 1 ? 's' }} à traiter{% endif %}</span>
+                </a>
+            </li>
+        {% endfor %}
+    </ol>
+</nav>

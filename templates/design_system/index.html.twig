@@ -1,0 +1,124 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Design system{% endblock %}
+
+{% block body %}
+    <twig:PageHead title="Design system" lead="Jetons, composants et règles d'accessibilité de Tickly. Chaque bloc ci-dessous est le composant réel : modifiez assets/styles/ et cette page suit." />
+
+    <section class="stack" aria-labelledby="ds-colors">
+        <h2 id="ds-colors">Couleurs</h2>
+        <p class="note">Chaque jeton a une valeur claire et une valeur sombre (<code>light-dark()</code>). Le bouton « Mode sombre » en haut force le thème ; sinon, le système décide.</p>
+        <ul class="kpis">
+            {% for token, usage in {
+                '--color-bg': 'Fond', '--color-panel': 'Panneau', '--color-ink': 'Texte', '--color-muted': 'Texte secondaire',
+                '--color-line': 'Bordures', '--color-accent': 'Ligne, actions', '--color-ok': 'Terminé, juste', '--color-warn': 'À vérifier',
+                '--color-err': 'Erreur', '--color-focus': 'Focus',
+            } %}
+                <li class="kpi">
+                    <span aria-hidden="true" style="display: block; height: 36px; border-radius: 8px; border: 1px solid var(--color-line); background: var({{ token }}); margin-bottom: 8px"></span>
+                    <b style="font-size: var(--text-base)">{{ usage }}</b>
+                    <span><code>{{ token }}</code></span>
+                </li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section class="stack" aria-labelledby="ds-type" style="margin-top: 32px">
+        <h2 id="ds-type">Typographie</h2>
+        <div class="card stack">
+            <p style="font: 800 var(--text-2xl)/1.1 var(--font-sans); letter-spacing: -0.02em">Titre d'écran (h1, Figtree 800)</p>
+            <h2>Titre de bloc (h2, 20 px)</h2>
+            <p>Texte courant en Figtree 16 px, interligne 1,55. Vocabulaire d'enseignant : copie, case, barème ; jamais compilation ni OMR.</p>
+            <p class="note">Texte secondaire (.note), 14 px, contraste 4,5:1 minimum.</p>
+            <p>Raccourci : <kbd>C</kbd> · code : <code>## Section</code></p>
+        </div>
+    </section>
+
+    <section class="stack" aria-labelledby="ds-buttons" style="margin-top: 32px">
+        <h2 id="ds-buttons">Boutons</h2>
+        <div class="row">
+            <button class="btn btn--primary" type="button">Action principale</button>
+            <button class="btn" type="button">Action secondaire</button>
+            <button class="btn btn--ok" type="button">Cochée <kbd>C</kbd></button>
+            <button class="btn btn--danger" type="button">Supprimer</button>
+            <button class="btn btn--sm" type="button">Petit</button>
+            <button class="btn" type="button" disabled>Désactivé</button>
+            <button class="btn btn--icon" type="button" aria-label="Ajouter"><twig:Icon name="plus" /></button>
+        </div>
+        <p class="note">Hauteur minimale 44 px. Un lien qui ressemble à un bouton reste un <code>&lt;a&gt;</code> s'il navigue.</p>
+    </section>
+
+    <section class="stack" aria-labelledby="ds-status" style="margin-top: 32px">
+        <h2 id="ds-status">États et messages</h2>
+        <div class="row">
+            <twig:Badge>Brouillon</twig:Badge>
+            <twig:Badge type="accent">En cours</twig:Badge>
+            <twig:Badge type="warn">7 cases à vérifier</twig:Badge>
+            <twig:Badge type="ok">Terminée</twig:Badge>
+        </div>
+        <twig:Alert type="info"><p>Information : le sujet sera figé après la génération.</p></twig:Alert>
+        <twig:Alert type="ok"><p>Succès : copies prêtes.</p></twig:Alert>
+        <twig:Alert><p>Avertissement : notes provisoires.</p></twig:Alert>
+    </section>
+
+    <section class="stack" aria-labelledby="ds-forms" style="margin-top: 32px">
+        <h2 id="ds-forms">Formulaires</h2>
+        <div class="grid-2">
+            <div class="card">
+                <div class="field">
+                    <label for="ds-text">Champ avec aide</label>
+                    <input type="text" id="ds-text" aria-describedby="ds-text-hint">
+                    <p class="hint" id="ds-text-hint">L'aide est liée au champ par aria-describedby.</p>
+                </div>
+                <div class="field">
+                    <label for="ds-err">Champ en erreur</label>
+                    <input type="text" id="ds-err" aria-invalid="true" aria-describedby="ds-err-msg">
+                    <p class="field-error" id="ds-err-msg">Le message dit comment corriger.</p>
+                </div>
+                <div class="field">
+                    <label for="ds-select">Liste déroulante</label>
+                    <select id="ds-select"><option>Tout ou rien</option><option>Proportionnel</option></select>
+                </div>
+            </div>
+            <div class="card">
+                <fieldset>
+                    <legend>Options (radio)</legend>
+                    <label class="option"><input type="radio" name="ds-r" checked><span><b>Standard</b><span class="option__desc">Description de l'effet en une ligne.</span></span></label>
+                    <label class="option"><input type="radio" name="ds-r"><span><b>Grands caractères</b></span></label>
+                </fieldset>
+                <fieldset class="chips">
+                    <legend>Filtres</legend>
+                    <label><input type="radio" name="ds-f" checked> Toutes <span class="badge">51</span></label>
+                    <label><input type="radio" name="ds-f"> À contrôler <span class="badge">2</span></label>
+                </fieldset>
+            </div>
+        </div>
+    </section>
+
+    <section class="stack" aria-labelledby="ds-stepper" style="margin-top: 32px">
+        <h2 id="ds-stepper">Ligne d'étapes</h2>
+        <p class="note">Les sept étapes restent toujours ouvertes ; l'état est donné en texte aux lecteurs d'écran.</p>
+        <div class="panel"><twig:Stepper :exam="demo_exam" :current="demo_step" :pending="{verification: 7}" /></div>
+    </section>
+
+    <section class="stack" aria-labelledby="ds-data" style="margin-top: 32px">
+        <h2 id="ds-data">Données</h2>
+        <ul class="kpis">
+            <li class="kpi"><b>51 / 52</b><span>copies reçues</span></li>
+            <li class="kpi"><b>12,75</b><span>moyenne sur 20</span></li>
+        </ul>
+        <div class="progress" role="img" aria-label="Progression : 40 %"><i style="width: 40%"></i></div>
+    </section>
+
+    <section class="stack" aria-labelledby="ds-a11y" style="margin-top: 32px">
+        <h2 id="ds-a11y">Règles d'accessibilité (RGAA 4.1 / WCAG 2.2 AA)</h2>
+        <ul style="padding-left: 20px">
+            <li>Tout au clavier ; focus toujours visible (contour de 3 px, jaune en mode sombre).</li>
+            <li>Un seul <code>h1</code> par écran, titres hiérarchisés, <code>&lt;title&gt;</code> unique par écran.</li>
+            <li>Cibles de 44 px minimum ; jamais d'information portée par la seule couleur.</li>
+            <li>Chaque graphique a une alternative en tableau ; chaque champ a un libellé visible.</li>
+            <li>Les icônes sont décoratives (<code>aria-hidden</code>) ; le texte porte le sens.</li>
+            <li>Mouvements réduits si l'utilisateur le demande (<code>prefers-reduced-motion</code>).</li>
+        </ul>
+    </section>
+{% endblock %}

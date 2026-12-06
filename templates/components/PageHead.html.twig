@@ -1,0 +1,9 @@
+{# En-tête d'écran : h1 (cible du focus après navigation), phrase d'introduction, actions. #}
+{% props title, lead = null %}
+<div class="page-head">
+    <div>
+        <h1 tabindex="-1">{{ title }}</h1>
+        {% if lead %}<p class="lead">{{ lead }}</p>{% endif %}
+    </div>
+    {% block content %}{% endblock %}
+</div>

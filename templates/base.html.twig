@@ -1,25 +1,65 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr" data-controller="theme">
     <head>
         <meta charset="UTF-8">
-        <title>{% block title %}Welcome!{% endblock %}</title>
-        <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>⚫️</text><text y=%221.3em%22 x=%220.2em%22 font-size=%2276%22 fill=%22%23fff%22>sf</text></svg>">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>{% block title %}{% endblock %} · Tickly</title>
+        <meta name="description" content="Tickly : créer, imprimer et corriger des QCM papier depuis le navigateur.">
+        <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+        {# Applique le thème choisi avant l'affichage, pour éviter un flash clair en mode sombre #}
+        <script>try{var t=localStorage.getItem('tickly-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
         {% block stylesheets %}
             {{ encore_entry_link_tags('app') }}
         {% endblock %}
-
         {% block javascripts %}
             {{ encore_entry_script_tags('app') }}
         {% endblock %}
-
-        {% set frankenphp_hot_reload = app.request.server.get('FRANKENPHP_HOT_RELOAD') %}
-        {% if frankenphp_hot_reload %}
-        <meta name="frankenphp-hot-reload:url" content="{{ frankenphp_hot_reload }}">
-        <script src="https://cdn.jsdelivr.net/npm/idiomorph"></script>
-        <script src="https://cdn.jsdelivr.net/npm/frankenphp-hot-reload/+esm" type="module"></script>
-        {% endif %}
     </head>
     <body>
-        {% block body %}{% endblock %}
+        <a class="skip-link" href="#main">Aller au contenu</a>
+
+        <header class="topbar">
+            <div class="wrap">
+                <a class="brand" href="{{ path('app_exam_index') }}">
+                    <twig:Logo />
+                    <span>Tickly</span>
+                </a>
+                {% set section = app.current_route starts with 'app_exam' ? 'exam' : app.current_route %}
+                <nav class="main-nav" aria-label="Navigation principale">
+                    <ul>
+                        <li><a href="{{ path('app_exam_index') }}" {% if section == 'exam' %}aria-current="page"{% endif %}>Épreuves</a></li>
+                        <li><a href="{{ path('app_student_list_index') }}" {% if section == 'app_student_list_index' %}aria-current="page"{% endif %}>Listes d'élèves</a></li>
+                        <li><a href="{{ path('app_account') }}" {% if section == 'app_account' %}aria-current="page"{% endif %}>Compte</a></li>
+                    </ul>
+                </nav>
+                <div class="topbar__end">
+                    <p class="quota"><span class="meter" aria-hidden="true"><i style="width: 67%"></i></span><span>2 générations sur 3 ce mois-ci</span></p>
+                    <button type="button" class="btn btn--sm btn--ghost" data-action="theme#toggle" data-theme-target="button" aria-pressed="false">
+                        <twig:Icon name="moon" />
+                        <span>Mode sombre</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        {% block exam_head %}{% endblock %}
+
+        <main id="main" tabindex="-1">
+            <div class="wrap">
+                {% for type, messages in app.flashes %}
+                    {% for message in messages %}
+                        <twig:Alert type="{{ type }}" role="status">{{ message }}</twig:Alert>
+                    {% endfor %}
+                {% endfor %}
+                {% block body %}{% endblock %}
+            </div>
+        </main>
+
+        <footer class="site-footer">
+            <div class="wrap row" style="justify-content: space-between">
+                <p>Maquette navigable : toutes les données sont fictives.</p>
+                <p><a href="{{ path('app_design_system') }}">Design system</a> · <a href="https://github.com/Dannebicque/tickly">Code source (AGPL-3.0)</a></p>
+            </div>
+        </footer>
     </body>
 </html>

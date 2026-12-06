@@ -1,0 +1,13 @@
+/* Badges : un état en quelques mots, jamais par la couleur seule */
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 600; padding: 2px 10px;
+  border-radius: var(--radius-full); background: var(--color-panel); color: var(--color-muted); white-space: nowrap;
+}
+.badge--ok { background: var(--color-ok-bg); color: var(--color-ok); }
+.badge--warn { background: var(--color-warn-bg); color: var(--color-warn); }
+.badge--accent { background: var(--color-accent-bg); color: var(--color-accent); }
+
+.tag { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: var(--radius-sm); border: 1px solid currentColor; white-space: nowrap; }
+.tag--vue { color: var(--color-ok); }
+.tag--twig { color: var(--color-accent); }

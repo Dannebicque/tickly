@@ -1,0 +1,44 @@
+/* Formulaires : libellé visible, aide liée (aria-describedby), erreur à côté du champ */
+label, legend { font-weight: 600; }
+.field { display: grid; gap: 6px; margin-bottom: var(--space-4); }
+
+input[type="text"], input[type="number"], input[type="date"], input[type="email"], input[type="search"], select, textarea {
+  font: inherit; font-size: 16px; color: var(--color-ink); background: var(--color-bg);
+  border: 1px solid var(--color-field-border); border-radius: 8px;
+  padding: 10px 12px; min-height: var(--target-min); width: 100%;
+}
+textarea { min-height: 90px; resize: vertical; line-height: 1.45; }
+textarea.code { font: 14px/1.6 var(--font-mono); min-height: 420px; tab-size: 2; }
+[aria-invalid="true"] { border-color: var(--color-err); border-width: 2px; }
+.field-error { color: var(--color-err); font-weight: 600; font-size: var(--text-sm); }
+
+fieldset { border: 0; padding: 0; margin: 0 0 var(--space-4); }
+legend { padding: 0; margin-bottom: 8px; }
+
+/* Option : radio ou case à cocher dans une grande zone cliquable */
+.option {
+  display: flex; gap: 10px; align-items: flex-start; min-height: var(--target-min);
+  padding: 10px 12px; border: 1px solid var(--color-line); border-radius: var(--radius);
+  margin-bottom: 8px; cursor: pointer; font-weight: 400;
+}
+.option:has(input:checked) { border-color: var(--color-accent); background: var(--color-accent-bg); }
+.option input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--color-accent); flex: none; }
+.option b { display: block; }
+.option__desc { display: block; font-size: var(--text-sm); color: var(--color-muted); }
+
+/* Filtres en pastilles (boutons radio) */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.chips label { display: inline-flex; align-items: center; gap: 8px; min-height: var(--target-min); padding: 0 14px; border: 1px solid var(--color-line); border-radius: var(--radius-full); cursor: pointer; font-weight: 600; }
+.chips label:has(input:checked) { border-color: var(--color-accent); background: var(--color-accent-bg); color: var(--color-accent); }
+.chips input { accent-color: var(--color-accent); }
+
+/* Zone de dépôt : un vrai <input type="file"> dans son libellé */
+.dropzone {
+  position: relative; display: grid; place-items: center; text-align: center; gap: 8px;
+  padding: 32px 20px; border: 2px dashed var(--color-accent); border-radius: var(--radius-lg);
+  background: var(--color-accent-bg); cursor: pointer;
+}
+.dropzone.is-over { background: var(--color-bg); }
+.dropzone svg { width: 40px; height: 40px; color: var(--color-accent); }
+.dropzone input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.dropzone:focus-within { outline: 3px solid var(--color-focus); outline-offset: 2px; }

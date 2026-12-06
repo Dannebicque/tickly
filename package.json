@@ -1,5 +1,26 @@
 {
+    "name": "tickly",
+    "private": true,
+    "license": "AGPL-3.0-or-later",
+    "type": "module",
+    "engines": {
+        "node": ">=22"
+    },
+    "scripts": {
+        "dev-server": "encore dev-server",
+        "dev": "encore dev",
+        "watch": "encore dev --watch",
+        "build": "encore production",
+        "test": "node --test 'assets/**/*.test.js'",
+        "a11y": "node tests/a11y/audit.mjs"
+    },
+    "dependencies": {
+        "@fontsource/caveat": "^5.2.0",
+        "@fontsource/figtree": "^5.2.0",
+        "katex": "^0.16.22"
+    },
     "devDependencies": {
+        "@axe-core/playwright": "^4.10.0",
         "@babel/core": "^8.0.0",
         "@babel/preset-env": "^8.0.0",
         "@hotwired/stimulus": "^3.0.0",
@@ -10,16 +31,10 @@
         "@symfony/webpack-encore": "^7.0.0",
         "babel-plugin-polyfill-corejs3": "^1.0.0",
         "core-js": "^3.49.0",
+        "playwright": "^1.65.0",
         "vue": "^3.0",
+        "vue-loader": "^17.4.0",
         "webpack": "^5.82",
         "webpack-cli": "^7.0.0"
-    },
-    "license": "UNLICENSED",
-    "private": true,
-    "scripts": {
-        "dev-server": "encore dev-server",
-        "dev": "encore dev",
-        "watch": "encore dev --watch",
-        "build": "encore production --progress"
     }
 }
