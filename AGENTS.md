@@ -19,16 +19,23 @@ Tickly crée, imprime et corrige des QCM papier depuis le navigateur (alternativ
 
 ## Commandes
 
+Le `Makefile` est le point d'entrée : `make` liste les cibles. Réutilisez-les plutôt que de recopier les commandes, et ajoutez-y toute nouvelle tâche courante (avec un `## commentaire` pour `make help`).
+
 ```bash
-docker compose up -d --build --wait   # stack complète, http://localhost:8000
-make qa                               # style PHP/Twig, PHPStan, PHPUnit, tests JS
-npm test                              # tests JS (node --test, pas vitest)
-npm run build                         # build Vite
-npm run a11y                          # audit axe-core clair + sombre (serveur lancé)
-make copie                            # var/copie-exemple.pdf avec Typst
+make install        # première mise en route (image, conteneurs, dépendances, base)
+make up / make down # stack complète, http://localhost:8000
+make qa             # style PHP/Twig, lint Symfony, PHPStan, PHPUnit, tests JS (comme la CI)
+make test-js        # tests JS (node --test, pas vitest)
+make assets         # build Vite
+make a11y           # audit axe-core clair + sombre (stack lancée)
+make copie          # var/copie-exemple.pdf avec Typst
+make ci             # qa + a11y + copie
+make doctor         # diagnostic Docker, horloge, disque, réseau, ports
 ```
 
-La CI (`.github/workflows/ci.yaml`) lance tout cela, a11y comprise : une PR doit être verte.
+Sans Docker (PHP 8.4, Node 22, Typst sur la machine) : ajoutez `NO_DOCKER=1`, par exemple `make qa NO_DOCKER=1`.
+
+La CI (`.github/workflows/ci.yaml`) lance tout cela, a11y comprise : une PR doit être verte. Si vous changez une étape de la CI, mettez à jour la cible correspondante du Makefile, et inversement.
 
 ## Interface : règles non négociables
 

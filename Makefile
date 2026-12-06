@@ -1,53 +1,179 @@
-# Raccourcis de développement. `make` liste les commandes.
-DC = docker compose
-PHP = $(DC) exec php
+# Raccourcis de développement de Tickly. `make` (ou `make help`) liste les commandes.
+#
+# Tout passe par Docker Compose par défaut. Avec PHP 8.4, Composer, Node 22 et
+# Typst installés sur la machine, ajoutez NO_DOCKER=1 pour lancer les mêmes
+# commandes sans conteneur : `make qa NO_DOCKER=1`.
 
+SHELL := /bin/sh
 .DEFAULT_GOAL := help
-.PHONY: help up down logs sh install build qa cs cs-fix stan test test-js a11y copie
+
+# Docker Compose lit .env ; .env.local (non versionné) peut changer les ports.
+DC = docker compose$(if $(wildcard .env.local), --env-file .env --env-file .env.local)
+
+ifeq ($(NO_DOCKER),)
+PHP  = $(DC) exec php
+NODE = $(DC) run --rm --no-deps node
+else
+PHP  =
+NODE =
+endif
+
+CONSOLE  = $(PHP) bin/console
+COMPOSER = $(PHP) composer
+
+# Ports publiés (mêmes valeurs par défaut que compose.yaml)
+HTTP_PORT ?= $(or $(shell sed -n 's/^HTTP_PORT=//p' .env.local 2>/dev/null),8000)
+APP_URL   ?= http://localhost:$(HTTP_PORT)
+
+# Image Playwright alignée sur la version du paquet npm (package-lock.json)
+PW_VERSION = $(shell sed -n '/"node_modules\/playwright"/,/"version"/s/.*"version": "\([^"]*\)".*/\1/p' package-lock.json)
+PW_IMAGE   = mcr.microsoft.com/playwright:v$(PW_VERSION)-noble
+
+# Arguments libres : make console c="debug:router", make test c="--filter=PagesTest"
+c ?=
+
+.PHONY: help install doctor build up down restart ps logs logs-php vite sh sh-node \
+	console composer npm vendor node_modules assets watch db db-reset \
+	test test-php test-js cs cs-fix lint stan qa a11y a11y-host copie ci reset
+
+##@ Premiers pas
 
 help: ## Liste les commandes
-	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+	@awk 'BEGIN {FS = ":.*## "} \
+		/^##@/ {printf "\n\033[1m%s\033[0m\n", substr($$0, 5); next} \
+		/^[a-z0-9-]+:.*## / {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@printf "\nSans Docker : ajoutez NO_DOCKER=1 (ex. make qa NO_DOCKER=1).\n"
 
-up: ## Démarre la stack (http://localhost:8000)
-	$(DC) up -d --build --wait
+install: .env.local ## Première mise en route : image, conteneurs, dépendances, base
+	$(DC) build --pull
+	$(DC) up -d --wait
+	$(COMPOSER) install --prefer-dist --no-interaction
+	$(MAKE) --no-print-directory node_modules db
+	@printf "\n\033[32mTickly tourne sur $(APP_URL)\033[0m (le serveur Vite démarre en une minute environ : make vite).\n"
+
+.env.local:
+	cp .env.local.dist .env.local
+	@echo "→ .env.local créé depuis .env.local.dist (à adapter si besoin)."
+
+doctor: ## Diagnostique l'environnement (Docker, horloge, disque, réseau, ports)
+	@HTTP_PORT=$(HTTP_PORT) sh docker/doctor.sh
+
+##@ Conteneurs
+
+build: ## Reconstruit les images de zéro (--pull --no-cache)
+	$(DC) build --pull --no-cache
+
+up: ## Démarre la stack ($(APP_URL))
+	$(DC) up -d --wait
+	@echo "→ $(APP_URL)"
 
 down: ## Arrête la stack
 	$(DC) down --remove-orphans
 
-logs: ## Suit les journaux
-	$(DC) logs -f
+restart: down up ## Redémarre la stack
+
+ps: ## État des conteneurs
+	$(DC) ps
+
+logs: ## Suit les journaux de tous les conteneurs
+	$(DC) logs -f --tail=100
+
+logs-php: ## Suit les journaux du conteneur PHP
+	$(DC) logs -f --tail=100 php
+
+vite: ## Suit le serveur Vite (rechargement à chaud, port 5173)
+	$(DC) logs -f --tail=50 node
 
 sh: ## Ouvre un shell dans le conteneur PHP
-	$(PHP) sh
+	$(DC) exec php sh
 
-install: ## Installe les dépendances PHP et JS
-	$(PHP) composer install
-	$(DC) run --rm node npm ci
+sh-node: ## Ouvre un shell dans un conteneur Node
+	$(DC) run --rm --no-deps node sh
 
-build: ## Compile les assets pour la production (arrêter le serveur Vite avant)
-	$(DC) run --rm --no-deps node npm run build
+console: ## Console Symfony (c="debug:router")
+	$(CONSOLE) $(c)
 
-qa: cs stan test test-js ## Lance toutes les vérifications (sauf a11y)
+composer: ## Composer (c="require symfony/mailer")
+	$(COMPOSER) $(c)
+
+npm: ## npm (c="outdated")
+	$(NODE) npm $(c)
+
+reset: ## Arrête tout et supprime les volumes (base de données comprise)
+	$(DC) down --remove-orphans --volumes
+
+##@ Dépendances et assets
+
+vendor: ## Installe les dépendances PHP (composer install)
+	$(COMPOSER) install --prefer-dist --no-interaction
+
+# Les paquets @symfony/ux-* viennent de vendor/ : composer avant npm.
+node_modules: ## Installe les dépendances JS (npm ci)
+	$(NODE) npm ci --no-audit --no-fund
+
+assets: ## Compile les assets dans public/build (arrête le serveur Vite)
+ifeq ($(NO_DOCKER),)
+	-$(DC) stop node
+endif
+	$(NODE) npm run build
+	@echo "→ make up relance le serveur Vite."
+
+watch: ## Compile les assets à chaque modification, sans serveur Vite
+	$(NODE) npm run watch
+
+# Les tests fonctionnels lisent public/build/entrypoints.json
+public/build/entrypoints.json:
+	$(MAKE) --no-print-directory assets
+
+##@ Base de données
+
+db: ## Crée la base et joue les migrations
+	$(CONSOLE) doctrine:database:create --if-not-exists
+	$(CONSOLE) doctrine:migrations:migrate --no-interaction --allow-no-migration
+
+db-reset: ## Supprime et recrée la base
+	$(CONSOLE) doctrine:database:drop --force --if-exists
+	$(MAKE) --no-print-directory db
+
+##@ Tests et qualité
+
+test: test-php test-js ## Tous les tests (PHP et JS)
+
+test-php: public/build/entrypoints.json ## Tests PHPUnit (c="--filter=PagesTest")
+	$(PHP) bin/phpunit $(c)
+
+test-js: ## Tests JavaScript (node:test)
+	$(NODE) npm test
 
 cs: ## Vérifie le style PHP et Twig
-	$(PHP) vendor/bin/php-cs-fixer check --diff
+	$(PHP) vendor/bin/php-cs-fixer check --diff --show-progress=none
 	$(PHP) vendor/bin/twig-cs-fixer lint
 
 cs-fix: ## Corrige le style PHP et Twig
 	$(PHP) vendor/bin/php-cs-fixer fix
 	$(PHP) vendor/bin/twig-cs-fixer fix
 
+lint: ## Vérifie Twig, YAML et le conteneur Symfony
+	$(CONSOLE) lint:twig templates
+	$(CONSOLE) lint:yaml config --parse-tags
+	$(CONSOLE) lint:container
+
 stan: ## Analyse statique (PHPStan)
-	$(PHP) vendor/bin/phpstan analyse
+	$(CONSOLE) cache:warmup --env=dev
+	$(PHP) vendor/bin/phpstan analyse --no-progress
 
-test: ## Tests PHPUnit
-	$(PHP) bin/phpunit
+qa: cs lint stan test ## Vérifications de la CI : style, lint, PHPStan, tests
 
-test-js: ## Tests JavaScript (node:test)
-	$(DC) run --rm node npm test
+a11y: ## Audit axe-core clair et sombre de la stack lancée (Playwright en Docker)
+	docker run --rm --network host --ipc host -v "$(CURDIR)":/app -w /app \
+		-e BASE_URL=$(APP_URL) $(PW_IMAGE) node tests/a11y/audit.mjs
 
-a11y: ## Audit axe-core (Playwright installé sur l'hôte)
-	BASE_URL=http://localhost:8000 npm run a11y
+a11y-host: ## Même audit avec Node et Playwright installés sur la machine
+	BASE_URL=$(APP_URL) npm run a11y
 
 copie: ## Génère var/copie-exemple.pdf avec Typst
-	$(PHP) bin/console app:copie:rendre
+	$(CONSOLE) app:copie:rendre
+
+ci: qa a11y copie ## Tout ce que vérifie la CI (stack lancée)
+	$(DC) config --quiet
+	@printf "\n\033[32mTout est vert.\033[0m\n"

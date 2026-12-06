@@ -18,31 +18,65 @@ Un enseignant de lycée ou du supérieur écrit son sujet, imprime des copies pe
 
 ## Démarrer
 
-Prérequis : Docker avec Docker Compose v2.
+Prérequis : Docker avec Docker Compose v2, et `make`.
 
 ```bash
 git clone https://github.com/Dannebicque/tickly.git
 cd tickly
-docker compose up -d --build --wait
+make install
 ```
 
-Puis ouvrez <http://localhost:8000>. Au premier démarrage, le conteneur `php` installe les dépendances Composer, puis le conteneur `node` installe les paquets npm et lance le serveur Vite (une à deux minutes). Les pages chargent leurs scripts depuis <http://localhost:5173>.
+`make install` crée `.env.local`, construit l'image, démarre les conteneurs, installe les dépendances PHP et JS et prépare la base. Ouvrez ensuite <http://localhost:8000>. Le serveur Vite démarre en une minute environ au premier lancement (`make vite` pour le suivre) ; les pages chargent leurs scripts depuis <http://localhost:5173>.
 
 | Service    | Rôle                                                          |
 |------------|---------------------------------------------------------------|
-| `php`      | FrankenPHP (Caddy + PHP 8.4) et Typst en version figée        |
+| `php`      | FrankenPHP (Caddy + PHP 8.4, Alpine) et Typst en version figée |
 | `node`     | Serveur Vite (Symfony Reprise) avec rechargement à chaud, port 5173 |
 | `database` | PostgreSQL 17 (prêt, pas encore utilisé par les maquettes)    |
 
-Commandes utiles (voir `make help`) :
+## Développement
 
-```bash
-make qa        # style, analyse statique, tests PHP et JS
-make copie     # génère var/copie-exemple.pdf avec Typst
-make sh        # shell dans le conteneur PHP
-```
+`make` liste toutes les commandes, rangées par thème. Les plus courantes :
 
-Sans Docker : PHP 8.4, Composer, Node 22 et le [binaire Typst 0.15.1](https://github.com/typst/typst/releases/tag/v0.15.1), puis `composer install`, `npm ci`, `npm run build` (ou `npm run dev` pour le rechargement à chaud) et `symfony serve` (ou `php -S 127.0.0.1:8000 -t public`).
+| Commande          | Effet                                                              |
+|-------------------|--------------------------------------------------------------------|
+| `make up` / `make down` | Démarre / arrête la stack                                    |
+| `make logs`, `make vite` | Journaux de tous les conteneurs, du serveur Vite            |
+| `make sh`         | Shell dans le conteneur PHP                                        |
+| `make console c="debug:router"` | Console Symfony (idem `make composer c=…`, `make npm c=…`) |
+| `make test`       | Tests PHPUnit et JS (`make test-php c="--filter=PagesTest"` pour un seul) |
+| `make qa`         | Ce que vérifie la CI : style, lint Symfony, PHPStan, tests          |
+| `make cs-fix`     | Corrige le style PHP et Twig                                       |
+| `make a11y`       | Audit axe-core, thèmes clair et sombre, de la stack lancée         |
+| `make copie`      | Génère `var/copie-exemple.pdf` avec Typst                          |
+| `make ci`         | `qa` + `a11y` + `copie` : tout avant d'ouvrir une pull request     |
+| `make assets`     | Compile les assets dans `public/build` (arrête le serveur Vite)    |
+| `make build`      | Reconstruit les images de zéro (`--pull --no-cache`)               |
+| `make doctor`     | Diagnostique Docker, l'horloge, le disque, le réseau et les ports  |
+
+**Réglages locaux** : `.env.local` (copié depuis [`.env.local.dist`](.env.local.dist), non versionné) change les ports, Xdebug ou la base. Le Makefile le passe à Docker Compose.
+
+**Accessibilité** : `make a11y` lance Playwright dans un conteneur (`mcr.microsoft.com/playwright`, même version que le paquet npm) en réseau `host`. Sous Docker Desktop (macOS, Windows), activez *Settings › Resources › Network › Enable host networking*, ou utilisez `make a11y-host` avec Node et Playwright installés sur la machine (`npx playwright install chromium`).
+
+**Sans Docker** : PHP 8.4, Composer, Node 22, PostgreSQL et le [binaire Typst 0.15.1](https://github.com/typst/typst/releases/tag/v0.15.1). Ajoutez `NO_DOCKER=1` aux commandes : `make vendor node_modules NO_DOCKER=1`, `make qa NO_DOCKER=1`. Lancez le serveur avec `symfony serve` (ou `php -S 127.0.0.1:8000 -t public`) et `npm run dev`.
+
+## Dépannage
+
+Commencez par `make doctor` : il vérifie Docker, l'horloge, le disque, l'accès aux dépôts et les ports, et propose un remède pour chaque point.
+
+**« At least one invalid signature was encountered » pendant un build** (apt, dans une image Debian). L'image PHP de Tickly est sur Alpine et n'utilise plus apt, mais l'erreur peut revenir avec d'autres images. Causes, de la plus probable à la moins probable :
+
+1. **Docker Desktop trop ancien** (Engine avant 25, soit avant 2024) : son filtre seccomp ne connaît pas des appels système récents, gpgv échoue et apt l'annonce comme une signature invalide. Si `docker run --rm --security-opt seccomp=unconfined debian:bookworm-slim apt-get update` passe alors que la même commande sans l'option échoue, c'est cela : mettez Docker Desktop à jour.
+2. **Le disque de Docker est plein** : `docker system df`, puis `docker builder prune -af` et `docker image prune -af`, puis `make build`.
+3. **L'horloge est décalée** (machine ou machine virtuelle de Docker) : activez le réglage automatique de la date et de l'heure, redémarrez Docker Desktop, puis `make build`. Attention : les conteneurs affichent l'heure UTC, une heure d'écart avec Paris en hiver (deux en été) est normale. `make doctor` compare les horloges en UTC.
+
+**Le port 8000 ou 5173 est déjà pris** : changez `HTTP_PORT` ou `VITE_PORT` dans `.env.local`, puis `make restart`.
+
+**La page s'affiche sans style ni script** : le serveur Vite n'est pas prêt. `make vite` montre son avancement ; au premier démarrage il attend `vendor/` puis installe les paquets npm.
+
+**Les tests fonctionnels échouent sur `entrypoints.json`** : ils lisent `public/build/`. `make test-php` lance `make assets` s'il manque ; relancez `make up` ensuite pour retrouver le rechargement à chaud.
+
+**Mac Apple Silicon** : l'image télécharge le Typst ARM64 ; si une ancienne image x86 traîne, `make build`.
 
 ## Identité visuelle
 
@@ -100,16 +134,17 @@ docs/                architecture, choix techniques
 
 ## Qualité
 
-| Outil                    | Commande                                   |
-|--------------------------|--------------------------------------------|
-| PHP CS Fixer (@Symfony)  | `vendor/bin/php-cs-fixer check`            |
-| Twig CS Fixer            | `vendor/bin/twig-cs-fixer lint`            |
-| PHPStan niveau 6         | `vendor/bin/phpstan analyse`               |
-| PHPUnit                  | `bin/phpunit`                              |
-| Tests JS (node:test)     | `npm test`                                 |
-| axe-core + Playwright    | `BASE_URL=http://localhost:8000 npm run a11y` |
+| Outil                    | Commande        |
+|--------------------------|-----------------|
+| PHP CS Fixer (@Symfony)  | `make cs` (`make cs-fix` pour corriger) |
+| Twig CS Fixer            | `make cs`       |
+| Lint Twig, YAML, conteneur | `make lint`   |
+| PHPStan niveau 6         | `make stan`     |
+| PHPUnit                  | `make test-php` |
+| Tests JS (node:test)     | `make test-js`  |
+| axe-core + Playwright    | `make a11y`     |
 
-La CI GitHub Actions lance tout cela à chaque pull request, construit l'image Docker et compile la copie Typst.
+`make qa` enchaîne style, lint, PHPStan et tests ; `make ci` ajoute l'audit d'accessibilité et la copie Typst. La CI GitHub Actions lance tout cela à chaque pull request, construit l'image Docker et compile la copie Typst.
 
 ## Contribuer
 

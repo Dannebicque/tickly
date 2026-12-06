@@ -11,9 +11,11 @@ Merci de votre intérêt ! Tickly est développé en français : issues, pull re
 ## Mettre en place l'environnement
 
 ```bash
-docker compose up -d --build --wait
-make qa
+make install   # première fois
+make qa        # avant chaque commit
 ```
+
+`make` liste toutes les commandes ; `make doctor` aide quand Docker coince.
 
 Voir le [README](README.md) pour l'installation sans Docker.
 
@@ -49,7 +51,7 @@ Le cœur (ce dépôt) est sous AGPL-3.0. Les fonctions propres à l'offre héber
 
 1. Créez une branche depuis `main`.
 2. Des commits lisibles, un sujet par commit, message à l'impératif (« Ajouter… », « Corriger… »).
-3. `make qa` et `npm run a11y` passent.
+3. `make ci` passe (style, lint, PHPStan, tests, accessibilité, copie).
 4. Décrivez le changement, avec une capture d'écran pour toute modification visible.
 5. Indiquez dans la description : « J'accepte le CLA de Tickly (CLA.md) ».
 
