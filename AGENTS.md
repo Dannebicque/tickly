@@ -1,0 +1,65 @@
+# Consignes pour les agents (IA et outils automatiques)
+
+Ce fichier s'adresse aux agents de code (Claude Code, Codex, Copilot…) qui travaillent sur Tickly. Il complète [CONTRIBUTING.md](CONTRIBUTING.md), qui reste la règle pour tous les contributeurs.
+
+## Le projet en bref
+
+Tickly crée, imprime et corrige des QCM papier depuis le navigateur (alternative web à Auto Multiple Choice), pour les enseignants de lycée et du supérieur. Open core : ce dépôt est le cœur sous AGPL-3.0.
+
+- Symfony 7.4 LTS, PHP 8.4 (FrankenPHP), Twig + Turbo + Stimulus, îlots Vue 3 via Symfony UX Vue, build Vite via Symfony Reprise.
+- PDF des copies : Typst en version figée (`Dockerfile`), gabarit `templates/typst/copie.typ`.
+- État : maquettes navigables avec données factices (`src/Demo/DemoData.php`).
+- Architecture et décisions : [docs/architecture.md](docs/architecture.md).
+
+## Langue
+
+- Interface, documentation, commentaires, messages de commit, issues et PR : **en français**.
+- Noms de classes, méthodes et variables : en anglais.
+- Commits à l'impératif, un sujet par commit (« Ajouter… », « Corriger… »).
+
+## Commandes
+
+```bash
+docker compose up -d --build --wait   # stack complète, http://localhost:8000
+make qa                               # style PHP/Twig, PHPStan, PHPUnit, tests JS
+npm test                              # tests JS (node --test, pas vitest)
+npm run build                         # build Vite
+npm run a11y                          # audit axe-core clair + sombre (serveur lancé)
+make copie                            # var/copie-exemple.pdf avec Typst
+```
+
+La CI (`.github/workflows/ci.yaml`) lance tout cela, a11y comprise : une PR doit être verte.
+
+## Interface : règles non négociables
+
+**Charte graphique : [docs/charte-graphique.md](docs/charte-graphique.md).** À lire avant toute modification visible.
+
+- **Couleurs** : uniquement les jetons de `assets/styles/tokens.css` (`var(--color-…)`). Aucune valeur hexadécimale en dur dans les templates, le CSS des composants ou les îlots Vue. Exceptions tolérées : le papier simulé (`--paper-*` et `paper.css`) et les SVG de scan factices.
+- **Couleur de marque** : encre violette (`--color-accent`, `#5b2fc9` / `#b9a3ff`). Elle sert aux actions et à la marque, jamais aux états. États : `--color-ok` (juste), `--color-warn` (à vérifier), `--color-err` (erreur).
+- **Surligneur** `--color-highlight` (`#ffd166`) : jamais en texte ni en trait fin sur fond clair (1,44:1).
+- **Logo** : utiliser `<twig:Logo />` (symbole, couleurs par `--logo-frame` / `--logo-tick`) suivi du mot en texte réel, ou les fichiers de `docs/brand/logo/`. Ne jamais redessiner, recolorer ni déformer le logo. Le favicon est `public/favicon.svg`.
+- **Polices** : Figtree (interface), Libertinus Serif (énoncés de copie), servies par Fontsource. N'ajoutez pas de police ni d'appel à Google Fonts ou à un CDN.
+- **Accessibilité** : RGAA 4.1 / WCAG 2.2 AA. Texte ≥ 4,5:1, bordures, icônes et focus ≥ 3:1, en clair **et** en sombre. Un seul `h1` par écran, focus visible, tout au clavier, cibles ≥ 44 px (`--target-min`), libellé visible sur chaque champ, jamais d'information par la seule couleur. Toute nouvelle couleur s'accompagne de ses ratios dans la charte.
+- **Mode sombre** : chaque jeton a sa valeur `light-dark()`. Vérifiez les deux thèmes. La copie (papier) reste blanche en sombre.
+- **Composants** : réutilisez ceux de `templates/components/` et `/design-system` avant d'en créer un. Un nouveau composant apparaît sur `/design-system`.
+- **Ton** : vouvoiement, phrases courtes, vocabulaire d'enseignant (copie, épreuve, barème, élève). Jamais « OMR », « parsing », « batch » ni « compilation » dans l'interface. Exemples dans la charte, § 4.
+
+## Code
+
+- PHP : `declare(strict_types=1)`, classes `final` par défaut, style @Symfony, PHPStan niveau 6 sans erreur.
+- Twig par défaut ; îlot Vue seulement pour un état client riche (éditeur, aperçu, vérification), données passées par props.
+- Tout nouvel écran : ajouté à `tests/Controller/PagesTest.php` et à `tests/a11y/audit.mjs`. Toute logique JS pure : un test `*.test.js`.
+- Typst : ne changez pas la version sans valider à nouveau le rendu de la copie. Les repères ArUco et le QR de la copie ne se touchent pas sans test de lecture.
+- Open core : pas de dépendance du cœur vers les modules de l'offre hébergée (facturation, quotas, comptes établissement).
+
+## Pièges connus
+
+- `.npmrc` contient `install-links=true` : nécessaire pour les paquets `@symfony/ux-*` livrés par Composer (`file:vendor/…`). Lancez `composer install` avant `npm ci`.
+- PHP 8.4 est requis (Symfony Reprise). En local avec une version inférieure, n'ajoutez pas de contournement au dépôt.
+- Un `composer remove` d'un bundle avec recette Flex peut supprimer `package.json` : vérifiez le diff.
+
+## Ce qu'un agent ne fait pas sans accord explicite
+
+- Changer la charte (couleurs, logo, polices) : elle est validée ; proposez, ne modifiez pas.
+- Modifier `LICENSE`, `CLA.md` ou la séparation open core.
+- Pousser sur `main` : passez par une branche et une PR.
