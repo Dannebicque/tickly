@@ -22,7 +22,9 @@ CONSOLE  = $(PHP) bin/console
 COMPOSER = $(PHP) composer
 
 # Ports publiés (mêmes valeurs par défaut que compose.yaml)
-HTTP_PORT ?= $(or $(shell sed -n 's/^HTTP_PORT=//p' .env.local 2>/dev/null),8000)
+HTTP_PORT ?= $(or $(shell sed -n 's/^HTTP_PORT=//p' .env.local 2>/dev/null),6600)
+VITE_PORT ?= $(or $(shell sed -n 's/^VITE_PORT=//p' .env.local 2>/dev/null),6601)
+DB_PORT   ?= $(or $(shell sed -n 's/^DB_PORT=//p' .env.local 2>/dev/null),6602)
 APP_URL   ?= http://localhost:$(HTTP_PORT)
 
 # Image Playwright alignée sur la version du paquet npm (package-lock.json)
@@ -56,14 +58,14 @@ install: .env.local ## Première mise en route : image, conteneurs, dépendances
 	@echo "→ .env.local créé depuis .env.local.dist (à adapter si besoin)."
 
 doctor: ## Diagnostique l'environnement (Docker, horloge, disque, réseau, ports)
-	@HTTP_PORT=$(HTTP_PORT) sh docker/doctor.sh
+	@HTTP_PORT=$(HTTP_PORT) VITE_PORT=$(VITE_PORT) DB_PORT=$(DB_PORT) sh docker/doctor.sh
 
 ##@ Conteneurs
 
 build: ## Reconstruit les images de zéro (--pull --no-cache)
 	$(DC) build --pull --no-cache
 
-up: ## Démarre la stack ($(APP_URL))
+up: ## Démarre la stack (http://localhost:6600 par défaut)
 	@$(DC) up -d --wait || { printf '\n\033[33mLa stack ne démarre pas.\033[0m Voir « docker compose logs database » (ou php, node), make doctor et la section Dépannage du README.\n'; exit 1; }
 	@echo "→ $(APP_URL)"
 
@@ -81,7 +83,7 @@ logs: ## Suit les journaux de tous les conteneurs
 logs-php: ## Suit les journaux du conteneur PHP
 	$(DC) logs -f --tail=100 php
 
-vite: ## Suit le serveur Vite (rechargement à chaud, port 5173)
+vite: ## Suit le serveur Vite (rechargement à chaud, port 6601 par défaut)
 	$(DC) logs -f --tail=50 node
 
 sh: ## Ouvre un shell dans le conteneur PHP

@@ -1,4 +1,4 @@
-# Stack de développement de Tickly : `docker compose up -d`, puis http://localhost:8000
+# Stack de développement de Tickly : `docker compose up -d`, puis http://localhost:6600
 services:
   php:
     build:
@@ -14,7 +14,7 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     ports:
-      - "${HTTP_PORT:-8000}:80"
+      - "${HTTP_PORT:-6600}:80"
     extra_hosts:
       - host.docker.internal:host-gateway
     depends_on:
@@ -29,9 +29,11 @@ services:
     command: sh -c "until [ -f vendor/autoload.php ]; do echo 'En attente de vendor/ (composer)…'; sleep 3; done; npm install --no-audit --no-fund && npm run dev"
     environment:
       VITE_HOST: 0.0.0.0
-      VITE_DEV_SERVER_ORIGIN: http://localhost:${VITE_PORT:-5173}
+      # Même port dedans et dehors : le rechargement à chaud (HMR) s'y connecte
+      VITE_PORT: ${VITE_PORT:-6601}
+      VITE_DEV_SERVER_ORIGIN: http://localhost:${VITE_PORT:-6601}
     ports:
-      - "${VITE_PORT:-5173}:5173"
+      - "${VITE_PORT:-6601}:${VITE_PORT:-6601}"
     volumes:
       - ./:/app
     depends_on:

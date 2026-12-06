@@ -21,7 +21,8 @@ export default defineConfig({
     ],
     server: {
         host: process.env.VITE_HOST || 'localhost',
-        port: 5173,
+        // Plage 66xx pour éviter les ports courants (8000, 5173…)
+        port: Number(process.env.VITE_PORT || 6601),
         strictPort: true,
         cors: true,
     },

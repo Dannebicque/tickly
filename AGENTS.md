@@ -23,7 +23,7 @@ Le `Makefile` est le point d'entrée : `make` liste les cibles. Réutilisez-les 
 
 ```bash
 make install        # première mise en route (image, conteneurs, dépendances, base)
-make up / make down # stack complète, http://localhost:8000
+make up / make down # stack complète, http://localhost:6600 (Vite 6601, Postgres 6602)
 make qa             # style PHP/Twig, lint Symfony, PHPStan, PHPUnit, tests JS (comme la CI)
 make test-js        # tests JS (node --test, pas vitest)
 make assets         # build Vite
