@@ -46,7 +46,9 @@ User ─1─n─ StudentList ─1─n─ Student (numéro à 8 chiffres facultat
 
 ## Comptes
 
-Connexion par adresse e-mail et mot de passe (`form_login`, 12 caractères minimum, 5 essais par minute, « Rester connecté » 30 jours en option). Tout l'espace enseignant (`/epreuves`, `/eleves`, `/compte`) demande un compte ; connexion, inscription et design system sont publics. À venir : vérification de l'adresse et mot de passe oublié (envoi d'e-mails).
+Connexion par adresse e-mail et mot de passe (`form_login`, 12 caractères minimum, 5 essais par minute, « Rester connecté » 30 jours en option). Tout l'espace enseignant (`/epreuves`, `/eleves`, `/compte`) demande un compte ; connexion, inscription, mot de passe oublié et design system sont publics.
+
+**Mot de passe oublié** (`App\Account\PasswordReset`) : lien à usage unique valable 1 heure, envoyé par e-mail ; seule son empreinte SHA-256 est enregistrée (`User::passwordResetHash`). La réponse à l'écran est la même que l'adresse ait un compte ou non, et une nouvelle demande n'est prise en compte qu'après 2 minutes. Le lien ouvert passe en session puis disparaît de l'adresse (historique, Referer). Changer le mot de passe, par ce lien ou depuis `/compte` (mot de passe actuel demandé), déconnecte les autres appareils : la session et « Rester connecté » dépendent de l'empreinte du mot de passe. À venir : vérification de l'adresse.
 
 ## Enregistrement du sujet
 

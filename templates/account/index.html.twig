@@ -1,34 +1,50 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Compte{% endblock %}
+{% block title %}{{ invalid ? 'Erreur : ' }}Compte{% endblock %}
 
 {% block body %}
-    <twig:PageHead title="Compte" lead="Offre gratuite : 3 générations d'épreuve par mois, copies corrigées sans limite." />
+    <twig:PageHead title="Compte" lead="Votre nom, votre mot de passe et l'offre de votre compte." />
 
     <div class="grid-2">
-        <div class="card">
-            <h2>Ce mois-ci</h2>
+        <div>
+            <section class="card" aria-labelledby="infos-titre">
+                <h2 id="infos-titre">Vos informations</h2>
+                {{ include('form/_error_summary.html.twig', {form: profile}) }}
+                {{ form_start(profile, {attr: {novalidate: 'novalidate', 'aria-labelledby': 'infos-titre'}}) }}
+                    {{ form_row(profile.displayName) }}
+                    <dl class="identity" style="margin-bottom: 16px"><dt>Adresse e-mail</dt><dd>{{ app.user.email }}</dd></dl>
+                    <button class="btn" type="submit">Enregistrer le nom</button>
+                {{ form_end(profile) }}
+            </section>
+
+            <section class="card" style="margin-top: 16px" aria-labelledby="mdp-titre">
+                <h2 id="mdp-titre">Mot de passe</h2>
+                {{ include('form/_error_summary.html.twig', {form: password}) }}
+                {{ form_start(password, {attr: {novalidate: 'novalidate', 'aria-labelledby': 'mdp-titre'}}) }}
+                    {{ form_row(password.currentPassword) }}
+                    {{ form_row(password.plainPassword) }}
+                    <button class="btn" type="submit">Changer le mot de passe</button>
+                {{ form_end(password) }}
+            </section>
+        </div>
+        <div class="panel">
+            <h2>Offre gratuite</h2>
+            <p style="margin-top: 8px">3 générations d'épreuve par mois, copies corrigées sans limite.</p>
             <div class="progress" style="margin: 14px 0 6px" role="img" aria-label="2 générations utilisées sur 3"><i style="width: 67%"></i></div>
             <p>2 générations sur 3, compteur remis à zéro le 1<sup>er</sup> janvier.</p>
-            <h2 style="margin-top: 24px">Abonnement personnel</h2>
+            <h2 style="margin-top: 20px">Abonnement personnel</h2>
             <ul style="padding-left: 20px"><li>Générations illimitées</li><li>Export tableur et copies annotées en PDF</li></ul>
             <p class="note">Prix fixé après mesure des coûts d'hébergement.</p>
             <button class="btn btn--primary" type="button" style="margin-top: 12px" disabled>Passer à l'abonnement</button>
-        </div>
-        <div class="panel">
-            <h2>Vos informations</h2>
-            <dl class="identity">
-                <dt>Nom</dt><dd>{{ app.user.displayName }}</dd>
-                <dt>Adresse e-mail</dt><dd>{{ app.user.email }}</dd>
-            </dl>
             <h2 style="margin-top: 20px">Établissement</h2>
             <p style="margin-top: 8px">Numéro d'élève de 4 à 12 chiffres, réglé pour chaque épreuve. Formule établissement et connexion par l'ENT prévues après la v1.</p>
             <h2 style="margin-top: 20px">Données</h2>
-            <p style="margin-top: 8px">Hébergées en France. Les scans sont effacés 6 mois après l'épreuve, réglable par épreuve.</p>
+            <p style="margin-top: 8px">Les scans sont effacés 6 mois après leur dépôt, avec un e-mail 14 jours avant ; les notes restent.</p>
         </div>
     </div>
 
     <twig:DesignNotes>
-        <li>L'abonnement et le paiement relèvent des modules SaaS (hors du cœur AGPL) : cet écran n'en montre que la place.</li>
+        <li>Deux formulaires séparés (nom, mot de passe), chacun avec son récapitulatif d'erreurs. Changer le mot de passe déconnecte les autres appareils et garde celui-ci connecté.</li>
+        <li>Quota et abonnement relèvent des modules de l'offre hébergée (hors du cœur AGPL) : cet écran n'en montre que la place, avec des valeurs d'exemple.</li>
     </twig:DesignNotes>
 {% endblock %}

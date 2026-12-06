@@ -47,6 +47,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
+    /** Empreinte SHA-256 du lien de nouveau mot de passe envoyé par e-mail (jamais le lien lui-même). */
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $passwordResetHash = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $passwordResetExpiresAt = null;
+
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
@@ -117,6 +124,32 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    public function getPasswordResetExpiresAt(): ?\DateTimeImmutable
+    {
+        return $this->passwordResetExpiresAt;
+    }
+
+    /** Le lien reçu correspond-il à la dernière demande, encore valable ? */
+    public function acceptsPasswordReset(string $hash, \DateTimeImmutable $now): bool
+    {
+        return null !== $this->passwordResetHash && hash_equals($this->passwordResetHash, $hash)
+            && null !== $this->passwordResetExpiresAt && $this->passwordResetExpiresAt > $now;
+    }
+
+    public function requestPasswordReset(string $hash, \DateTimeImmutable $expiresAt): void
+    {
+        $this->passwordResetHash = $hash;
+        $this->passwordResetExpiresAt = $expiresAt;
+    }
+
+    /** Nouveau mot de passe enregistré : le lien envoyé ne sert plus. */
+    public function changePassword(string $hashedPassword): void
+    {
+        $this->password = $hashedPassword;
+        $this->passwordResetHash = null;
+        $this->passwordResetExpiresAt = null;
     }
 
     /**
