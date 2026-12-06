@@ -7,20 +7,20 @@ import { LETTERS, inGroup, newQuestion, normalize } from './subject.js';
 
 export const EDITOR_KEY = Symbol('tickly-editor');
 
-export function createEditorStore(initialItems) {
+/**
+ * @param {Array} initialItems le sujet à éditer
+ * @param {{ onChange?: (items: Array) => void }} options onChange reçoit le sujet après chaque modification
+ */
+export function createEditorStore(initialItems, { onChange = () => {} } = {}) {
     const state = reactive({
         items: normalize(JSON.parse(JSON.stringify(initialItems))),
         selected: initialItems.length > 1 ? 1 : 0,
-        saving: false,
         announcement: '',
     });
 
-    let saveTimer;
     const touch = () => {
         normalize(state.items);
-        state.saving = true;
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(() => (state.saving = false), 600);
+        onChange(JSON.parse(JSON.stringify(state.items)));
     };
 
     const announce = (message) => {
@@ -32,7 +32,7 @@ export function createEditorStore(initialItems) {
     const current = () => state.items[state.selected];
 
     const insertAfterSelected = (...added) => {
-        let at = state.selected + 1;
+        let at = state.items.length ? state.selected + 1 : 0;
         const sel = current();
         if (sel && sel.k === 'grp' && added[0].k !== 'q') {
             while (inGroup(state.items, at)) at++;

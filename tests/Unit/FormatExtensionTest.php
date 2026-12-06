@@ -18,4 +18,13 @@ final class FormatExtensionTest extends TestCase
     {
         self::assertSame($expected, (new FormatExtension())->frNumber($value));
     }
+
+    public function testFrenchDates(): void
+    {
+        $format = new FormatExtension();
+
+        self::assertSame('1er décembre 2026', $format->frDate(new \DateTimeImmutable('2026-12-01')));
+        self::assertSame('17 août 2027', $format->frDate(new \DateTimeImmutable('2027-08-17')));
+        self::assertSame('date à fixer', $format->frDate(null));
+    }
 }

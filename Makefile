@@ -133,10 +133,11 @@ public/build/entrypoints.json:
 
 ##@ Base de données
 
-db: ## Crée la base, joue les migrations et crée le compte de démonstration
+db: ## Crée la base, joue les migrations, crée et remplit le compte de démonstration
 	$(CONSOLE) doctrine:database:create --if-not-exists
 	$(CONSOLE) doctrine:migrations:migrate --no-interaction --allow-no-migration
 	$(CONSOLE) app:compte:creer $(DEMO_EMAIL) --nom="Compte de démonstration" --mot-de-passe="$(DEMO_PASSWORD)" --si-absent
+	$(CONSOLE) app:demo:charger $(DEMO_EMAIL)
 
 db-reset: ## Supprime et recrée la base
 	$(CONSOLE) doctrine:database:drop --force --if-exists

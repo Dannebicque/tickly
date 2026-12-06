@@ -1,11 +1,15 @@
 <template>
     <div>
-        <p class="row" style="justify-content: flex-end; margin: -8px 0 12px">
-            <span class="badge" :class="{ 'badge--ok': !editor.state.saving }">
-                <svg v-if="!editor.state.saving" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="3" /></svg>
-                {{ editor.state.saving ? 'Enregistrement…' : 'Enregistré' }}
-            </span>
-        </p>
+        <div class="row save-state" style="justify-content: flex-end; margin: -8px 0 12px">
+            <p role="status" class="row">
+                <span class="badge" :class="{ 'badge--ok': save.state === 'saved', 'badge--warn': save.state === 'error' }">
+                    <svg v-if="save.state === 'saved'" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="3" /></svg>
+                    {{ SAVE_LABELS[save.state] }}
+                </span>
+                <span v-if="save.state === 'error'" class="save-state__error">{{ save.error }}</span>
+            </p>
+            <button v-if="save.state === 'error'" type="button" class="btn btn--sm" @click="autosave.flush()">Réessayer</button>
+        </div>
 
         <div class="editor">
             <SubjectList @pick="pick" @add="add" />
@@ -49,7 +53,7 @@
                     <textarea id="source-latex" class="code" spellcheck="false" readonly aria-describedby="source-latex-hint" :value="latex"></textarea>
                     <p id="source-latex-hint" class="hint">
                         Environnements compatibles Auto Multiple Choice (<code>question</code>, <code>questionmult</code>, <code>choices</code>).
-                        Dans la maquette ce mode est en lecture seule ; dans l'application il sera éditable et converti comme les deux autres.
+                        Ce mode est pour l'instant en lecture seule : il sert à reprendre le sujet dans Auto Multiple Choice. La saisie en LaTeX arrive dans une prochaine version.
                     </p>
                 </div>
             </div>
@@ -71,10 +75,11 @@
  * Îlot Vue de l'écran Questions : liste du sujet, trois modes de saisie
  * (formulaire, texte, LaTeX) sur un même modèle, et aperçu de la copie.
  */
-import { computed, nextTick, provide, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref } from 'vue';
 import ItemForm from '../components/ItemForm.vue';
 import SubjectList from '../components/SubjectList.vue';
 import PaperPreview from './PaperPreview.vue';
+import { createAutosave, putSubject } from '../lib/autosave.js';
 import { EDITOR_KEY, createEditorStore } from '../lib/editorStore.js';
 import { toLatex } from '../lib/latexFormat.js';
 import { issues, questions } from '../lib/subject.js';
@@ -83,7 +88,27 @@ import { parseText, toText } from '../lib/textFormat.js';
 const props = defineProps({
     subject: { type: Array, required: true },
     examTitle: { type: String, default: '' },
+    initialMode: { type: String, default: 'form' },
+    /** Adresse d'enregistrement (PUT JSON) ; sans elle, l'éditeur ne sauvegarde pas (design system). */
+    saveUrl: { type: String, default: '' },
+    csrfToken: { type: String, default: '' },
 });
+
+const SAVE_LABELS = { saved: 'Enregistré', pending: 'Modifications en attente', saving: 'Enregistrement…', error: 'Non enregistré' };
+const save = reactive({ state: 'saved', error: '' });
+const autosave = createAutosave({
+    save: (items) => (props.saveUrl ? putSubject(props.saveUrl, props.csrfToken, items) : Promise.resolve()),
+    onChange: (status) => Object.assign(save, status),
+});
+
+/* Prévenir avant de quitter la page avec des modifications non envoyées */
+const beforeUnload = (event) => {
+    if (!autosave.hasUnsavedChanges()) return;
+    autosave.flush();
+    event.preventDefault();
+};
+onMounted(() => window.addEventListener('beforeunload', beforeUnload));
+onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
 
 const TABS = [
     { id: 'form', label: 'Formulaire' },
@@ -91,7 +116,7 @@ const TABS = [
     { id: 'latex', label: 'LaTeX' },
 ];
 
-const editor = createEditorStore(props.subject);
+const editor = createEditorStore(props.subject, { onChange: (items) => autosave.schedule(items) });
 provide(EDITOR_KEY, editor);
 
 const mode = ref('form');
@@ -110,6 +135,8 @@ const setMode = (next) => {
         textIssues.value = [];
     }
 };
+
+setMode(TABS.some((t) => t.id === props.initialMode) ? props.initialMode : 'form');
 
 /* Motif ARIA des onglets : flèches gauche/droite, Début, Fin. */
 const onTabKey = (event) => {

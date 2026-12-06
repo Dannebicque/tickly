@@ -1,7 +1,7 @@
 <template>
     <div>
         <h2 id="subject-list-title" style="font-size: var(--text-base); margin-bottom: 10px">
-            Sujet <span class="note">· {{ questionCount }} questions, {{ pointsLabel(total) }}</span>
+            Sujet <span class="note">· {{ questionCount }} question{{ questionCount > 1 ? 's' : '' }}, {{ pointsLabel(total) }}</span>
         </h2>
         <ol class="subject-list" aria-labelledby="subject-list-title">
             <li v-for="(item, i) in editor.state.items" :key="i" :class="{ 'is-grouped': item.k === 'q' && item.g }">

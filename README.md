@@ -3,7 +3,7 @@
 > Créer, imprimer et corriger des QCM papier depuis le navigateur.
 > Une alternative web, moderne et accessible à [Auto Multiple Choice](https://www.auto-multiple-choice.net/).
 
-**État : maquettes navigables, comptes réels.** La connexion et l'inscription fonctionnent et le modèle de données est en base ; les écrans d'épreuve affichent encore des données factices. La logique métier (génération des copies, lecture des scans, notes) reste à écrire. Tickly est un nom de travail.
+**État : premières fonctions réelles.** Comptes, épreuves, éditeur de questions (enregistrement automatique), mise en page et barème sont enregistrés en base. Impression, scans, vérification, identification et notes affichent encore des données d'exemple. La logique métier (génération des copies, lecture des scans, notes) reste à écrire. Tickly est un nom de travail.
 
 ## Vision
 
@@ -26,7 +26,7 @@ cd tickly
 make install
 ```
 
-`make install` crée `.env.local`, construit l'image, démarre les conteneurs, installe les dépendances PHP et JS et prépare la base avec un compte de démonstration : `demo@tickly.test`, mot de passe `demonstration-tickly` (développement seulement). Ouvrez ensuite <http://localhost:6600>. Le serveur Vite démarre en une minute environ au premier lancement (`make vite` pour le suivre) ; les pages chargent leurs scripts depuis <http://localhost:6601>.
+`make install` crée `.env.local`, construit l'image, démarre les conteneurs, installe les dépendances PHP et JS et prépare la base avec un compte de démonstration rempli d'épreuves d'exemple : `demo@tickly.test`, mot de passe `demonstration-tickly` (développement seulement). Ouvrez ensuite <http://localhost:6600>. Le serveur Vite démarre en une minute environ au premier lancement (`make vite` pour le suivre) ; les pages chargent leurs scripts depuis <http://localhost:6601>.
 
 | Service    | Rôle                                                          |
 |------------|---------------------------------------------------------------|
@@ -130,7 +130,7 @@ src/
   Entity/            modèle Doctrine : User, Exam, SubjectItem (Section, SharedText, Question), Answer
   Exam/              étapes (ExamStep), types et réglages (QuestionType, barème…), ExamSlugger
   Form/              formulaires Symfony (thème accessible : templates/form/)
-  Demo/DemoData.php  données factices des maquettes (à remplacer)
+  Demo/              données d'exemple (étapes pas encore branchées, compte de démonstration)
   Typst/             rendu PDF via le binaire Typst
 templates/
   components/        composants Twig (Alert, Badge, Stepper, PageHead…)

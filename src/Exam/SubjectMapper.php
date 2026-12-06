@@ -1,0 +1,174 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Exam;
+
+use App\Entity\Answer;
+use App\Entity\Exam;
+use App\Entity\Question;
+use App\Entity\Section;
+use App\Entity\SharedText;
+
+/**
+ * Passe du sujet en base au modèle JSON de l'éditeur (assets/vue/lib/subject.js), et inversement.
+ *
+ *   { k: 'sec', t }                       section
+ *   { k: 'grp', t, x }                    texte commun
+ *   { k: 'q', ty, p, e, a, g, l }         question ; a = [{ t, ok }]
+ *
+ * Le sujet reçu remplace le sujet en base en entier : c'est ce que fait l'éditeur à chaque enregistrement.
+ *
+ * @phpstan-type AnswerData array{t: string, ok: bool}
+ * @phpstan-type QuestionData array{k: 'q', ty: 'u'|'m'|'o', p: float, e: string, g: bool, a: list<AnswerData>, l?: int}
+ * @phpstan-type ItemData array{k: 'sec', t: string}|array{k: 'grp', t: string, x: string}|QuestionData
+ */
+final class SubjectMapper
+{
+    public const MAX_ITEMS = 500;
+    public const MAX_ANSWERS = 10;
+    public const MAX_TEXT = 20000;
+    public const MAX_POINTS = 100;
+    public const MAX_LINES = 40;
+
+    /** @return list<ItemData> */
+    public function toArray(Exam $exam): array
+    {
+        $items = [];
+        foreach ($exam->getItems() as $item) {
+            $items[] = match (true) {
+                $item instanceof Section => ['k' => 'sec', 't' => $item->getTitle()],
+                $item instanceof SharedText => ['k' => 'grp', 't' => $item->getHeading(), 'x' => $item->getBody()],
+                $item instanceof Question => $this->questionToArray($item),
+                default => throw new \LogicException(\sprintf('Élément de sujet inconnu : %s', $item::class)),
+            };
+        }
+
+        return $items;
+    }
+
+    /**
+     * Remplace le sujet de l'épreuve par les éléments reçus.
+     *
+     * @param mixed $items liste décodée du JSON de l'éditeur
+     *
+     * @throws InvalidSubjectException
+     */
+    public function replace(Exam $exam, mixed $items): void
+    {
+        if (!\is_array($items) || !array_is_list($items)) {
+            throw new InvalidSubjectException('Le sujet reçu est illisible.');
+        }
+        if (\count($items) > self::MAX_ITEMS) {
+            throw new InvalidSubjectException(\sprintf('Un sujet compte au plus %d éléments.', self::MAX_ITEMS));
+        }
+
+        $built = [];
+        $previous = null;
+        foreach ($items as $i => $raw) {
+            $built[] = $previous = $this->build($raw, $i + 1, $previous);
+        }
+
+        $exam->clearItems();
+        foreach ($built as $item) {
+            $exam->addItem($item);
+        }
+    }
+
+    /** @return QuestionData */
+    private function questionToArray(Question $question): array
+    {
+        $data = [
+            'k' => 'q',
+            'ty' => $question->getType()->value,
+            'p' => $question->getPoints(),
+            'e' => $question->getStatement(),
+            'g' => $question->isGrouped(),
+            'a' => array_values($question->getAnswers()->map(static fn (Answer $a): array => ['t' => $a->getText(), 'ok' => $a->isCorrect()])->toArray()),
+        ];
+        if (QuestionType::Open === $question->getType()) {
+            $data['l'] = $question->getLines() ?? 5;
+        }
+
+        return $data;
+    }
+
+    private function build(mixed $raw, int $position, Section|SharedText|Question|null $previous): Section|SharedText|Question
+    {
+        if (!\is_array($raw)) {
+            throw new InvalidSubjectException(\sprintf('Élément %d illisible.', $position));
+        }
+
+        return match ($raw['k'] ?? null) {
+            'sec' => new Section($this->text($raw, 't', $position)),
+            'grp' => new SharedText($this->text($raw, 't', $position), $this->text($raw, 'x', $position)),
+            'q' => $this->buildQuestion($raw, $position, $previous),
+            default => throw new InvalidSubjectException(\sprintf('Élément %d : type inconnu.', $position)),
+        };
+    }
+
+    /** @param array<mixed> $raw */
+    private function buildQuestion(array $raw, int $position, Section|SharedText|Question|null $previous): Question
+    {
+        $type = QuestionType::tryFrom(\is_string($raw['ty'] ?? null) ? $raw['ty'] : '')
+            ?? throw new InvalidSubjectException(\sprintf('Élément %d : type de question inconnu.', $position));
+
+        // Champ vidé en cours de saisie : 0 point plutôt qu'un refus
+        $points = '' === ($raw['p'] ?? 1) ? 0 : $raw['p'] ?? 1;
+        if (\is_string($points) && is_numeric(str_replace(',', '.', $points))) {
+            $points = (float) str_replace(',', '.', $points);
+        }
+        if ((!\is_int($points) && !\is_float($points)) || $points < 0 || $points > self::MAX_POINTS) {
+            throw new InvalidSubjectException(\sprintf('Élément %d : les points doivent être compris entre 0 et %d.', $position, self::MAX_POINTS));
+        }
+
+        // Comme normalize() côté éditeur : une question rattachée suit un texte commun ou une autre question rattachée.
+        $grouped = true === ($raw['g'] ?? false)
+            && ($previous instanceof SharedText || ($previous instanceof Question && $previous->isGrouped()));
+
+        $question = (new Question($type, $this->text($raw, 'e', $position), (float) $points))->setGrouped($grouped);
+
+        if (QuestionType::Open === $type) {
+            $lines = '' === ($raw['l'] ?? 5) ? 5 : $raw['l'] ?? 5;
+            if (!\is_int($lines) || $lines < 1 || $lines > self::MAX_LINES) {
+                throw new InvalidSubjectException(\sprintf('Élément %d : le nombre de lignes doit être compris entre 1 et %d.', $position, self::MAX_LINES));
+            }
+
+            return $question->setLines($lines);
+        }
+
+        $answers = $raw['a'] ?? [];
+        if (!\is_array($answers) || !array_is_list($answers) || \count($answers) > self::MAX_ANSWERS) {
+            throw new InvalidSubjectException(\sprintf('Élément %d : une question compte au plus %d réponses.', $position, self::MAX_ANSWERS));
+        }
+        $correctSeen = false;
+        foreach ($answers as $answer) {
+            if (!\is_array($answer)) {
+                throw new InvalidSubjectException(\sprintf('Élément %d : réponse illisible.', $position));
+            }
+            $correct = true === ($answer['ok'] ?? false);
+            // Une seule bonne réponse pour une question à choix unique : la première l'emporte.
+            if (QuestionType::Single === $type && $correct && $correctSeen) {
+                $correct = false;
+            }
+            $correctSeen = $correctSeen || $correct;
+            $question->addAnswer(new Answer($this->text($answer, 't', $position), $correct));
+        }
+
+        return $question;
+    }
+
+    /** @param array<mixed> $raw */
+    private function text(array $raw, string $key, int $position): string
+    {
+        $value = $raw[$key] ?? '';
+        if (!\is_string($value)) {
+            throw new InvalidSubjectException(\sprintf('Élément %d : texte illisible.', $position));
+        }
+        if (mb_strlen($value) > self::MAX_TEXT) {
+            throw new InvalidSubjectException(\sprintf('Élément %d : un texte compte au plus %d caractères.', $position, self::MAX_TEXT));
+        }
+
+        return $value;
+    }
+}

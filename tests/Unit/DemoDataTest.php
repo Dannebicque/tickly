@@ -42,6 +42,14 @@ final class DemoDataTest extends TestCase
         self::assertCount(2, $demo->absentStudents());
     }
 
+    public function testSampleExamForTheDesignSystem(): void
+    {
+        $exam = (new DemoData())->exam('derivation');
+
+        self::assertSame('derivation', $exam->getSlug());
+        self::assertSame(4, $exam->getStepsDone());
+    }
+
     public function testUnknownExam(): void
     {
         $this->expectException(NotFoundHttpException::class);

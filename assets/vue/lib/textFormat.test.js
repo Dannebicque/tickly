@@ -68,3 +68,13 @@ test('l’export LaTeX utilise les environnements AMC', () => {
     assert.match(latex, /\\correctchoice\{\$2x\$\}/);
     assert.match(latex, /\\AMCOpen\{lines=6\}/);
 });
+
+test('le premier élément ajouté à un sujet vide est sélectionné', async () => {
+    const { createEditorStore } = await import('./editorStore.js');
+    const changes = [];
+    const editor = createEditorStore([], { onChange: (items) => changes.push(items) });
+    editor.addQuestion();
+    assert.equal(editor.state.selected, 0);
+    assert.equal(editor.current().k, 'q');
+    assert.equal(changes.length, 1);
+});

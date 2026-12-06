@@ -42,3 +42,5 @@ legend { padding: 0; margin-bottom: 8px; }
 .dropzone svg { width: 40px; height: 40px; color: var(--color-accent); }
 .dropzone input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .dropzone:focus-within { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.field--date input { max-width: 220px; }
+.field--narrow input { max-width: 140px; }

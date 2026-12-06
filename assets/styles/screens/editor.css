@@ -33,3 +33,7 @@
   .answer { grid-template-columns: auto minmax(0, 1fr) auto; }
   .answer__letter { display: none; }
 }
+
+/* État de l'enregistrement automatique */
+.save-state p { margin: 0; gap: 8px; }
+.save-state__error { color: var(--color-err); font-weight: 600; font-size: var(--text-sm); }

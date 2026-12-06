@@ -6,12 +6,19 @@
     </twig:PageHead>
 
     {# Îlot Vue : liste du sujet, formulaire / texte / LaTeX, aperçu de la copie #}
-    <div {{ vue_component('QuestionEditor', {subject: subject, examTitle: exam.title}) }}>
+    <div {{ vue_component('QuestionEditor', {
+        subject: subject,
+        examTitle: exam.title,
+        initialMode: mode,
+        saveUrl: path('app_exam_subject_save', {slug: exam.slug}),
+        csrfToken: csrf_token('subject-' ~ exam.id),
+    }) }}>
         <p class="note">Chargement de l'éditeur…</p>
     </div>
 
     <twig:DesignNotes>
         <li><span class="tag tag--vue">îlot Vue</span> l'éditeur et l'aperçu partagent le même modèle JSON ; les trois onglets en sont des vues. Le mode Texte est réellement analysé : modifiez-le, la liste et l'aperçu suivent.</li>
+        <li>Enregistrement automatique une seconde après la dernière modification ; l'état (« Enregistré », « Échec ») est annoncé aux lecteurs d'écran.</li>
         <li>Onglets selon le motif ARIA (flèches gauche et droite, Début, Fin). Réordonner par boutons Monter et Descendre, pour le clavier.</li>
         <li>Choix unique : boutons radio ; choix multiple : cases à cocher. Le losange « plusieurs réponses » reprend la copie validée.</li>
         <li>Formules rendues par KaTeX avec MathML pour les lecteurs d'écran.</li>

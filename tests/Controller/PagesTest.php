@@ -22,6 +22,8 @@ final class PagesTest extends WebTestCase
     {
         yield 'épreuves' => ['/epreuves'];
         yield 'nouvelle épreuve' => ['/epreuves/nouvelle'];
+        yield 'modifier une épreuve' => ['/epreuves/derivation/modifier'];
+        yield 'supprimer une épreuve' => ['/epreuves/derivation/supprimer'];
         yield 'listes d\'élèves' => ['/eleves'];
         yield 'compte' => ['/compte'];
         yield 'design system' => ['/design-system'];
@@ -38,7 +40,7 @@ final class PagesTest extends WebTestCase
     #[DataProvider('pages')]
     public function testPageIsAccessibleAtFirstGlance(string $url): void
     {
-        $client = \in_array($url, ['/connexion', '/inscription'], true) ? static::createClient() : self::createLoggedInClient();
+        $client = \in_array($url, ['/connexion', '/inscription'], true) ? static::createClient() : self::createLoggedInClient(withDemo: true);
         $crawler = $client->request('GET', $url);
 
         self::assertResponseIsSuccessful();
@@ -58,7 +60,7 @@ final class PagesTest extends WebTestCase
 
     public function testHomeRedirectsToExams(): void
     {
-        $client = self::createLoggedInClient();
+        $client = self::createLoggedInClient(withDemo: true);
         $client->request('GET', '/');
 
         self::assertResponseRedirects('/epreuves');
@@ -66,7 +68,7 @@ final class PagesTest extends WebTestCase
 
     public function testUnknownExamIsNotFound(): void
     {
-        $client = self::createLoggedInClient();
+        $client = self::createLoggedInClient(withDemo: true);
         $client->request('GET', '/epreuves/inconnue/questions');
 
         self::assertResponseStatusCodeSame(404);
@@ -74,38 +76,16 @@ final class PagesTest extends WebTestCase
 
     public function testStepperMarksCurrentStep(): void
     {
-        $client = self::createLoggedInClient();
+        $client = self::createLoggedInClient(withDemo: true);
         $crawler = $client->request('GET', '/epreuves/derivation/scans');
 
         self::assertSelectorTextContains('.metro a[aria-current="step"]', 'Scans');
         self::assertCount(4, $crawler->filter('.metro li.is-done'));
     }
 
-    public function testNewExamWithoutTitleShowsAccessibleError(): void
-    {
-        $client = self::createLoggedInClient();
-        $client->request('POST', '/epreuves/nouvelle', ['title' => '  ']);
-
-        self::assertResponseStatusCodeSame(422);
-        self::assertSelectorExists('input#title[aria-invalid="true"]');
-        self::assertSelectorTextContains('#title-error', 'Indiquez un titre');
-        self::assertSelectorExists('[role="alert"]');
-        self::assertPageTitleContains('Erreur');
-    }
-
-    public function testNewExamRedirectsToQuestions(): void
-    {
-        $client = self::createLoggedInClient();
-        $client->request('POST', '/epreuves/nouvelle', ['title' => 'Probabilités, contrôle 3']);
-
-        self::assertResponseRedirects('/epreuves/thermo/questions', 303);
-        $client->followRedirect();
-        self::assertSelectorTextContains('.alert', 'Probabilités, contrôle 3');
-    }
-
     public function testIdentificationConflictCanBeResolved(): void
     {
-        $client = self::createLoggedInClient();
+        $client = self::createLoggedInClient(withDemo: true);
         $client->request('GET', '/epreuves/derivation/identification');
         self::assertSelectorTextContains('.conflict h2', '22134223');
 

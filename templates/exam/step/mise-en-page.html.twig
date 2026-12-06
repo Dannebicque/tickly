@@ -2,55 +2,49 @@
 
 {% block body %}
     <twig:PageHead title="Mise en page et barème" lead="Les réglages par défaut conviennent à la plupart des épreuves.">
-        <a class="btn btn--primary" href="{{ path('app_exam_impression', {slug: exam.slug}) }}">Étape suivante : impression</a>
+        <a class="btn" href="{{ path('app_exam_impression', {slug: exam.slug}) }}">Étape suivante : impression</a>
     </twig:PageHead>
 
     <div class="grid-2">
-        <form data-controller="layout-preview" data-action="change->layout-preview#update">
+        {{ form_start(form, {attr: {novalidate: 'novalidate', 'data-controller': 'layout-preview', 'data-action': 'change->layout-preview#update'}}) }}
+            {{ include('form/_error_summary.html.twig') }}
+            {% set descriptions = {
+                separate: 'Le sujet se réutilise, la correction est plus robuste.',
+                inline: 'Les cases sont à côté de chaque question.',
+                big: 'Pour les élèves qui en ont besoin ; la correction ne change pas.',
+            } %}
             <div class="card stack" style="margin-bottom: 16px">
                 <fieldset>
                     <legend>Mélange</legend>
-                    <label class="option"><input type="checkbox" name="shuffle_questions" checked><span><b>Mélanger l'ordre des questions</b><span class="option__desc">Chaque copie reçoit un ordre différent ; les sections et les textes communs restent d'un bloc.</span></span></label>
-                    <label class="option"><input type="checkbox" name="shuffle_answers" checked><span><b>Mélanger l'ordre des réponses</b></span></label>
+                    <label class="option">{{ form_widget(form.shuffleQuestions) }}<span><b>{{ form.shuffleQuestions.vars.label }}</b><span class="option__desc">Chaque copie reçoit un ordre différent ; les sections et les textes communs restent d'un bloc.</span></span></label>
+                    <label class="option">{{ form_widget(form.shuffleAnswers) }}<span><b>{{ form.shuffleAnswers.vars.label }}</b></span></label>
                 </fieldset>
-                <div class="field">
-                    <label for="copies">Nombre de copies</label>
-                    <input type="number" id="copies" name="copies" value="60" min="1" style="max-width: 140px" aria-describedby="copies-hint">
-                    <p class="hint" id="copies-hint">{{ exam.studentCount }} élèves dans la liste, plus 8 copies de réserve.</p>
-                </div>
+                {{ form_row(form.copies, {help: 'Laissez vide pour imprimer une copie par élève de la liste, plus une réserve.', row_attr: {class: 'field--narrow'}}) }}
             </div>
             <div class="card" style="margin-bottom: 16px">
-                <fieldset>
-                    <legend>Feuille réponse</legend>
-                    <label class="option"><input type="radio" name="answer_sheet" value="separate" checked><span><b>Séparée</b><span class="option__desc">Le sujet se réutilise, la correction est plus robuste.</span></span></label>
-                    <label class="option"><input type="radio" name="answer_sheet" value="inline"><span><b>Réponses dans le sujet</b><span class="option__desc">Les cases sont à côté de chaque question.</span></span></label>
-                </fieldset>
-                <fieldset>
-                    <legend>Gabarit</legend>
-                    <label class="option"><input type="radio" name="template" value="standard" checked><span><b>Standard</b></span></label>
-                    <label class="option"><input type="radio" name="template" value="big"><span><b>Grands caractères</b><span class="option__desc">Pour les élèves qui en ont besoin ; la correction ne change pas.</span></span></label>
-                </fieldset>
+                {% for name in ['answerSheet', 'template'] %}
+                    <fieldset>
+                        <legend>{{ form[name].vars.label }}</legend>
+                        {% for choice in form[name] %}
+                            <label class="option">{{ form_widget(choice) }}<span><b>{{ choice.vars.label }}</b>{% if descriptions[choice.vars.value] is defined %}<span class="option__desc">{{ descriptions[choice.vars.value] }}</span>{% endif %}</span></label>
+                        {% endfor %}
+                    </fieldset>
+                {% endfor %}
             </div>
             <div class="card">
                 <fieldset>
                     <legend>Barème</legend>
-                    <label class="option"><input type="checkbox" name="show_points" checked><span><b>Afficher le barème sur la copie</b></span></label>
+                    <label class="option">{{ form_widget(form.showPoints) }}<span><b>{{ form.showPoints.vars.label }}</b></span></label>
                 </fieldset>
-                <div class="field">
-                    <label for="multi">Questions à plusieurs réponses</label>
-                    <select id="multi" name="multi"><option>Tout ou rien</option><option selected>Proportionnel aux cases justes</option><option>Points retirés par case fausse, plancher à 0</option></select>
-                </div>
-                <div class="field">
-                    <label for="wrong">Réponse fausse à une question à choix unique</label>
-                    <select id="wrong" name="wrong"><option selected>0 point</option><option>−0,25 point</option><option>−0,5 point</option></select>
-                </div>
-                <div class="field">
-                    <label for="final">Note finale</label>
-                    <select id="final" name="final"><option selected>Sur 20, arrondie au quart de point</option><option>Sur 20, arrondie au demi-point</option><option>Sur le total des points</option></select>
-                </div>
+                {{ form_row(form.multipleRule) }}
+                {{ form_row(form.singleWrongPenalty) }}
+                {{ form_row(form.finalGrade) }}
                 <p class="note">Identifiant élève : 8 chiffres, réglage de l'établissement.</p>
             </div>
-        </form>
+            <div class="row" style="margin-top: 16px">
+                <button class="btn btn--primary" type="submit">Enregistrer les réglages</button>
+            </div>
+        {{ form_end(form) }}
 
         <div class="sticky">
             <h2 style="font-size: var(--text-base); margin-bottom: 10px">Première page d'une copie</h2>
@@ -61,6 +55,6 @@
     <twig:DesignNotes>
         <li>Chaque réglage dit son effet en une ligne, sans jargon (pas de « compilation »).</li>
         <li>Les règles de barème reprennent la logique d'AMC, présentées en phrases plutôt qu'en formules.</li>
-        <li><span class="tag tag--twig">Twig</span> formulaire ; <span class="tag tag--vue">îlot Vue</span> aperçu réutilisé de l'éditeur, mis à jour par un contrôleur Stimulus.</li>
+        <li><span class="tag tag--twig">Twig</span> formulaire Symfony, enregistré sans JavaScript ; <span class="tag tag--vue">îlot Vue</span> aperçu réutilisé de l'éditeur, mis à jour par un contrôleur Stimulus.</li>
     </twig:DesignNotes>
 {% endblock %}

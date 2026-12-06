@@ -1,0 +1,33 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ form.vars.submitted and not form.vars.valid ? 'Erreur : ' }}Modifier – {{ exam.title }}{% endblock %}
+
+{% block body %}
+    <div style="max-width: 640px">
+        <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+            <ol>
+                <li><a href="{{ path('app_exam_index') }}">Épreuves</a></li>
+                <li><a href="{{ path(exam.currentStep.route, {slug: exam.slug}) }}">{{ exam.title }}</a></li>
+                <li aria-current="page">Modifier</li>
+            </ol>
+        </nav>
+        <h1 tabindex="-1">Modifier l'épreuve</h1>
+
+        <div style="margin-top: 16px">{{ include('form/_error_summary.html.twig') }}</div>
+
+        {{ form_start(form, {attr: {novalidate: 'novalidate', style: 'margin-top: 24px'}}) }}
+            {{ form_row(form.title) }}
+            {{ form_row(form.examDate) }}
+            <div class="row">
+                <button class="btn btn--primary" type="submit">Enregistrer</button>
+                <a class="btn" href="{{ path(exam.currentStep.route, {slug: exam.slug}) }}">Annuler</a>
+            </div>
+        {{ form_end(form) }}
+
+        <div class="panel" style="margin-top: var(--space-6)">
+            <h2>Supprimer l'épreuve</h2>
+            <p>Le sujet et ses réglages seront effacés.</p>
+            <a class="btn btn--sm" href="{{ path('app_exam_delete', {slug: exam.slug}) }}" style="margin-top: 12px">Supprimer l'épreuve…</a>
+        </div>
+    </div>
+{% endblock %}

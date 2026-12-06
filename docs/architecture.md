@@ -43,9 +43,13 @@ User ─1─n─ Exam ─1─n─ SubjectItem (ordonné par position)
 
 Connexion par adresse e-mail et mot de passe (`form_login`, 12 caractères minimum, 5 essais par minute, « Rester connecté » 30 jours en option). Tout l'espace enseignant (`/epreuves`, `/eleves`, `/compte`) demande un compte ; connexion, inscription et design system sont publics. À venir : vérification de l'adresse et mot de passe oublié (envoi d'e-mails).
 
-## Maquettes et données factices
+## Enregistrement du sujet
 
-Les écrans d'épreuve lisent encore `src/Demo/DemoData.php` ; ils passent sur la base au fil des étapes suivantes.
+L'éditeur (îlot Vue) envoie le sujet entier en JSON (`PUT /epreuves/{slug}/sujet`, jeton CSRF dans l'en-tête `X-CSRF-Token`) une seconde après la dernière modification (`assets/vue/lib/autosave.js`). `App\Exam\SubjectMapper` valide la structure et remplace le sujet en base ; un refus renvoie un message lisible, affiché dans l'éditeur avec un bouton Réessayer. À revoir quand les copies seront imprimées : un sujet imprimé ne devra plus être remplacé en entier.
+
+## Données d'exemple
+
+Création, titre, date, questions, mise en page et barème sont enregistrés. Les étapes Impression à Notes lisent encore `src/Demo/DemoData.php` et l'annoncent à l'écran. `make db` crée le compte de démonstration et y charge quatre épreuves d'exemple (`app:demo:charger`).
 
 ## Séparation open core
 
