@@ -65,6 +65,20 @@ final readonly class TypstRenderer
      */
     public function renderWithData(string $template, array $data): string
     {
+        return $this->renderAndQuery($template, $data)['pdf'];
+    }
+
+    /**
+     * Compile avec des données JSON, puis relève des éléments du document par `typst query`
+     * (métadonnées étiquetées, par exemple la position des cases à lire sur les scans).
+     *
+     * @param array<string, mixed> $data
+     * @param list<string>         $selectors étiquettes Typst, par exemple « <tk-box> »
+     *
+     * @return array{pdf: string, queries: array<string, list<mixed>>} pour chaque sélecteur, la valeur de chaque élément trouvé
+     */
+    public function renderAndQuery(string $template, array $data, array $selectors = []): array
+    {
         $filesystem = new Filesystem();
         $workDir = $filesystem->tempnam(sys_get_temp_dir(), 'tickly-typst-');
         $filesystem->remove($workDir);
@@ -72,11 +86,48 @@ final readonly class TypstRenderer
             // Gabarits et images copiés à côté des données : Typst ne lit rien hors de sa racine
             $filesystem->mirror($this->templateDir, $workDir);
             $filesystem->dumpFile($workDir.'/data.json', json_encode($data, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR));
+            $inputs = ['data' => 'data.json'];
 
-            return $this->compile($workDir, $template, ['data' => 'data.json']);
+            $queries = [];
+            foreach ($selectors as $selector) {
+                $queries[$selector] = $this->query($workDir, $template, $inputs, $selector);
+            }
+
+            return ['pdf' => $this->compile($workDir, $template, $inputs), 'queries' => $queries];
         } finally {
             $filesystem->remove($workDir);
         }
+    }
+
+    /**
+     * @param array<string, string> $inputs
+     *
+     * @return list<mixed>
+     */
+    private function query(string $root, string $template, array $inputs, string $selector): array
+    {
+        $command = [$this->typstBin, 'query', '--root', $root, ...$this->inputArguments($inputs), '--field', 'value', $root.'/'.$template, $selector];
+        $process = new Process($command, $root, timeout: 600);
+        $process->mustRun();
+        $values = json_decode($process->getOutput(), true, 512, \JSON_THROW_ON_ERROR);
+
+        return \is_array($values) ? array_values($values) : [];
+    }
+
+    /**
+     * @param array<string, string> $inputs
+     *
+     * @return list<string>
+     */
+    private function inputArguments(array $inputs): array
+    {
+        $arguments = [];
+        foreach ($inputs as $key => $value) {
+            $arguments[] = '--input';
+            $arguments[] = $key.'='.$value;
+        }
+
+        return $arguments;
     }
 
     /**
@@ -92,13 +143,7 @@ final readonly class TypstRenderer
         $filesystem = new Filesystem();
         $output = $filesystem->tempnam(sys_get_temp_dir(), 'tickly-', '.pdf');
 
-        $command = [$this->typstBin, 'compile', '--root', $root];
-        foreach ($inputs as $key => $value) {
-            $command[] = '--input';
-            $command[] = $key.'='.$value;
-        }
-        $command[] = $source;
-        $command[] = $output;
+        $command = [$this->typstBin, 'compile', '--root', $root, ...$this->inputArguments($inputs), $source, $output];
 
         // Plusieurs centaines de copies : jusqu'à quelques minutes
         $process = new Process($command, $root, timeout: 600);

@@ -37,15 +37,21 @@ final readonly class CopyGenerator
     /** Génère toutes les copies, fige le sujet et garde le PDF. */
     public function generate(Exam $exam): void
     {
-        $pdf = $this->render($exam);
-        (new Filesystem())->dumpFile($this->path($exam), $pdf);
+        $result = $this->render($exam, null, ['<tk-box>', '<tk-copy>']);
+        $filesystem = new Filesystem();
+        $filesystem->dumpFile($this->path($exam), $result['pdf']);
+        // Position des cases de chaque page, pour la lecture des scans (scanner/tickly_scanner/layout.py)
+        $filesystem->dumpFile($this->layoutPath($exam), json_encode([
+            'boxes' => $result['queries']['<tk-box>'],
+            'copies' => $result['queries']['<tk-copy>'],
+        ], \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR));
         $exam->markCopiesGenerated();
     }
 
     /** La copie n° 1 telle qu'elle sera imprimée, sans rien figer. */
     public function sample(Exam $exam): string
     {
-        return $this->render($exam, [1]);
+        return $this->render($exam, [1])['pdf'];
     }
 
     /**
@@ -53,12 +59,15 @@ final readonly class CopyGenerator
      * longue, Typst s'arrête sur « tickly:qr-pages » et on recommence avec davantage.
      *
      * @param list<int>|null $copies
+     * @param list<string>   $selectors
+     *
+     * @return array{pdf: string, queries: array<string, list<mixed>>}
      */
-    private function render(Exam $exam, ?array $copies = null): string
+    private function render(Exam $exam, ?array $copies = null, array $selectors = []): array
     {
         for ($pages = CopyBuilder::QR_PAGES;; $pages *= 8) {
             try {
-                return $this->renderer->renderWithData(self::TEMPLATE, $this->builder->build($exam, $copies, $pages));
+                return $this->renderer->renderAndQuery(self::TEMPLATE, $this->builder->build($exam, $copies, $pages), $selectors);
             } catch (ProcessFailedException $e) {
                 if ($pages >= self::MAX_PAGES || !str_contains($e->getProcess()->getErrorOutput(), 'tickly:qr-pages')) {
                     throw $e;
@@ -75,12 +84,25 @@ final readonly class CopyGenerator
         return null !== $exam->getCopiesGeneratedAt() && is_file($path) ? $path : null;
     }
 
+    /** Position des cases des copies générées, s'il est à jour. */
+    public function storedLayout(Exam $exam): ?string
+    {
+        $path = $this->layoutPath($exam);
+
+        return null !== $exam->getCopiesGeneratedAt() && is_file($path) ? $path : null;
+    }
+
     /** Le sujet a changé : le PDF ne correspond plus, on le retire. */
     public function discard(Exam $exam): void
     {
         if ($exam->markCopiesOutdated()) {
-            (new Filesystem())->remove($this->path($exam));
+            (new Filesystem())->remove([$this->path($exam), $this->layoutPath($exam)]);
         }
+    }
+
+    private function layoutPath(Exam $exam): string
+    {
+        return \sprintf('%s/%d.layout.json', $this->storageDir, $exam->getId() ?? 0);
     }
 
     private function path(Exam $exam): string

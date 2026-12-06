@@ -73,7 +73,13 @@ Chaque import renvoie des remarques en français sur ce qui n'a pas été repris
 
 ## Lecture des scans
 
-`scanner/` est un paquet Python (OpenCV) : il lira les scans, hors de PHP. Pour l'instant : lecture du QR code des pages (et vérification de sa clé) et des repères ArUco des coins. `make test-scanner` ; job CI dédié.
+`scanner/` est un paquet Python (OpenCV) qui lit les scans, hors de PHP : `python -m tickly_scanner --layout … --seed … --exam … scans.pdf` écrit un JSON par page. `make test-scanner` ; job CI dédié.
+
+1. **Position des cases** : à la génération, chaque case lue (réponses, grille du numéro étudiant, notes des questions rédigées) pose une métadonnée `<tk-box>` dans `epreuve.typ`. `CopyGenerator` la relève par `typst query` et l'enregistre à côté du PDF (`var/copies/{id}.layout.json`), avec le début de chaque copie (`<tk-copy>`).
+2. **Redressement** : les quatre repères ArUco donnent une homographie vers la page A4 à 8 px/mm. Avec trois repères (coin plié, agrafe), une transformation affine. Avec moins, la page part en vérification (`unaligned`).
+3. **Identification** : le QR code donne la copie et la page ; une clé fausse ou une autre épreuve donne `foreign`, un QR illisible `unidentified`, une page vide `blank`.
+4. **Cases** : part de l'intérieur de la case (0,6 mm de marge) plus sombre que le seuil encre/papier mesuré sur la page (noir des repères, blanc du papier). Au moins 35 % : cochée ; au plus 12 % : vide ; entre les deux : douteuse. Chaque case a une confiance de 0 (à vérifier) à 1.
+5. **À vérifier** (`review`) : cases douteuses, plusieurs cases cochées à une question à réponse unique, colonne du numéro étudiant vide ou multiple. Ces cas iront à l'écran de vérification ; rien n'est deviné.
 
 Les tests compilent les copies d'exemple (`templates/typst/exemple.json`, régénéré par `bin/console app:copie:exemple`), les rendent comme un scanner à 150 ou 200 ppp, puis les dégradent (`scanner/tests/scanlike.py`) : rotation jusqu'à 4°, page à l'envers ou en paysage, décalage de 5 mm, réduction à 94 %, perspective, bruit, flou, papier gris, JPEG qualité 40, poussières, et tout cela combiné.
 
