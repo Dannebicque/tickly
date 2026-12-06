@@ -75,6 +75,13 @@ Chaque import renvoie des remarques en français sur ce qui n'a pas été repris
 
 `scanner/` est un paquet Python (OpenCV) qui lit les scans, hors de PHP : `python -m tickly_scanner --layout … --seed … --exam … scans.pdf` écrit un JSON par page. `make test-scanner` ; job CI dédié.
 
+**Chaîne côté application.** À l'étape Scans, l'enseignant dépose des PDF ou des photos (`ScanUploadFormType` : 100 Mo et 20 fichiers par envoi). `ScanStorage` les range dans `var/scans/{épreuve}/` sous un nom aléatoire (jamais sous `public/`) ; chaque fichier devient un `ScanFile` et un message `ReadScanFile` part dans Messenger (transport Doctrine). Le **worker** (`messenger:consume async`, service `worker` de `compose.yaml`) appelle `ScanReader` :
+
+- avec Docker, `PythonScanReader` envoie les chemins au service HTTP du conteneur **`scanner`** (`python -m tickly_scanner.server`, image `python:3.13-slim`, `SCANNER_URL`). Image séparée car OpenCV et PyMuPDF n'ont pas de paquets pour Alpine (musl), la base de l'image PHP. Le service n'accepte que des fichiers sous `var/` (volume partagé) et n'est pas publié ;
+- sans Docker (`SCANNER_URL` vide), il lance la ligne de commande avec `SCANNER_PYTHON`.
+
+Chaque page lue devient un `ScanPage` (copie, page, état et confiance de chaque case, points à vérifier). Un fichier illisible est marqué « illisible » sans arrêter les autres ; un lecteur injoignable laisse le fichier en attente, Messenger réessaie (30 s, 2 min, 8 min) et l'enseignant peut relancer. L'écran se recharge seul (Turbo Frame, intervalle croissant) tant qu'un fichier attend et annonce les changements dans une zone `role="status"`. `ScanSummary` fait le bilan en copies et en points à vérifier. Les scans sont supprimés avec leur épreuve ou un par un. Si les copies sont générées à nouveau, la lecture des fichiers en attente s'arrête (position des cases changée).
+
 1. **Position des cases** : à la génération, chaque case lue (réponses, grille du numéro étudiant, notes des questions rédigées) pose une métadonnée `<tk-box>` dans `epreuve.typ`. `CopyGenerator` la relève par `typst query` et l'enregistre à côté du PDF (`var/copies/{id}.layout.json`), avec le début de chaque copie (`<tk-copy>`).
 2. **Redressement** : les quatre repères ArUco donnent une homographie vers la page A4 à 8 px/mm. Avec trois repères (coin plié, agrafe), une transformation affine. Avec moins, la page part en vérification (`unaligned`).
 3. **Identification** : le QR code donne la copie et la page ; une clé fausse ou une autre épreuve donne `foreign`, un QR illisible `unidentified`, une page vide `blank`.
@@ -87,7 +94,7 @@ Ce que la simulation ne couvre pas, à valider avec de vrais scans : la réactio
 
 ## Données d'exemple
 
-Création, titre, date, questions, mise en page, barème et impression fonctionnent sur l'épreuve enregistrée. Les étapes Scans à Notes lisent encore `src/Demo/DemoData.php` et l'annoncent à l'écran. `make db` crée le compte de démonstration et y charge quatre épreuves d'exemple (`app:demo:charger`).
+Création, titre, date, questions, mise en page, barème, impression et scans fonctionnent sur l'épreuve enregistrée. Les étapes Vérification à Notes lisent encore `src/Demo/DemoData.php` et l'annoncent à l'écran. `make db` crée le compte de démonstration et y charge quatre épreuves d'exemple (`app:demo:charger`).
 
 ## Séparation open core
 
