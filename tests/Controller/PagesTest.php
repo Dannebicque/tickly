@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Controller;
 
 use App\Exam\ExamStep;
-use App\Tests\Support\TeacherTrait;
+use App\Tests\Support\LoggedInClientTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
@@ -15,7 +15,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 final class PagesTest extends WebTestCase
 {
-    use TeacherTrait;
+    use LoggedInClientTrait;
 
     /** @return iterable<string, array{string}> */
     public static function pages(): iterable

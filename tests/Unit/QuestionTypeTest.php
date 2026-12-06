@@ -12,7 +12,10 @@ final class QuestionTypeTest extends TestCase
     public function testCodesMatchTheSubjectJsonModel(): void
     {
         // Mêmes codes que assets/vue/lib/subject.js (TYPE_LABELS)
-        self::assertSame(['u', 'm', 'o'], array_map(static fn (QuestionType $t): string => $t->value, QuestionType::cases()));
+        self::assertSame(QuestionType::Single, QuestionType::tryFrom('u'));
+        self::assertSame(QuestionType::Multiple, QuestionType::tryFrom('m'));
+        self::assertSame(QuestionType::Open, QuestionType::tryFrom('o'));
+        self::assertCount(3, QuestionType::cases());
         self::assertSame('Plusieurs réponses', QuestionType::Multiple->label());
         self::assertFalse(QuestionType::Open->hasAnswers());
     }

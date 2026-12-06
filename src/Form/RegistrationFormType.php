@@ -15,6 +15,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Inscription d'un enseignant : nom, adresse e-mail, mot de passe.
+ *
+ * @extends AbstractType<User>
  */
 final class RegistrationFormType extends AbstractType
 {

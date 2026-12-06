@@ -16,19 +16,20 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 class Question extends SubjectItem
 {
-    // Les colonnes sont nullables : la table est partagée avec les autres éléments.
+    // Colonnes nullables en base (table partagée avec les sections et textes communs),
+    // toujours renseignées pour une question.
     #[ORM\Column(length: 1, nullable: true, enumType: QuestionType::class)]
-    private ?QuestionType $type = QuestionType::Single;
+    private QuestionType $type = QuestionType::Single;
 
     #[ORM\Column(nullable: true)]
-    private ?float $points = 1.0;
+    private float $points = 1.0;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
-    private ?string $statement = '';
+    private string $statement = '';
 
     /** Rattachée au texte commun qui la précède. */
     #[ORM\Column(nullable: true)]
-    private ?bool $grouped = false;
+    private bool $grouped = false;
 
     /** Nombre de lignes laissées pour une réponse rédigée. */
     #[ORM\Column(type: Types::SMALLINT, nullable: true)]
@@ -49,7 +50,7 @@ class Question extends SubjectItem
 
     public function getType(): QuestionType
     {
-        return $this->type ?? QuestionType::Single;
+        return $this->type;
     }
 
     public function setType(QuestionType $type): static
@@ -61,7 +62,7 @@ class Question extends SubjectItem
 
     public function getPoints(): float
     {
-        return $this->points ?? 0.0;
+        return $this->points;
     }
 
     public function setPoints(float $points): static
@@ -73,7 +74,7 @@ class Question extends SubjectItem
 
     public function getStatement(): string
     {
-        return (string) $this->statement;
+        return $this->statement;
     }
 
     public function setStatement(string $statement): static
@@ -85,7 +86,7 @@ class Question extends SubjectItem
 
     public function isGrouped(): bool
     {
-        return (bool) $this->grouped;
+        return $this->grouped;
     }
 
     public function setGrouped(bool $grouped): static

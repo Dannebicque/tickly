@@ -6,7 +6,6 @@ namespace App\Tests\Support;
 
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
 /**
  * Crée des enseignants en base pour les tests fonctionnels.
@@ -28,13 +27,5 @@ trait TeacherTrait
         $entityManager->flush();
 
         return $user;
-    }
-
-    protected static function createLoggedInClient(): KernelBrowser
-    {
-        $client = static::createClient();
-        $client->loginUser(self::createTeacher());
-
-        return $client;
     }
 }
