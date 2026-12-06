@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PHP_VERSION: '8.4'
+  NODE_VERSION: '22'
+
+jobs:
+  php:
+    name: PHP (style, analyse, tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: intl, pdo_pgsql, zip
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Dépendances
+        run: |
+          composer install --prefer-dist --no-progress --no-interaction
+          npm ci --no-audit --no-fund
+      - name: Assets (nécessaires aux tests fonctionnels)
+        run: npm run build
+      - name: Style PHP (PHP CS Fixer)
+        run: vendor/bin/php-cs-fixer check --diff --show-progress=none
+      - name: Style Twig (Twig CS Fixer)
+        run: vendor/bin/twig-cs-fixer lint
+      - name: Lint Symfony (Twig, YAML, conteneur)
+        run: |
+          bin/console lint:twig templates
+          bin/console lint:yaml config --parse-tags
+          bin/console lint:container
+      - name: Analyse statique (PHPStan)
+        run: |
+          bin/console cache:warmup --env=dev
+          vendor/bin/phpstan analyse --no-progress
+      - name: Tests (PHPUnit)
+        run: bin/phpunit
+
+  js:
+    name: JavaScript (tests, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      # Les paquets @symfony/ux-* sont livrés par Composer (vendor/)
+      - run: composer install --prefer-dist --no-progress --no-interaction --no-scripts
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+
+  a11y:
+    name: Accessibilité (axe-core, WCAG 2.2 AA)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: intl
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: composer install --prefer-dist --no-progress --no-interaction
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Serveur de test
+        run: |
+          APP_ENV=prod APP_DEBUG=0 bin/console cache:warmup --env=prod
+          APP_ENV=prod APP_DEBUG=0 php -S 127.0.0.1:8000 -t public > /tmp/server.log 2>&1 &
+          sleep 2
+          curl -fsS -o /dev/null http://127.0.0.1:8000/epreuves
+      - name: Audit axe-core, thèmes clair et sombre
+        run: npm run a11y
+        env:
+          BASE_URL: http://127.0.0.1:8000
+
+  docker:
+    name: Image Docker et copie Typst
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Construire l'image de développement
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: dev
+          load: true
+          tags: tickly-php:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Compiler la copie avec la version figée de Typst
+        run: |
+          docker run --rm -v "$PWD/templates/typst:/typst" --entrypoint typst tickly-php:ci \
+            compile --root /typst --input copie=0042 /typst/copie.typ /tmp/copie.pdf
+      - name: Valider compose.yaml
+        run: docker compose config --quiet

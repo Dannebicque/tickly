@@ -1,0 +1,16 @@
+parameters:
+    level: 6
+    paths:
+        - bin/
+        - config/
+        - public/
+        - src/
+        - tests/
+    excludePaths:
+        - config/reference.php
+    symfony:
+        containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml
+    ignoreErrors:
+        # Les données factices des maquettes sont des tableaux décrits dans DemoData
+        # (@phpstan-type) ; ce réglage disparaîtra avec les vraies entités.
+        - identifier: missingType.iterableValue

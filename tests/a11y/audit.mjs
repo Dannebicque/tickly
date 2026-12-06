@@ -1,0 +1,61 @@
+/*
+ * Audit d'accessibilité automatique (axe-core, règles WCAG 2.0 / 2.1 / 2.2 A et AA)
+ * de tous les écrans des maquettes, en thème clair puis en thème sombre.
+ *
+ *   BASE_URL=http://127.0.0.1:8000 npm run a11y
+ *
+ * Un audit automatique ne couvre qu'une partie du RGAA : il complète les tests
+ * manuels (clavier, lecteur d'écran), il ne les remplace pas.
+ */
+import AxeBuilder from '@axe-core/playwright';
+import { chromium } from 'playwright';
+
+const BASE_URL = process.env.BASE_URL ?? 'http://127.0.0.1:8000';
+const STEPS = ['questions', 'mise-en-page', 'impression', 'scans', 'verification', 'identification', 'notes'];
+const PAGES = [
+    '/epreuves',
+    '/epreuves/nouvelle',
+    '/eleves',
+    '/compte',
+    '/design-system',
+    ...STEPS.map((step) => `/epreuves/derivation/${step}`),
+    '/epreuves/thermo/verification',
+    '/epreuves/derivation/impression?genere=1',
+    '/epreuves/derivation/identification?filtre=absents',
+];
+
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+let failures = 0;
+
+for (const colorScheme of ['light', 'dark']) {
+    const context = await browser.newContext({ colorScheme, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+
+    for (const path of PAGES) {
+        await page.goto(BASE_URL + path, { waitUntil: 'networkidle' });
+        const { violations } = await new AxeBuilder({ page })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+            // La barre de débogage Symfony n'existe qu'en développement
+            .exclude('.sf-toolbar')
+            .analyze();
+
+        if (violations.length === 0) {
+            console.log(`✓ ${colorScheme.padEnd(5)} ${path}`);
+            continue;
+        }
+        failures += violations.length;
+        console.log(`✗ ${colorScheme.padEnd(5)} ${path}`);
+        for (const v of violations) {
+            console.log(`    [${v.impact}] ${v.id} : ${v.help}`);
+            v.nodes.slice(0, 3).forEach((n) => console.log(`        ${n.target.join(' ')}`));
+        }
+    }
+    await context.close();
+}
+
+await browser.close();
+if (failures > 0) {
+    console.error(`\n${failures} violation(s) d'accessibilité.`);
+    process.exit(1);
+}
+console.log('\nAucune violation détectée par axe-core.');
