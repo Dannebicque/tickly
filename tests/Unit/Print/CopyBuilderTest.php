@@ -37,7 +37,11 @@ final class CopyBuilderTest extends TestCase
         return new CopyBuilder(new FormatExtension());
     }
 
-    /** @param array<string, mixed> $copy @return list<string> ordre des éléments, par leur texte */
+    /**
+     * @param array<string, mixed> $copy
+     *
+     * @return list<string> ordre des éléments, par leur texte
+     */
     private function order(array $copy): array
     {
         return array_map(static fn (array $item): string => match ($item['k']) {
@@ -69,7 +73,7 @@ final class CopyBuilderTest extends TestCase
 
             // Questions numérotées dans l'ordre de la copie
             $numbers = array_column(array_filter($copy['items'], static fn (array $i): bool => 'q' === $i['k']), 'n');
-            self::assertSame(range(1, 7), array_values($numbers));
+            self::assertSame(range(1, 7), $numbers);
         }
         self::assertGreaterThan(1, \count(array_unique($orders)), 'Les copies ne sont pas toutes dans le même ordre.');
     }

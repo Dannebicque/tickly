@@ -143,7 +143,7 @@ final readonly class CopyBuilder
                         $order = $randomizer->shuffleArray($order);
                     }
                     $items[] = $this->question($item, ++$number, $order, $converter);
-                    $key[] = ['q' => $index, 'a' => array_values($order)];
+                    $key[] = ['q' => $index, 'a' => $order];
                 }
             }
         }
