@@ -1,0 +1,5 @@
+# Lecture des scans : versions figées, identiques en CI et dans le conteneur
+numpy==2.5.3
+opencv-python-headless==5.1.0.95
+pymupdf==2.2
+pytest==9.1.1

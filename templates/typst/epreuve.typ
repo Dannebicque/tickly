@@ -70,6 +70,31 @@
   )
 }
 
+// --- QR code de la page : modules préparés par App\Print\PageCode ---------------
+// Une ligne de 0 et de 1 par rangée de modules, marge blanche comprise.
+// Les modules noirs voisins d'une même rangée sont tracés d'un seul rectangle.
+#let qr-code(rows, size: 18mm) = {
+  let m = size / rows.len()
+  box(width: size, height: size, fill: white, {
+    for (y, row) in rows.enumerate() {
+      let start = none
+      for (x, b) in (row + "0").clusters().enumerate() {
+        if b == "1" and start == none { start = x }
+        if b == "0" and start != none {
+          place(dx: start * m, dy: y * m, rect(width: (x - start) * m + 0.02mm, height: m + 0.02mm, fill: ink, stroke: none))
+          start = none
+        }
+      }
+    }
+  })
+}
+#let qr-by-copy = data.copies.map(c => (c.no, c.qr)).to-dict()
+#let page-qr(w) = {
+  let codes = qr-by-copy.at(w.no)
+  if w.page > codes.len() { panic("tickly:qr-pages:" + str(w.page)) }
+  codes.at(w.page - 1)
+}
+
 #let edge = 8mm
 #let msize = 9mm
 #set page(
@@ -81,9 +106,8 @@
       place(top + right, dx: -edge, dy: edge, aruco(1, size: msize))
       place(bottom + left, dx: edge, dy: -edge, aruco(2, size: msize))
       place(bottom + right, dx: -edge, dy: -edge, aruco(3, size: msize))
-      // QR d'identification de la page : image d'exemple de la maquette, en attendant
-      // le QR définitif (numéro de copie et de page), qui viendra avec la lecture des scans.
-      place(top + right, dx: -20mm, dy: 8mm, box(width: 18mm, height: 18mm, image("qr" + str(calc.rem(w.page - 1, 2) + 1) + ".svg", width: 18mm)))
+      // QR d'identification de la page (App\Print\PageCode) : épreuve, copie, page, clé
+      place(top + right, dx: -20mm, dy: 8mm, qr-code(page-qr(w)))
     }
     place(top + right, dx: if w.read { -40mm } else { -20mm }, dy: 9mm, align(right, text(size: 8pt, fill: soft, font: "DejaVu Sans Mono")[
       Copie #w.no \ Page #w.page / #w.total \ #exam.code

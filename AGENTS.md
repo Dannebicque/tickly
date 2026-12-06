@@ -57,7 +57,7 @@ La CI (`.github/workflows/ci.yaml`) lance tout cela, a11y comprise : une PR doit
 - PHP : `declare(strict_types=1)`, classes `final` par défaut, style @Symfony, PHPStan niveau 6 sans erreur.
 - Twig par défaut ; îlot Vue seulement pour un état client riche (éditeur, aperçu, vérification), données passées par props.
 - Tout nouvel écran : ajouté à `tests/Controller/PagesTest.php` et à `tests/a11y/audit.mjs`. Toute logique JS pure : un test `*.test.js`.
-- Typst : ne changez pas la version sans valider à nouveau le rendu de la copie. Les repères ArUco et le QR de la copie ne se touchent pas sans test de lecture.
+- Typst : ne changez pas la version sans valider à nouveau le rendu de la copie. Les repères ArUco et le QR de la copie ne se touchent pas sans test de lecture (`scanner/tests`, `make test-scanner`). Le format du QR est partagé par `App\Print\PageCode` et `scanner/tickly_scanner/pagecode.py` : changez les deux ensemble.
 - Open core : pas de dépendance du cœur vers les modules de l'offre hébergée (facturation, quotas, comptes établissement).
 
 ## Pièges connus

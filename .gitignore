@@ -25,3 +25,8 @@
 /node_modules/
 /public/build/
 ###< symfony/reprise ###
+
+###> scanner (Python) ###
+__pycache__/
+.pytest_cache/
+###< scanner (Python) ###
