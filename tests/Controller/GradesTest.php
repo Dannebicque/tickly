@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
+use App\Entity\Exam;
 use App\Exam\ExamStep;
 use App\Repository\ExamRepository;
 use App\Tests\Support\FakeScanReader;
@@ -84,15 +85,15 @@ final class GradesTest extends WebTestCase
     public function testFinalExportFinishesTheExam(): void
     {
         $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
-        $exam = static fn () => static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($teacher, 'derivation');
+        $exam = static fn (): Exam => static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($teacher, 'derivation') ?? throw new \LogicException('Épreuve introuvable.');
 
         $client->request('GET', '/epreuves/derivation/notes.csv');
-        self::assertFalse($exam()?->isFinished(), 'Notes provisoires : l\'épreuve n\'est pas terminée.');
+        self::assertFalse($exam()->isFinished(), 'Notes provisoires : l\'épreuve n\'est pas terminée.');
 
-        $exam()?->completeStep(ExamStep::Identification);
+        $exam()->completeStep(ExamStep::Identification);
         static::getContainer()->get(EntityManagerInterface::class)->flush();
         $client->request('GET', '/epreuves/derivation/notes.csv');
-        self::assertTrue($exam()?->isFinished());
+        self::assertTrue($exam()->isFinished());
     }
 
     public function testCsvExport(): void
