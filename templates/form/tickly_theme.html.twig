@@ -17,7 +17,7 @@
 
 {%- block form_label_content -%}
     {{- parent() -}}
-    {%- if required -%}
+    {%- if required ?? false -%}
         {{ ' ' }}<span aria-hidden="true">*</span><span class="sr-only">(obligatoire)</span>
     {%- endif -%}
 {%- endblock form_label_content -%}
