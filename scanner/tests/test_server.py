@@ -81,7 +81,7 @@ def test_malformed_request(server):
     assert _post(url, [1, 2])[0] == 400
 
 
-def test_pages_to_review_are_saved_as_images(server, example_pdf, example_layout_file):
+def test_pages_to_review_or_with_the_id_grid_are_saved_as_images(server, example_pdf, example_layout_file):
     root, url = server
     shutil.copy(example_pdf, root / "scan.pdf")
     shutil.copy(example_layout_file, root / "layout.json")
@@ -93,7 +93,9 @@ def test_pages_to_review_are_saved_as_images(server, example_pdf, example_layout
     # Copies vierges : numéro d'élève absent, à vérifier sur la page qui porte la grille
     with_review = [p for p in body["pages"] if p["review"]]
     assert with_review and all(p["image"] == f"1-{p['filePage']}.png" for p in with_review)
-    assert all("image" not in p for p in body["pages"] if not p["review"])
+    with_grid = [p for p in body["pages"] if any(b["kind"] == "id" for b in p.get("boxes", []))]
+    assert with_grid and all("image" in p for p in with_grid), "le nom écrit sert à l'identification"
+    assert all("image" not in p for p in body["pages"] if not p["review"] and p not in with_grid)
     saved = cv2.imread(str(images / with_review[0]["image"]), cv2.IMREAD_GRAYSCALE)
     assert saved.shape == (2376, 1680)  # A4 à 8 px/mm
 

@@ -40,9 +40,10 @@ def pages_of(path: Path) -> Iterator[tuple[int, np.ndarray]]:
 def read_files(layout: Layout, seed: int, exam: int, files: list[Path], images: Path | None = None) -> list[dict[str, Any]]:
     """Une entrée par page, dans l'ordre des fichiers.
 
-    Avec ``images`` (dossier), chaque page qui a des points à vérifier y est enregistrée
-    redressée (PNG en niveaux de gris, 8 px/mm, coordonnées en mm comme les cases) :
-    l'écran de vérification en montre des extraits. ``image`` donne alors le nom du fichier.
+    Avec ``images`` (dossier), chaque page qui a des points à vérifier ou la grille du numéro
+    étudiant y est enregistrée redressée (PNG en niveaux de gris, 8 px/mm, coordonnées en mm
+    comme les cases) : les écrans de vérification et d'identification (nom écrit par l'élève)
+    en montrent des extraits. ``image`` donne alors le nom du fichier.
     """
     results = []
     for index, path in enumerate(files):
@@ -51,10 +52,14 @@ def read_files(layout: Layout, seed: int, exam: int, files: list[Path], images: 
             page = result.pop("_image", None)
             if result.get("boxes"):
                 result["studentNumber"] = student_number(result["boxes"])
-            if images is not None and page is not None and result.get("review"):
+            if images is not None and page is not None and (result.get("review") or _has_grid(result)):
                 name = f"{index + 1}-{number}.png"
                 images.mkdir(parents=True, exist_ok=True)
                 cv2.imwrite(str(images / name), page, [cv2.IMWRITE_PNG_COMPRESSION, 9])
                 result["image"] = name
             results.append({"file": path.name, "filePage": number, **result})
     return results
+
+
+def _has_grid(result: dict[str, Any]) -> bool:
+    return any(box["kind"] == "id" for box in result.get("boxes", []))
