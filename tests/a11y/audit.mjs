@@ -27,6 +27,10 @@ const PAGES = [
     '/epreuves/derivation/importer',
     '/epreuves/derivation/importer?erreurs=1',
     '/eleves',
+    '/eleves?premiere=1',
+    '/eleves/nouvelle',
+    '/eleves/nouvelle?erreurs=1',
+    '/eleves/nouvelle?apercu=1',
     '/compte',
     '/design-system',
     ...STEPS.map((step) => `/epreuves/derivation/${step}`),
@@ -38,14 +42,27 @@ const PAGES = [
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 let failures = 0;
 
-/** Ouvre la page ; « ?erreurs=1 » envoie le formulaire vide pour auditer l'affichage des erreurs. */
+/**
+ * Ouvre la page. « ?erreurs=1 » envoie le formulaire vide pour auditer l'affichage des erreurs ;
+ * « ?apercu=1 » colle une liste d'élèves et affiche son aperçu ; « ?premiere=1 » ouvre le premier lien du tableau.
+ */
 async function open(page, path) {
     const [url, query] = path.split('?');
     await page.goto(BASE_URL + url, { waitUntil: 'networkidle' });
     if (query === 'erreurs=1') {
-        await page.locator('main form button[type="submit"]').click();
+        await page.locator('main form button[type="submit"]').first().click();
+        await page.waitForLoadState('networkidle');
+    } else if (query === 'apercu=1') {
+        await page.getByLabel('Nom de la liste').fill('Terminale, groupe 2');
+        await page.getByLabel('Ou collez les cellules de votre tableur').fill('Numéro;Nom;Prénom\n22134087;Petit;Noah\n;Roux;Rose\n');
+        await page.getByRole('button', { name: "Voir l'aperçu" }).click();
+        await page.waitForLoadState('networkidle');
+    } else if (query === 'premiere=1') {
+        await page.locator('main tbody a').first().click();
         await page.waitForLoadState('networkidle');
     }
+    // Turbo pose aria-busy sur <html> pendant une visite : attendre la fin pour ne pas l'auditer
+    await page.waitForSelector('html:not([aria-busy])');
 }
 
 async function logIn(page) {

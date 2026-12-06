@@ -31,13 +31,18 @@ User ─1─n─ Exam ─1─n─ SubjectItem (ordonné par position)
                 │        ├── SharedText  (titre, texte commun)
                 │        └── Question ─1─n─ Answer (texte, juste ou non)
                 ├── ExamSettings (intégré) : mélange, feuille réponse, gabarit, copies
-                └── Scoring (intégré) : barème, d'après la logique d'AMC
+                ├── Scoring (intégré) : barème, d'après la logique d'AMC
+                ├── ScanFile ─1─n─ ScanPage (cases lues, décisions de vérification)
+                └── StudentList (facultative, partagée entre épreuves)
+User ─1─n─ StudentList ─1─n─ Student (numéro à 8 chiffres facultatif, nom, prénom)
 ```
 
 - **Relationnel plutôt qu'un document JSON** : les questions et réponses ont une identité stable, nécessaire plus tard pour relier une case lue sur un scan à la réponse et pour garder les corrections quand le sujet change.
 - **Héritage en une seule table** (`subject_item`, discriminant `kind` = `sec`, `grp`, `q`) : le sujet se lit d'une requête, dans l'ordre. Les codes reprennent le modèle JSON partagé avec l'éditeur Vue (`assets/vue/lib/subject.js`), qui reste le format d'échange entre le navigateur et le serveur.
 - **Identifiant lisible** (`slug`) unique par enseignant : les adresses restent `/epreuves/{slug}/…`.
-- Les listes d'élèves et scans viendront avec leurs étapes. Les copies ne sont pas stockées une à une : la graine du mélange suffit à les reconstruire.
+- Les copies ne sont pas stockées une à une : la graine du mélange suffit à les reconstruire.
+- **Listes d'élèves** indépendantes des épreuves : une classe sert à plusieurs épreuves ; supprimer une liste laisse l'épreuve sans liste (`SET NULL`). Le nombre de copies imprimées ne dépend pas de la liste.
+- **Import des listes** (`App\Roster\RosterParser`) : CSV ou cellules collées, séparateur et encodage (UTF-8, Windows-1252) devinés, colonnes reconnues par leur en-tête ou leur contenu, colonne unique « NOM Prénom » de Pronote découpée. Aperçu avant création, sans rien enregistrer. Les fichiers XLSX et ODS ne sont pas lus (il faudrait PhpSpreadsheet) : l'enseignant les enregistre en CSV ou colle les cellules.
 
 ## Comptes
 
@@ -96,7 +101,7 @@ Ce que la simulation ne couvre pas, à valider avec de vrais scans : la réactio
 
 ## Données d'exemple
 
-Création, titre, date, questions, mise en page, barème, impression, scans et vérification fonctionnent sur l'épreuve enregistrée. L'épreuve d'exemple « derivation » reçoit des pages lues (sans image) pour que la vérification ne soit pas vide. Les étapes Identification et Notes lisent encore `src/Demo/DemoData.php` et l'annoncent à l'écran. `make db` crée le compte de démonstration et y charge quatre épreuves d'exemple (`app:demo:charger`).
+Création, titre, date, questions, mise en page, barème, impression, scans et vérification fonctionnent sur l'épreuve enregistrée. L'épreuve d'exemple « derivation » reçoit des pages lues (sans image) pour que la vérification ne soit pas vide, et la liste « 1re spé maths, groupes A et B » (52 élèves, numéros des scans d'exemple). Les étapes Identification et Notes lisent encore `src/Demo/DemoData.php` et l'annoncent à l'écran. `make db` crée le compte de démonstration et y charge quatre épreuves d'exemple (`app:demo:charger`).
 
 ## Séparation open core
 

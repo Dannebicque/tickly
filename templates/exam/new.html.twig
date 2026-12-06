@@ -12,6 +12,7 @@
         {{ form_start(form, {attr: {novalidate: 'novalidate', style: 'margin-top: 24px'}}) }}
             {{ form_row(form.title) }}
             {{ form_row(form.examDate) }}
+            {{ include('exam/_student_list_field.html.twig') }}
             <fieldset aria-describedby="{{ form.editorMode.vars.id }}_help">
                 <legend>{{ form.editorMode.vars.label }}</legend>
                 {% for choice in form.editorMode %}

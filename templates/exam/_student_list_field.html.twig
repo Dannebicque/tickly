@@ -1,0 +1,10 @@
+{# Choix de la liste d'élèves d'une épreuve ; sans liste, un lien pour en importer une. #}
+{% if form.studentList.vars.choices is empty %}
+    {% do form.studentList.setRendered %}
+    <div class="field">
+        <p><b>Liste d'élèves</b></p>
+        <p class="hint">Vous n'avez pas encore de liste. <a href="{{ path('app_student_list_new') }}">Importer une liste d'élèves</a> (vous pourrez la rattacher ensuite).</p>
+    </div>
+{% else %}
+    {{ form_row(form.studentList) }}
+{% endif %}

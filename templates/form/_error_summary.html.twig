@@ -3,7 +3,7 @@
   chaque erreur est un lien vers son champ.
   Paramètre : form (FormView soumis).
 #}
-{% set fields = form.children|filter(child => child.vars.errors|length > 0) %}
+{% set fields = form.children|filter(child => (child.vars.errors ?? [])|length > 0) %}
 {% set count = fields|reduce((total, child) => total + child.vars.errors|length, form.vars.errors|length) %}
 {% if count > 0 %}
     <twig:Alert type="error" role="alert" class="form-summary">

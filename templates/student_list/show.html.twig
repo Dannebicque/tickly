@@ -1,0 +1,43 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ list.name }} – Listes d'élèves{% endblock %}
+
+{% block body %}
+    <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+        <ol>
+            <li><a href="{{ path('app_student_list_index') }}">Listes d'élèves</a></li>
+            <li aria-current="page">{{ list.name }}</li>
+        </ol>
+    </nav>
+    {% set count = list.students|length %}
+    {% set withoutNumber = list.students|filter(s => s.number is null)|length %}
+    <twig:PageHead title="{{ list.name }}" lead="{{ count }} élève{{ count > 1 ? 's' }}{{ withoutNumber > 0 ? ', dont ' ~ withoutNumber ~ ' sans numéro' }}. Importée le {{ list.createdAt|fr_date }}.">
+        <a class="btn" href="{{ path('app_student_list_delete', {id: list.id}) }}">Supprimer la liste…</a>
+    </twig:PageHead>
+
+    <div class="grid-2">
+        <div class="scroll-x">
+            <table>
+                <caption class="sr-only">Élèves de la liste</caption>
+                <thead><tr><th scope="col">Nom</th><th scope="col">Prénom</th><th scope="col">Numéro</th></tr></thead>
+                <tbody>
+                    {% for student in list.students %}
+                        <tr><td>{{ student.lastName }}</td><td>{{ student.firstName }}</td><td class="tabular">{{ student.number ?? 'Sans numéro' }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h2>Épreuves rattachées</h2>
+            {% if exams is empty %}
+                <p class="note" style="margin-top: 6px">Aucune pour l'instant. Pour rattacher cette liste, ouvrez une épreuve puis « Modifier ».</p>
+            {% else %}
+                <ul style="padding-left: 20px; margin-top: 8px">
+                    {% for exam in exams %}
+                        <li><a href="{{ path(exam.currentStep.route, {slug: exam.slug}) }}">{{ exam.title }}</a></li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

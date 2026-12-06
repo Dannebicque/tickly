@@ -1,0 +1,22 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Supprimer – {{ list.name }}{% endblock %}
+
+{% block body %}
+    <div style="max-width: 640px">
+        <h1 tabindex="-1">Supprimer « {{ list.name }} » ?</h1>
+        <p class="lead">
+            Les {{ list.students|length }} élèves de la liste seront effacés.
+            {% if exams is not empty %}
+                {{ exams|length > 1 ? 'Les épreuves ' : 'L\'épreuve ' }}{{ exams|map(e => '« ' ~ e.title ~ ' »')|join(', ') }} n'{{ exams|length > 1 ? 'auront' : 'aura' }} plus de liste d'élèves ; leurs scans sont conservés.
+            {% endif %}
+            Cette action est définitive.
+        </p>
+
+        <form method="post" action="{{ path('app_student_list_delete', {id: list.id}) }}" class="row" style="margin-top: var(--space-5)">
+            <input type="hidden" name="_token" value="{{ csrf_token('delete-student-list-' ~ list.id) }}">
+            <button class="btn btn--danger" type="submit">Supprimer définitivement</button>
+            <a class="btn" href="{{ path('app_student_list_show', {id: list.id}) }}">Annuler</a>
+        </form>
+    </div>
+{% endblock %}

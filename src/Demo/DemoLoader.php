@@ -7,6 +7,7 @@ namespace App\Demo;
 use App\Entity\Exam;
 use App\Entity\ScanFile;
 use App\Entity\ScanPage;
+use App\Entity\StudentList;
 use App\Entity\User;
 use App\Exam\SubjectMapper;
 use App\Repository\ExamRepository;
@@ -44,12 +45,25 @@ final readonly class DemoLoader
             $this->entityManager->persist($exam);
             if ('derivation' === $data['slug']) {
                 $this->entityManager->persist($this->scans($exam));
+                $exam->setStudentList($this->studentList($user));
             }
             ++$added;
         }
         $this->entityManager->flush();
 
         return $added;
+    }
+
+    /** La classe des données d'exemple, celle des numéros lus sur les scans d'exemple. */
+    private function studentList(User $user): StudentList
+    {
+        $list = new StudentList($user, '1re spé maths, groupes A et B');
+        foreach ($this->demo->students() as $student) {
+            $list->addStudent($student['lastName'], $student['firstName'], $student['num']);
+        }
+        $this->entityManager->persist($list);
+
+        return $list;
     }
 
     /** Un fichier de scans déjà lu, sans fichier ni image sur le disque. */

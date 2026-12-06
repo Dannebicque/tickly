@@ -18,6 +18,7 @@
         {{ form_start(form, {attr: {novalidate: 'novalidate', style: 'margin-top: 24px'}}) }}
             {{ form_row(form.title) }}
             {{ form_row(form.examDate) }}
+            {{ include('exam/_student_list_field.html.twig') }}
             <div class="row">
                 <button class="btn btn--primary" type="submit">Enregistrer</button>
                 <a class="btn" href="{{ path(exam.currentStep.route, {slug: exam.slug}) }}">Annuler</a>
