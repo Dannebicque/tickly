@@ -1,0 +1,93 @@
+"""Service HTTP de lecture, pour le conteneur « scanner » de compose.yaml.
+
+    python -m tickly_scanner.server   # écoute sur le port 8000
+
+POST /read avec un JSON ``{"layout": …, "seed": …, "exam": …, "files": […]}`` : chemins de
+fichiers partagés avec l'application (volume var/), jamais en dehors de TICKLY_ROOT.
+Réponse : ``{"pages": […]}`` comme la ligne de commande, ou ``{"error": …}``.
+GET /health répond « ok » (contrôle de santé du conteneur).
+
+Service interne : il n'est pas publié hors du réseau de Docker Compose.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from typing import Any
+
+from .files import UnreadableFile, read_files
+from .layout import Layout
+
+MAX_REQUEST = 64 * 1024
+
+
+class BadRequest(ValueError):
+    pass
+
+
+def resolve(root: Path, value: Any) -> Path:
+    """Chemin d'un fichier existant sous ``root`` (pas de ../ ni de lien qui en sorte)."""
+    if not isinstance(value, str) or value == "":
+        raise BadRequest("Chemin de fichier attendu.")
+    path = Path(value).resolve()
+    if not path.is_relative_to(root.resolve()) or not path.is_file():
+        raise BadRequest(f"Fichier introuvable : {Path(value).name}")
+    return path
+
+
+def handle(root: Path, request: dict[str, Any]) -> dict[str, Any]:
+    seed, exam, files = request.get("seed"), request.get("exam"), request.get("files")
+    if not isinstance(seed, int) or not isinstance(exam, int) or not isinstance(files, list) or not files:
+        raise BadRequest("Champs attendus : layout, seed, exam, files.")
+    layout = Layout.load(resolve(root, request.get("layout")))
+    return {"pages": read_files(layout, seed, exam, [resolve(root, f) for f in files])}
+
+
+class Handler(BaseHTTPRequestHandler):
+    root = Path(os.environ.get("TICKLY_ROOT", "/app/var"))
+
+    def do_GET(self) -> None:  # noqa: N802 (nom imposé par http.server)
+        if self.path == "/health":
+            self._send(HTTPStatus.OK, {"status": "ok"})
+        else:
+            self._send(HTTPStatus.NOT_FOUND, {"error": "Adresse inconnue."})
+
+    def do_POST(self) -> None:  # noqa: N802
+        if self.path != "/read":
+            self._send(HTTPStatus.NOT_FOUND, {"error": "Adresse inconnue."})
+            return
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0 or length > MAX_REQUEST:
+            self._send(HTTPStatus.BAD_REQUEST, {"error": "Requête vide ou trop longue."})
+            return
+        try:
+            request = json.loads(self.rfile.read(length))
+            if not isinstance(request, dict):
+                raise BadRequest("Objet JSON attendu.")
+            self._send(HTTPStatus.OK, handle(self.root, request))
+        except (BadRequest, json.JSONDecodeError) as error:
+            self._send(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+        except UnreadableFile as error:
+            self._send(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": str(error)})
+
+    def _send(self, status: HTTPStatus, body: dict[str, Any]) -> None:
+        data = json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def main() -> None:
+    port = int(os.environ.get("PORT", "8000"))
+    # Une lecture à la fois : le worker Symfony envoie les fichiers l'un après l'autre
+    HTTPServer(("0.0.0.0", port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()
