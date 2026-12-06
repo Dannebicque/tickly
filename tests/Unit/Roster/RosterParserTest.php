@@ -59,15 +59,23 @@ final class RosterParserTest extends TestCase
 
     public function testReportsWrongAndDuplicateNumbers(): void
     {
-        $roster = (new RosterParser())->parse("Numéro;Nom;Prénom\n1234;Petit;Noah\n22134229;Roux;Rose\n22134229;Durand;Gabriel\n;Martin;Léa\n");
+        $roster = (new RosterParser())->parse("Numéro;Nom;Prénom\n123;Petit;Noah\n22134229;Roux;Rose\n22134229;Durand;Gabriel\n;Martin;Léa\n");
 
         self::assertFalse($roster->isValid());
         self::assertSame([
-            'Ligne 2 : le numéro « 1234 » de Noah Petit doit compter 8 chiffres, comme sur la copie.',
+            'Ligne 2 : le numéro « 123 » de Noah Petit doit compter de 4 à 12 chiffres.',
             'Ligne 4 : le numéro 22134229 est déjà celui de la ligne 3.',
         ], $roster->errors);
         self::assertSame(['Un élève n\'a pas de numéro : sa copie sera rattachée à la main.'], $roster->warnings);
         self::assertSame(1, $roster->withoutNumberCount());
+    }
+
+    public function testAcceptsFourToTwelveDigitsAndWarnsOnMixedLengths(): void
+    {
+        $roster = (new RosterParser())->parse("Numéro;Nom;Prénom\n1234;Petit;Noah\n123456789012;Roux;Rose\n");
+
+        self::assertTrue($roster->isValid());
+        self::assertSame(['Les numéros n\'ont pas tous le même nombre de chiffres (4, 12) : une copie n\'en imprime qu\'un.'], $roster->warnings);
     }
 
     public function testRefusesFileWithoutNames(): void

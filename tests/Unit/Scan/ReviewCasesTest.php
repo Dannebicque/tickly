@@ -33,6 +33,7 @@ final class ReviewCasesTest extends TestCase
         self::assertSame(['grade', 6, '1.5', 30], [$cases[0]['kind'], $cases[0]['question'], $cases[0]['value'], $cases[0]['fill']]);
         // Colonne 1 : deux chiffres cochés ; colonne 2 : rien de sûr
         self::assertSame('2??', $cases[1]['read']);
+        self::assertSame(3, $cases[1]['digits']);
         self::assertCount(4, $cases[1]['marks'], 'Les cases cochées ou douteuses de la grille sont entourées.');
         self::assertSame(2, ReviewCases::pendingCount($cases));
     }
@@ -45,8 +46,11 @@ final class ReviewCasesTest extends TestCase
         self::assertNull(ReviewCases::validValue($several, 1));
         self::assertSame([true], ReviewCases::validValue(['type' => 'box'], true));
         self::assertNull(ReviewCases::validValue(['type' => 'box'], 1));
-        self::assertSame(['01234567'], ReviewCases::validValue(['type' => 'id'], '01234567'));
-        self::assertNull(ReviewCases::validValue(['type' => 'id'], '0123456a'));
+        self::assertSame(['01234567'], ReviewCases::validValue(['type' => 'id', 'digits' => 8], '01234567'));
+        self::assertNull(ReviewCases::validValue(['type' => 'id', 'digits' => 8], '0123456a'));
+        // Le nombre de chiffres est celui de la grille imprimée
+        self::assertSame(['123456'], ReviewCases::validValue(['type' => 'id', 'digits' => 6], '123456'));
+        self::assertNull(ReviewCases::validValue(['type' => 'id', 'digits' => 6], '01234567'));
     }
 
     /**

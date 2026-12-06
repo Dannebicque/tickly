@@ -38,6 +38,7 @@ final class VerificationTest extends WebTestCase
         );
         $id = $props['cases'][2];
         self::assertSame('2213?087', $id['read']);
+        self::assertSame(8, $id['digits']);
         self::assertSame([0, 2], $props['cases'][1]['answers']);
         self::assertSame(24, $props['cases'][0]['fill']);
         self::assertNull($props['cases'][0]['image']);

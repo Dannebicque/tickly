@@ -46,6 +46,11 @@
         </ul>
         <p class="note" style="margin-bottom: 16px">Liste « <a href="{{ path('app_student_list_show', {id: exam.studentList.id}) }}">{{ exam.studentList.name }}</a> » ({{ exam.studentList.students|length }} élèves). Pour en changer, <a href="{{ path('app_exam_edit', {slug: exam.slug}) }}">modifiez l'épreuve</a>.</p>
 
+        {% if otherDigits > 0 %}
+            <twig:Alert style="margin-bottom: 12px">
+                <p><b>{{ otherDigits > 1 ? otherDigits ~ ' élèves de la liste ont' : '1 élève de la liste a' }} un numéro qui ne compte pas {{ exam.settings.idDigits }} chiffres</b>, le nombre réglé pour les copies : leurs copies ne seront pas reconnues par le numéro. Vérifiez le réglage de la <a href="{{ path('app_exam_mise_en_page', {slug: exam.slug}) }}">mise en page</a> avant d'imprimer.</p>
+            </twig:Alert>
+        {% endif %}
         {% if pending > 0 %}
             <twig:Alert>
                 <p><b>{{ pending > 1 ? pending ~ ' copies à régler' : '1 copie à régler' }}.</b> Un numéro illisible, inconnu ou porté par deux copies : choisissez l'élève à partir du nom écrit.

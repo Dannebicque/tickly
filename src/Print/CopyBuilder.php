@@ -37,7 +37,6 @@ final readonly class CopyBuilder
     public const int MAX_COPIES = 2000;
     /** QR codes préparés par copie au premier essai : assez pour la plupart des sujets. */
     public const int QR_PAGES = 8;
-    public const int ID_DIGITS = 8;
     private const string LETTERS = 'ABCDEFGHIJ';
 
     public function __construct(private FormatExtension $format)
@@ -106,7 +105,7 @@ final readonly class CopyBuilder
             'questionCount' => \count($questions),
             'showPoints' => $settings->showPoints,
             'large' => PaperTemplate::Large === $settings->template,
-            'digits' => self::ID_DIGITS,
+            'digits' => $settings->idDigits,
             'hasMultiple' => $hasType(QuestionType::Multiple),
             'hasChoices' => $hasType(QuestionType::Single) || $hasType(QuestionType::Multiple),
             'rules' => $this->rules($exam, $hasType(QuestionType::Single), $hasType(QuestionType::Multiple)),

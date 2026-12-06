@@ -60,10 +60,10 @@
 
                 <form v-else @submit.prevent="decide(number)">
                     <div class="field" style="max-width: 320px">
-                        <label for="verification-number">Numéro d'élève ({{ idDigits }} chiffres)</label>
-                        <input id="verification-number" v-model="number" type="text" inputmode="numeric" autocomplete="off" :maxlength="idDigits"
+                        <label for="verification-number">Numéro d'élève ({{ digits }} chiffres)</label>
+                        <input id="verification-number" v-model="number" type="text" inputmode="numeric" autocomplete="off" :maxlength="digits"
                             :aria-invalid="error ? 'true' : null" :aria-describedby="error ? 'verification-number-error' : 'verification-number-hint'"
-                            @input="number = cleanNumber(number, idDigits)">
+                            @input="number = cleanNumber(number, digits)">
                         <p id="verification-number-hint" class="hint">Recopiez le numéro coché sur la copie ; les « ? » sont les chiffres illisibles.</p>
                     </div>
                     <div class="decide">
@@ -126,6 +126,8 @@ const titleEl = ref(null);
 const doneTitle = ref(null);
 
 const current = computed(() => props.cases[index.value]);
+// Chiffres de la grille imprimée sur cette copie ; à défaut, le réglage de l'épreuve
+const digits = computed(() => current.value?.digits ?? props.idDigits);
 const doneCount = computed(() => props.cases.filter(isDecided).length);
 const allDone = computed(() => !reviewing.value && doneCount.value === props.cases.length);
 const viewBox = computed(() => {
@@ -138,7 +140,7 @@ watch(
     (c) => {
         error.value = '';
         choice.value = isDecided(c) && c.type === 'several' ? decisions[c.id] : (c.answers?.[0] ?? null);
-        number.value = isDecided(c) && c.type === 'id' ? decisions[c.id] : cleanNumber(c.read ?? '', props.idDigits);
+        number.value = isDecided(c) && c.type === 'id' ? decisions[c.id] : cleanNumber(c.read ?? '', c.digits ?? props.idDigits);
     },
     { immediate: true },
 );
