@@ -74,6 +74,7 @@ Chaque import renvoie des remarques en français sur ce qui n'a pas été repris
 - Repères ArUco et grille d'identification sont repris tels quels de `copie.typ`.
 - **QR code de chaque page** (`App\Print\PageCode`, relu par `scanner/tickly_scanner/pagecode.py`) : `TK1:E42:C12:P3:B47C33`, soit format, épreuve, copie, page et clé d'intégrité (HMAC-SHA256 tronqué, clé dérivée de la graine de l'épreuve). Une page d'une autre épreuve ou un code mal lu est refusé. Symbole version 3, correction Q, 18 mm. Les modules sont calculés en PHP (`bacon/bacon-qr-code`) pour les 8 premières pages de chaque copie ; une copie plus longue relance la compilation avec davantage de pages. Toute évolution du format change le préfixe (TK2).
 - **Nombre de copies** : choisi librement au moment de générer (1 à 2000, 30 par défaut), sans liste d'élèves. Les copies nominatives viendront en option avec les listes d'élèves.
+- **Numéro d'élève** : de 4 à 12 chiffres, réglé par épreuve (`ExamSettings::idDigits`, 8 par défaut), décision de David. La grille de la copie et la lecture suivent ; la vérification compte les chiffres de la grille imprimée, pour que les copies déjà imprimées restent valables.
 - Génération synchrone pour l'instant ; Messenger quand les volumes l'exigeront.
 
 ## Lecture des scans
