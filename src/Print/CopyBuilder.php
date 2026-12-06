@@ -34,6 +34,7 @@ use Random\Randomizer;
 final readonly class CopyBuilder
 {
     public const int DEFAULT_COPIES = 30;
+    public const int MAX_COPIES = 2000;
     public const int ID_DIGITS = 8;
     private const string LETTERS = 'ABCDEFGHIJ';
 

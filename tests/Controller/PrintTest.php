@@ -10,6 +10,7 @@ use App\Print\CopyGenerator;
 use App\Repository\ExamRepository;
 use App\Tests\Support\LoggedInClientTrait;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
@@ -29,7 +30,7 @@ final class PrintTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('table', '6 questions, dont 1 rédigée');
-        self::assertSelectorTextContains('table', '30 copies');
+        self::assertInputValueSame('generate_copies_form[copies]', '30');
         self::assertSelectorNotExists('.alert--info:contains("données d\'exemple")');
     }
 
@@ -39,7 +40,7 @@ final class PrintTest extends WebTestCase
         $client->request('GET', '/epreuves/thermo/impression');
 
         self::assertSelectorTextContains('.alert', 'aucune question');
-        self::assertSelectorNotExists('form[action$="/impression"] button');
+        self::assertSelectorNotExists('form[name="generate_copies_form"]');
         $client->request('GET', '/epreuves/thermo/impression/copies.pdf');
         self::assertResponseStatusCodeSame(404);
     }
@@ -47,9 +48,27 @@ final class PrintTest extends WebTestCase
     public function testInvalidTokenGeneratesNothing(): void
     {
         $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
-        $client->request('POST', '/epreuves/derivation/impression', ['_token' => 'faux']);
+        $client->request('POST', '/epreuves/derivation/impression', ['generate_copies_form' => ['copies' => '3', '_token' => 'faux']]);
 
-        self::assertResponseRedirects('/epreuves/derivation/impression', 303);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('[role="alert"]', 'Le formulaire a expiré');
+        self::assertNull($this->exam($teacher, 'derivation')->getCopiesGeneratedAt());
+    }
+
+    #[TestWith(['0', 'entre 1 et 2000'])]
+    #[TestWith(['2001', 'entre 1 et 2000'])]
+    #[TestWith(['', 'Indiquez le nombre de copies'])]
+    #[TestWith(['trente', 'Indiquez un nombre entier'])]
+    public function testCopyCountIsCheckedWithAnAccessibleError(string $value, string $message): void
+    {
+        $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
+        $client->request('GET', '/epreuves/derivation/impression');
+        $client->submitForm('Générer les copies', ['generate_copies_form[copies]' => $value]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorExists('input#generate_copies_form_copies[aria-invalid="true"]');
+        self::assertSelectorTextContains('#generate_copies_form_copies_error1', $message);
+        self::assertSelectorExists('[role="alert"] a[href="#generate_copies_form_copies"]');
         self::assertNull($this->exam($teacher, 'derivation')->getCopiesGeneratedAt());
     }
 
@@ -75,14 +94,14 @@ final class PrintTest extends WebTestCase
         if (!static::getContainer()->get(CopyGenerator::class)->isAvailable()) {
             self::markTestSkipped('Typst n\'est pas installé (TYPST_BIN).');
         }
-        $client->request('GET', '/epreuves/derivation/mise-en-page');
-        $client->submitForm('Enregistrer les réglages', ['layout_form[copies]' => '3']);
-
+        // Nombre de copies choisi librement, sans liste d'élèves
         $client->request('GET', '/epreuves/derivation/impression');
-        $client->submitForm('Générer les 3 copies');
+        $client->submitForm('Générer les copies', ['generate_copies_form[copies]' => '3']);
         self::assertResponseRedirects('/epreuves/derivation/impression', 303);
         $client->followRedirect();
         self::assertSelectorTextContains('.alert--ok', 'Copies prêtes');
+        self::assertSelectorTextContains('.files', '3 copies');
+        self::assertSame(3, $this->exam($teacher, 'derivation')->getSettings()->copies);
 
         $client->request('GET', '/epreuves/derivation/impression/copies.pdf');
         self::assertResponseIsSuccessful();

@@ -31,7 +31,7 @@ class ExamSettings
     #[ORM\Column(options: ['default' => true])]
     public bool $showPoints = true;
 
-    /** Nombre de copies à imprimer ; null : taille de la liste d'élèves plus une réserve. */
+    /** Nombre de copies à imprimer, choisi librement ; null : valeur par défaut (CopyBuilder::DEFAULT_COPIES). */
     #[ORM\Column(nullable: true)]
     #[Assert\Range(notInRangeMessage: 'Le nombre de copies doit être compris entre {{ min }} et {{ max }}.', min: 1, max: 2000)]
     public ?int $copies = null;

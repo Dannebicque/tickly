@@ -14,6 +14,7 @@ use App\Exam\InvalidSubjectException;
 use App\Exam\QuestionType;
 use App\Exam\SubjectMapper;
 use App\Form\ExamFormType;
+use App\Form\GenerateCopiesFormType;
 use App\Form\ImportFormType;
 use App\Form\LayoutFormType;
 use App\Format\SubjectFormat;
@@ -259,10 +260,40 @@ final class ExamController extends AbstractController
         ]);
     }
 
-    #[Route('/{slug}/impression', name: 'app_exam_impression', methods: ['GET'])]
-    public function print(#[CurrentUser] User $user, string $slug): Response
+    /**
+     * Récapitulatif, puis génération de toutes les copies (le sujet est alors figé).
+     * Le nombre de copies se choisit ici librement, sans liste d'élèves.
+     */
+    #[Route('/{slug}/impression', name: 'app_exam_impression', methods: ['GET', 'POST'])]
+    public function print(Request $request, #[CurrentUser] User $user, string $slug): Response
     {
         $exam = $this->find($user, $slug);
+        $exam->getSettings()->copies ??= CopyBuilder::DEFAULT_COPIES;
+        $copyCount = CopyBuilder::copyCount($exam); // avant la saisie, pour décrire les copies déjà générées
+        $form = $this->createForm(GenerateCopiesFormType::class, $exam);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            if ([] === $exam->getQuestions()) {
+                $this->addFlash('warn', 'Le sujet ne contient aucune question : écrivez-en au moins une avant de générer les copies.');
+
+                return $this->redirectToRoute('app_exam_impression', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+            }
+            if (!$this->copies->isAvailable()) {
+                // Le nombre choisi est gardé pour la prochaine fois
+                $this->entityManager->flush();
+                $this->addFlash('warn', 'Typst n\'est pas installé sur ce serveur : les copies ne peuvent pas être générées. Lancez Tickly avec Docker Compose.');
+
+                return $this->redirectToRoute('app_exam_impression', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+            }
+
+            $this->copies->generate($exam);
+            $exam->completeStep(ExamStep::Print);
+            $this->entityManager->flush();
+
+            return $this->redirectToRoute('app_exam_impression', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+        }
+
         $questions = $exam->getQuestions();
         // Numéros des questions à cocher sans bonne réponse : à signaler avant d'imprimer
         $withoutAnswer = [];
@@ -273,41 +304,14 @@ final class ExamController extends AbstractController
         }
 
         return $this->step($exam, ExamStep::Print, [
-            'copyCount' => CopyBuilder::copyCount($exam),
+            'form' => $form,
+            'copyCount' => $copyCount,
             'copiesReady' => null !== $this->copies->storedPdf($exam),
             'typstAvailable' => $this->copies->isAvailable(),
             'questionCount' => \count($questions),
             'openCount' => \count(array_filter($questions, static fn (Question $q): bool => QuestionType::Open === $q->getType())),
             'withoutAnswer' => $withoutAnswer,
-        ]);
-    }
-
-    /** Génère toutes les copies et fige le sujet. */
-    #[Route('/{slug}/impression', name: 'app_exam_generate', methods: ['POST'])]
-    public function generate(Request $request, #[CurrentUser] User $user, string $slug): Response
-    {
-        $exam = $this->find($user, $slug);
-        $back = $this->redirectToRoute('app_exam_impression', ['slug' => $slug], Response::HTTP_SEE_OTHER);
-
-        if (!$this->isCsrfTokenValid('generate-copies-'.$exam->getId(), $request->getPayload()->getString('_token'))) {
-            $this->addFlash('warn', 'La session a expiré. Cliquez à nouveau sur « Générer les copies ».');
-
-            return $back;
-        }
-        if ([] === $exam->getQuestions()) {
-            $this->addFlash('warn', 'Le sujet ne contient aucune question : écrivez-en au moins une avant de générer les copies.');
-
-            return $back;
-        }
-        if (!$this->copies->isAvailable()) {
-            throw new ServiceUnavailableHttpException(null, 'Typst n\'est pas installé sur ce serveur : lancez Tickly avec Docker Compose.');
-        }
-
-        $this->copies->generate($exam);
-        $exam->completeStep(ExamStep::Print);
-        $this->entityManager->flush();
-
-        return $back;
+        ], $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK);
     }
 
     /** Le PDF des copies générées, à imprimer. */
@@ -429,7 +433,7 @@ final class ExamController extends AbstractController
     }
 
     /** @param array<string, mixed> $parameters */
-    private function step(Exam $exam, ExamStep $step, array $parameters = []): Response
+    private function step(Exam $exam, ExamStep $step, array $parameters = [], int $status = Response::HTTP_OK): Response
     {
         return $this->render(\sprintf('exam/step/%s.html.twig', $step->value), [
             'exam' => $exam,
@@ -438,6 +442,6 @@ final class ExamController extends AbstractController
             // Étapes pas encore branchées sur la base : données d'exemple, signalées à l'écran
             'sampleData' => $step->index() > ExamStep::Print->index(),
             'studentCount' => \count($this->demo->students()),
-        ] + $parameters);
+        ] + $parameters, new Response(status: $status));
     }
 }

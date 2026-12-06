@@ -67,6 +67,7 @@ Chaque import renvoie des remarques en français sur ce qui n'a pas été repris
 - **Feuille réponse** : séparée (sujet à lettres, puis feuille à cases avec repères) ou dans le sujet (maquette validée). Chaque copie et chaque feuille réponse commence sur une page impaire, pour le recto verso.
 - **Sujet figé** : `exam.copies_generated_at` date la génération. Enregistrer le sujet ou la mise en page rend les copies obsolètes (le PDF est retiré) en gardant la graine.
 - Repères ArUco et grille d'identification sont repris tels quels de `copie.typ`. Le QR de chaque page reste l'image d'exemple : son contenu viendra avec la lecture des scans.
+- **Nombre de copies** : choisi librement au moment de générer (1 à 2000, 30 par défaut), sans liste d'élèves. Les copies nominatives viendront en option avec les listes d'élèves.
 - Génération synchrone pour l'instant ; Messenger quand les volumes l'exigeront.
 
 ## Données d'exemple
