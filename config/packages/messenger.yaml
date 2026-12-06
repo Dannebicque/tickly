@@ -1,0 +1,24 @@
+# Tâches de fond : lecture des scans par le worker (`messenger:consume async`).
+framework:
+    messenger:
+        failure_transport: failed
+
+        transports:
+            async:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                # Service de lecture injoignable : nouvel essai après 30 s, 2 min, puis 8 min
+                retry_strategy:
+                    max_retries: 3
+                    delay: 30000
+                    multiplier: 4
+            failed: 'doctrine://default?queue_name=failed'
+
+        routing:
+            App\Scan\ReadScanFile: async
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                # Lecture immédiate pendant la requête, par le lecteur factice des tests
+                async: 'sync://'

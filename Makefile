@@ -38,7 +38,7 @@ PW_IMAGE   = mcr.microsoft.com/playwright:v$(PW_VERSION)-noble
 # Arguments libres : make console c="debug:router", make test c="--filter=PagesTest"
 c ?=
 
-.PHONY: help install doctor build up down restart ps logs logs-php vite sh sh-node \
+.PHONY: help install doctor build up down restart ps logs logs-php logs-scans worker-restart vite sh sh-node \
 	console composer npm vendor node_modules assets watch db db-reset \
 	test test-php test-js test-scanner cs cs-fix lint stan qa a11y a11y-host copie ci reset
 
@@ -86,6 +86,12 @@ logs: ## Suit les journaux de tous les conteneurs
 
 logs-php: ## Suit les journaux du conteneur PHP
 	$(DC) logs -f --tail=100 php
+
+logs-scans: ## Suit la lecture des scans (worker Messenger et service Python)
+	$(DC) logs -f --tail=100 worker scanner
+
+worker-restart: ## Relance le worker et le service de lecture (après un changement de code)
+	$(DC) restart worker scanner
 
 vite: ## Suit le serveur Vite (rechargement à chaud, port 6601 par défaut)
 	$(DC) logs -f --tail=50 node

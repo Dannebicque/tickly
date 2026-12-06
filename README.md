@@ -3,7 +3,7 @@
 > Créer, imprimer et corriger des QCM papier depuis le navigateur.
 > Une alternative web, moderne et accessible à [Auto Multiple Choice](https://www.auto-multiple-choice.net/).
 
-**État : premières fonctions réelles.** Comptes, épreuves, éditeur de questions (enregistrement automatique, import AMC-TXT et GIFT, export texte), mise en page et barème sont enregistrés en base, et les copies PDF se génèrent (Typst, questions et réponses mélangées par copie). Scans, vérification, identification et notes affichent encore des données d'exemple. La lecture des scans et le calcul des notes restent à écrire. Tickly est un nom de travail.
+**État : premières fonctions réelles.** Comptes, épreuves, éditeur de questions (enregistrement automatique, import AMC-TXT et GIFT, export texte), mise en page et barème sont enregistrés en base, et les copies PDF se génèrent (Typst, questions et réponses mélangées par copie, QR code par page). Les scans déposés sont lus en tâche de fond (Python + OpenCV). Vérification, identification et notes affichent encore des données d'exemple ; le calcul des notes reste à écrire. Tickly est un nom de travail.
 
 ## Vision
 
@@ -42,6 +42,8 @@ make install
 |-------------------|--------------------------------------------------------------------|
 | `make up` / `make down` | Démarre / arrête la stack                                    |
 | `make logs`, `make vite` | Journaux de tous les conteneurs, du serveur Vite            |
+| `make logs-scans`        | Journaux de la lecture des scans (worker, service Python)   |
+| `make worker-restart`    | Relance la lecture des scans après un changement de code    |
 | `make sh`         | Shell dans le conteneur PHP                                        |
 | `make console c="debug:router"` | Console Symfony (idem `make composer c=…`, `make npm c=…`) |
 | `make test`       | Tests PHPUnit et JS (`make test-php c="--filter=PagesTest"` pour un seul) |

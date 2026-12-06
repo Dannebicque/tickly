@@ -183,5 +183,18 @@ jobs:
         run: |
           docker run --rm -v "$PWD/templates/typst:/typst" --entrypoint typst tickly-php:ci \
             compile --root /typst /typst/epreuve.typ /tmp/copies.pdf
+      - name: Construire l'image du service de lecture des scans
+        uses: docker/build-push-action@v6
+        with:
+          context: scanner
+          load: true
+          tags: tickly-scanner:ci
+          cache-from: type=gha,scope=scanner
+          cache-to: type=gha,mode=max,scope=scanner
+      - name: Service de lecture des scans (démarrage et contrôle de santé)
+        run: |
+          docker run -d --name scanner -p 8000:8000 tickly-scanner:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health && exit 0; sleep 1; done
+          docker logs scanner; exit 1
       - name: Valider compose.yaml
         run: docker compose config --quiet

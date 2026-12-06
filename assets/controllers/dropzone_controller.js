@@ -1,11 +1,13 @@
 import { Controller } from '@hotwired/stimulus';
+import { describeFiles } from '../lib/scans.js';
 
 /*
- * Zone de dépôt des scans (maquette) : glisser-déposer en plus du clic et du clavier,
- * qui passent par le vrai <input type="file">. Le traitement est simulé.
+ * Zone de dépôt des scans : glisser-déposer en plus du clic et du clavier, qui passent
+ * par le vrai <input type="file">. Les fichiers choisis sont annoncés ; l'envoi reste
+ * un bouton (choisir des fichiers ne soumet rien tout seul).
  */
 export default class extends Controller {
-    static targets = ['zone', 'input', 'list', 'empty'];
+    static targets = ['zone', 'input', 'chosen'];
 
     connect() {
         this.over = (event) => {
@@ -18,7 +20,10 @@ export default class extends Controller {
         };
         this.drop = (event) => {
             this.leave(event);
-            this.addFiles(event.dataTransfer.files);
+            if (event.dataTransfer?.files.length) {
+                this.inputTarget.files = event.dataTransfer.files;
+                this.show();
+            }
         };
         ['dragenter', 'dragover'].forEach((type) => this.zoneTarget.addEventListener(type, this.over));
         this.zoneTarget.addEventListener('dragleave', this.leave);
@@ -31,34 +36,7 @@ export default class extends Controller {
         this.zoneTarget.removeEventListener('drop', this.drop);
     }
 
-    add() {
-        this.addFiles(this.inputTarget.files);
-    }
-
-    addFiles(files) {
-        if (this.hasEmptyTarget) {
-            this.emptyTarget.remove();
-        }
-        [...files].forEach((file) => {
-            const item = document.createElement('li');
-            const pages = 24;
-            let read = 0;
-            item.innerHTML = '<span><span class="name"></span><br><span class="note"></span></span><span class="badge badge--accent">En cours</span>';
-            item.querySelector('.name').textContent = file.name;
-            const note = item.querySelector('.note');
-            const badge = item.querySelector('.badge');
-            note.textContent = `Lecture en cours : 0 page sur ${pages}`;
-            this.listTarget.append(item);
-
-            const timer = setInterval(() => {
-                read = Math.min(pages, read + 6);
-                note.textContent = read < pages ? `Lecture en cours : ${read} pages sur ${pages}` : `${pages} pages, toutes reconnues`;
-                if (read >= pages) {
-                    clearInterval(timer);
-                    badge.className = 'badge badge--ok';
-                    badge.textContent = 'Traité';
-                }
-            }, 500);
-        });
+    show() {
+        this.chosenTarget.textContent = describeFiles(this.inputTarget.files);
     }
 }

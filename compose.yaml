@@ -22,6 +22,40 @@ services:
         condition: service_healthy
     tty: true
 
+  # Tâches de fond : lecture des scans (Messenger), même image que php
+  worker:
+    build:
+      context: .
+      target: dev
+    # Attend vendor/ (installé par le conteneur php au premier démarrage). Après un changement
+    # de code PHP : make worker-restart (le worker garde le code chargé au démarrage).
+    command: sh -c "until [ -f vendor/autoload_runtime.php ]; do echo 'En attente de vendor/ (composer)…'; sleep 3; done; exec php bin/console messenger:consume async --time-limit=3600 --memory-limit=256M -vv"
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-tickly}:${POSTGRES_PASSWORD:-tickly}@database:5432/${POSTGRES_DB:-tickly}?serverVersion=${POSTGRES_VERSION:-17}&charset=utf8
+      SCANNER_URL: http://scanner:8000
+    volumes:
+      - ./:/app
+    depends_on:
+      database:
+        condition: service_healthy
+      scanner:
+        condition: service_healthy
+      php:
+        condition: service_started
+
+  # Lecture des scans (Python + OpenCV, scanner/) : service interne, non publié
+  scanner:
+    build:
+      context: ./scanner
+    environment:
+      TICKLY_ROOT: /app/var
+    volumes:
+      # Scans déposés et position des cases des copies, partagés avec php et worker
+      - ./var:/app/var
+      # Code monté en développement : un changement demande seulement docker compose restart scanner
+      - ./scanner/tickly_scanner:/scanner/tickly_scanner:ro
+
   # Serveur Vite (Symfony Reprise) : Stimulus, îlots Vue et CSS avec rechargement à chaud
   node:
     image: node:22-alpine

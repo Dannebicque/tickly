@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Entity;
+
+use App\Repository\ScanFileRepository;
+use App\Scan\ScanFileStatus;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Mapping as ORM;
+
+/**
+ * Un fichier déposé à l'étape Scans (PDF du copieur ou photo) et l'état de sa lecture.
+ *
+ * Le fichier lui-même est rangé par App\Scan\ScanStorage ; les pages lues sont dans ScanPage.
+ */
+#[ORM\Entity(repositoryClass: ScanFileRepository::class)]
+#[ORM\Index(name: 'scan_file_exam', columns: ['exam_id'])]
+class ScanFile
+{
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
+    private ?int $id = null;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    private Exam $exam;
+
+    /** Nom du fichier chez l'enseignant, pour l'affichage seulement. */
+    #[ORM\Column(length: 255)]
+    private string $originalName;
+
+    /** Nom du fichier rangé sur le serveur (aléatoire, avec son extension). */
+    #[ORM\Column(length: 80)]
+    private string $storedName;
+
+    #[ORM\Column(length: 12, enumType: ScanFileStatus::class)]
+    private ScanFileStatus $status = ScanFileStatus::Queued;
+
+    /** Explication affichée si la lecture a échoué. */
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $error = null;
+
+    #[ORM\Column]
+    private \DateTimeImmutable $uploadedAt;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $readAt = null;
+
+    /** @var Collection<int, ScanPage> */
+    #[ORM\OneToMany(targetEntity: ScanPage::class, mappedBy: 'file', cascade: ['persist', 'remove'], orphanRemoval: true)]
+    #[ORM\OrderBy(['filePage' => 'ASC'])]
+    private Collection $pages;
+
+    public function __construct(Exam $exam, string $originalName, string $storedName)
+    {
+        $this->exam = $exam;
+        $this->originalName = mb_substr($originalName, 0, 255);
+        $this->storedName = $storedName;
+        $this->uploadedAt = new \DateTimeImmutable();
+        $this->pages = new ArrayCollection();
+    }
+
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
+
+    public function getExam(): Exam
+    {
+        return $this->exam;
+    }
+
+    public function getOriginalName(): string
+    {
+        return $this->originalName;
+    }
+
+    public function getStoredName(): string
+    {
+        return $this->storedName;
+    }
+
+    public function getStatus(): ScanFileStatus
+    {
+        return $this->status;
+    }
+
+    public function getError(): ?string
+    {
+        return $this->error;
+    }
+
+    public function getUploadedAt(): \DateTimeImmutable
+    {
+        return $this->uploadedAt;
+    }
+
+    public function getReadAt(): ?\DateTimeImmutable
+    {
+        return $this->readAt;
+    }
+
+    /** @return Collection<int, ScanPage> */
+    public function getPages(): Collection
+    {
+        return $this->pages;
+    }
+
+    public function startReading(): void
+    {
+        $this->status = ScanFileStatus::Reading;
+        $this->error = null;
+        $this->pages->clear();
+    }
+
+    /** À lire (à nouveau) ; $error explique pourquoi la lecture précédente n'a pas abouti. */
+    public function requeue(?string $error = null): void
+    {
+        $this->status = ScanFileStatus::Queued;
+        $this->error = $error;
+        $this->readAt = null;
+        $this->pages->clear();
+    }
+
+    public function addPage(ScanPage $page): void
+    {
+        $this->pages->add($page);
+    }
+
+    public function markRead(): void
+    {
+        $this->status = ScanFileStatus::Done;
+        $this->readAt = new \DateTimeImmutable();
+    }
+
+    public function markFailed(string $error): void
+    {
+        $this->status = ScanFileStatus::Failed;
+        $this->error = $error;
+        $this->readAt = new \DateTimeImmutable();
+        $this->pages->clear();
+    }
+}
