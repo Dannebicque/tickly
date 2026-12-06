@@ -7,6 +7,10 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    # Copies générées (PDF et position des cases)
+    app.copies_dir: '%kernel.project_dir%/var/copies'
+    # Scans déposés par les enseignants (données d'élèves : jamais sous public/)
+    app.scans_dir: '%kernel.project_dir%/var/scans'
 
 services:
     # default configuration for services in *this* file
@@ -21,3 +25,13 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    parameters:
+        app.copies_dir: '%kernel.project_dir%/var/test/copies'
+        app.scans_dir: '%kernel.project_dir%/var/test/scans'
+
+    services:
+        # Pas de Python ni d'OpenCV dans les tests PHP : lecteur factice
+        App\Tests\Support\FakeScanReader: ~
+        App\Scan\ScanReader: '@App\Tests\Support\FakeScanReader'

@@ -24,7 +24,7 @@ final readonly class CopyGenerator
     public function __construct(
         private CopyBuilder $builder,
         private TypstRenderer $renderer,
-        #[Autowire('%kernel.project_dir%/var/copies')]
+        #[Autowire('%app.copies_dir%')]
         private string $storageDir,
     ) {
     }
