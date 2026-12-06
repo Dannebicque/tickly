@@ -54,6 +54,19 @@ class ScanPage
     #[ORM\Column(type: Types::JSON)]
     private array $review = [];
 
+    /** Nom de l'image de la page redressée, gardée si elle a des points à vérifier (ScanStorage::imagePath). */
+    #[ORM\Column(length: 40, nullable: true)]
+    private ?string $image = null;
+
+    /**
+     * Décisions de l'enseignant à l'écran de vérification, par point (App\Scan\ReviewCases) :
+     * « box:3 » => cochée ou non, « q:5 » => réponse gardée ou null, « id » => numéro d'élève.
+     *
+     * @var array<string, bool|int|string|null>
+     */
+    #[ORM\Column(type: Types::JSON, options: ['default' => '{}'])]
+    private array $decisions = [];
+
     public function __construct(ScanFile $file, int $filePage, ScanPageStatus $status)
     {
         $this->file = $file;
@@ -79,6 +92,7 @@ class ScanPage
         $page->studentNumber = \is_string($result['studentNumber'] ?? null) ? $result['studentNumber'] : null;
         $page->boxes = self::listOfArrays($result['boxes'] ?? []);
         $page->review = self::listOfArrays($result['review'] ?? []);
+        $page->image = \is_string($result['image'] ?? null) ? mb_substr($result['image'], 0, 40) : null;
 
         return $page;
     }
@@ -139,5 +153,26 @@ class ScanPage
     public function getReview(): array
     {
         return $this->review;
+    }
+
+    public function getImage(): ?string
+    {
+        return $this->image;
+    }
+
+    /** @return array<string, bool|int|string|null> */
+    public function getDecisions(): array
+    {
+        return $this->decisions;
+    }
+
+    public function hasDecision(string $key): bool
+    {
+        return \array_key_exists($key, $this->decisions);
+    }
+
+    public function decide(string $key, bool|int|string|null $value): void
+    {
+        $this->decisions[$key] = $value;
     }
 }

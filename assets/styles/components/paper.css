@@ -53,5 +53,7 @@
 /* Extraits de scan (vérification, identification) */
 .scan-crop { background: var(--paper-scan); border-radius: var(--radius); overflow: hidden; border: 1px solid var(--color-line); color-scheme: light; }
 .scan-crop svg { display: block; width: 100%; height: auto; }
+/* Extrait d'un vrai scan : assez grand pour juger, sans pousser les boutons hors de l'écran */
+.scan-crop svg:has(image) { max-height: min(55vh, 460px); }
 .hand-crop { display: inline-flex; align-items: center; background: var(--paper-scan); border: 1px solid var(--color-line); border-radius: var(--radius-sm); padding: 4px 12px; min-height: var(--target-min); min-width: 180px; color-scheme: light; }
 .hand-crop--sm { min-height: 34px; padding: 2px 10px; min-width: 150px; }

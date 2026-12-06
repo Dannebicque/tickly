@@ -103,20 +103,45 @@ final class DemoData
     }
 
     /**
-     * Cas douteux de la vérification (îlot Vue VerificationQueue).
+     * Pages lues de l'épreuve « derivation », comme les renvoie le lecteur (scanner/tickly_scanner),
+     * avec des points à vérifier : l'écran Vérification du compte de démonstration n'est pas vide.
+     * Pas d'image de page : l'écran l'indique à la place de l'extrait.
      *
      * @return list<array<string, mixed>>
      */
-    public function verificationCases(): array
+    public function scanPages(): array
     {
+        $answers = static fn (int $question, float $y, array $fills, string $type = 'u'): array => array_map(
+            static fn (int $a, float $fill): array => [
+                'kind' => 'answer', 'x' => 30.0 + $a * 14, 'y' => $y, 'size' => 4.6, 'question' => $question, 'answer' => $a, 'type' => $type,
+                'fill' => $fill, 'state' => $fill >= 0.35 ? 'checked' : ($fill <= 0.12 ? 'empty' : 'doubtful'), 'confidence' => $fill > 0.12 && $fill < 0.35 ? 0.2 : 1.0,
+            ],
+            array_keys($fills),
+            $fills,
+        );
+        $grid = static function (string $number): array {
+            $boxes = [];
+            foreach (str_split($number) as $digit => $value) {
+                for ($v = 0; $v < 10; ++$v) {
+                    $checked = (string) $v === $value;
+                    $boxes[] = ['kind' => 'id', 'x' => 140.0 + $digit * 6, 'y' => 40.0 + $v * 6, 'size' => 4.6, 'digit' => $digit, 'value' => (string) $v,
+                        'fill' => $checked ? 0.8 : 0.0, 'state' => $checked ? 'checked' : 'empty', 'confidence' => 1.0];
+                }
+            }
+
+            return $boxes;
+        };
+        $page = static fn (int $filePage, int $copy, int $number, array $boxes, array $review): array => [
+            'filePage' => $filePage, 'status' => 'ok', 'copy' => $copy, 'page' => $number, 'confidence' => [] === $review ? 1.0 : 0.2,
+            'boxes' => $boxes, 'review' => $review, 'studentNumber' => null,
+        ];
+
         return [
-            ['kind' => 'box', 'copy' => '0017', 'student' => 'Inès Benali', 'q' => 5, 'r' => 1, 'ink' => 41, 'why' => 'Cochage léger', 'look' => 'light'],
-            ['kind' => 'box', 'copy' => '0023', 'student' => 'Lucas Martin', 'q' => 1, 'r' => 2, 'ink' => 58, 'why' => 'Case raturée', 'look' => 'rature'],
-            ['kind' => 'id', 'copy' => '0031', 'read' => '2213 4?87', 'candidates' => ['22134087 · Noah Petit', '22134187 · Léa Rousseau', '22134687 · Hugo Lambert'], 'handwriting' => 'N. Petit'],
-            ['kind' => 'box', 'copy' => '0034', 'student' => 'Chloé Garnier', 'q' => 4, 'r' => 0, 'ink' => 38, 'why' => 'Trait qui déborde', 'look' => 'overflow'],
-            ['kind' => 'box', 'copy' => '0040', 'student' => 'Adam Moreau', 'q' => 2, 'r' => 1, 'ink' => 46, 'why' => "Croix au lieu d'un remplissage", 'look' => 'cross'],
-            ['kind' => 'box', 'copy' => '0046', 'student' => 'Jade Fontaine', 'q' => 3, 'r' => 0, 'ink' => 43, 'why' => 'Cochage léger', 'look' => 'light'],
-            ['kind' => 'box', 'copy' => '0051', 'student' => 'Malo Girard', 'q' => 5, 'r' => 3, 'ink' => 52, 'why' => 'Case raturée', 'look' => 'rature'],
+            $page(1, 17, 3, $answers(5, 120, [0.0, 0.24, 0.0, 0.0]), [['reason' => 'doubtful', 'kind' => 'answer', 'question' => 5, 'answer' => 1]]),
+            $page(2, 23, 3, $answers(1, 60, [0.82, 0.0, 0.77, 0.0]), [['reason' => 'several-answers', 'kind' => 'answer', 'question' => 1]]),
+            $page(3, 31, 1, $grid('2213?087'), [['reason' => 'id-missing', 'kind' => 'id', 'digit' => 4]]),
+            $page(4, 34, 3, $answers(4, 90, [0.19, 0.0, 0.66], 'm'), [['reason' => 'doubtful', 'kind' => 'answer', 'question' => 4, 'answer' => 0]]),
+            $page(5, 40, 3, $answers(2, 75, [0.0, 0.88, 0.0, 0.0]), []),
         ];
     }
 

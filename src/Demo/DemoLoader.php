@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Demo;
 
 use App\Entity\Exam;
+use App\Entity\ScanFile;
+use App\Entity\ScanPage;
 use App\Entity\User;
 use App\Exam\SubjectMapper;
 use App\Repository\ExamRepository;
@@ -40,10 +42,26 @@ final readonly class DemoLoader
                 $this->subjectMapper->replace($exam, $this->demo->subject());
             }
             $this->entityManager->persist($exam);
+            if ('derivation' === $data['slug']) {
+                $this->entityManager->persist($this->scans($exam));
+            }
             ++$added;
         }
         $this->entityManager->flush();
 
         return $added;
+    }
+
+    /** Un fichier de scans déjà lu, sans fichier ni image sur le disque. */
+    private function scans(Exam $exam): ScanFile
+    {
+        $file = new ScanFile($exam, 'copieur-salle-B.pdf', 'exemple.pdf');
+        $file->startReading();
+        foreach ($this->demo->scanPages() as $result) {
+            $file->addPage(ScanPage::fromReading($file, $result));
+        }
+        $file->markRead();
+
+        return $file;
     }
 }
