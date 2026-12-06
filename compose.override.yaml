@@ -1,4 +1,4 @@
-
+# Réglages locaux du développement (fusionnés automatiquement avec compose.yaml)
 services:
 ###> doctrine/doctrine-bundle ###
   database:

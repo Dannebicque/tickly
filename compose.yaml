@@ -1,25 +1,57 @@
-
+# Stack de développement de Tickly : `docker compose up -d`, puis http://localhost:8000
 services:
+  php:
+    build:
+      context: .
+      target: dev
+    environment:
+      SERVER_NAME: ":80"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-tickly}:${POSTGRES_PASSWORD:-tickly}@database:5432/${POSTGRES_DB:-tickly}?serverVersion=${POSTGRES_VERSION:-17}&charset=utf8
+      XDEBUG_MODE: "${XDEBUG_MODE:-off}"
+    volumes:
+      - ./:/app
+      - ./docker/frankenphp/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "${HTTP_PORT:-8000}:80"
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    depends_on:
+      database:
+        condition: service_healthy
+    tty: true
+
+  # Compile les assets (Encore : Stimulus, îlots Vue, CSS) et les recompile à chaque modification
+  node:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "until [ -f vendor/autoload.php ]; do echo 'En attente de vendor/ (composer)…'; sleep 3; done; npm install --no-audit --no-fund && npm run watch"
+    volumes:
+      - ./:/app
+    depends_on:
+      - php
+
 ###> doctrine/doctrine-bundle ###
   database:
-    image: postgres:${POSTGRES_VERSION:-16}-alpine
+    image: postgres:${POSTGRES_VERSION:-17}-alpine
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-app}
-      # You should definitely change the password in production
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-!ChangeMe!}
-      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_DB: ${POSTGRES_DB:-tickly}
+      # À changer hors développement
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tickly}
+      POSTGRES_USER: ${POSTGRES_USER:-tickly}
     healthcheck:
-      test: ["CMD", "pg_isready", "-d", "${POSTGRES_DB:-app}", "-U", "${POSTGRES_USER:-app}"]
+      test: ["CMD", "pg_isready", "-d", "${POSTGRES_DB:-tickly}", "-U", "${POSTGRES_USER:-tickly}"]
       timeout: 5s
       retries: 5
       start_period: 60s
     volumes:
       - database_data:/var/lib/postgresql/data:rw
-      # You may use a bind-mounted host directory instead, so that it is harder to accidentally remove the volume and lose all your data!
-      # - ./docker/db/data:/var/lib/postgresql/data:rw
 ###< doctrine/doctrine-bundle ###
 
 volumes:
+  caddy_data:
+  caddy_config:
 ###> doctrine/doctrine-bundle ###
   database_data:
 ###< doctrine/doctrine-bundle ###
