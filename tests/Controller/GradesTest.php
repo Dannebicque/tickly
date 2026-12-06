@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
+use App\Exam\ExamStep;
+use App\Repository\ExamRepository;
+use App\Tests\Support\FakeScanReader;
 use App\Tests\Support\LoggedInClientTrait;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 final class GradesTest extends WebTestCase
@@ -46,7 +50,49 @@ final class GradesTest extends WebTestCase
         $crawler = $client->request('GET', '/epreuves/derivation/notes');
         self::assertSelectorTextContains('.page-head .lead', '50 copies notées');
         $rose = $crawler->filter('.grades-table tbody tr')->reduce(static fn ($row): bool => str_contains($row->text(), 'Roux Rose'));
-        self::assertSame('44', $rose->filter('td.num')->first()->text());
+        self::assertSame('44 : copie annotée de Rose Roux (PDF)', $rose->filter('td.num')->first()->text());
+    }
+
+    public function testAnnotatedCopy(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true);
+        FakeScanReader::willReturn([]);
+        $client->request('GET', '/epreuves/derivation/notes/copies/1.pdf');
+
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('Content-Type', 'application/pdf');
+        self::assertStringContainsString('attachment; filename=copie-derivation-', (string) $client->getResponse()->headers->get('Content-Disposition'));
+        $pages = FakeScanReader::$annotations[0]['pages'];
+        self::assertNotEmpty($pages);
+        $shapes = array_column(array_merge(...array_column($pages, 'marks')), 'shape');
+        self::assertNotEmpty($shapes);
+        self::assertEmpty(array_diff($shapes, ['tick', 'cross', 'ring']));
+        // Nom, total et note en bas de la première page ; points de chaque question dans la marge
+        $footer = array_column($pages[0]['texts'], 'text');
+        self::assertMatchesRegularExpression('/ · [\d,]+ \/ 20 \([\d,]+ \/ 9 points\)$/', (string) end($footer));
+        $margins = array_column(array_merge(...array_column($pages, 'texts')), 'text');
+        self::assertNotEmpty(preg_grep('/^[\d,]+ \/ \d+$/', $margins));
+
+        $client->request('GET', '/epreuves/derivation/notes/copies-annotees.pdf');
+        self::assertResponseIsSuccessful();
+        self::assertGreaterThan(\count($pages), \count(FakeScanReader::$annotations[1]['pages']));
+
+        $client->request('GET', '/epreuves/derivation/notes/copies/999.pdf');
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testFinalExportFinishesTheExam(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
+        $exam = static fn () => static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($teacher, 'derivation');
+
+        $client->request('GET', '/epreuves/derivation/notes.csv');
+        self::assertFalse($exam()?->isFinished(), 'Notes provisoires : l\'épreuve n\'est pas terminée.');
+
+        $exam()?->completeStep(ExamStep::Identification);
+        static::getContainer()->get(EntityManagerInterface::class)->flush();
+        $client->request('GET', '/epreuves/derivation/notes.csv');
+        self::assertTrue($exam()?->isFinished());
     }
 
     public function testCsvExport(): void

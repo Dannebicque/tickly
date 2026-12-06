@@ -35,6 +35,7 @@ final class FakeScanReader implements ScanReader
     {
         self::$next = $pages;
         self::$calls = [];
+        self::$annotations = [];
     }
 
     /**
@@ -79,6 +80,17 @@ final class FakeScanReader implements ScanReader
     {
         self::$splits[] = ['pages' => $pages, 'output' => $output];
         (new Filesystem())->dumpFile($output, '%PDF-1.7 pages triées');
+
+        return \count($pages);
+    }
+
+    /** @var list<array{pages: list<array<string, mixed>>, output: string}> */
+    public static array $annotations = [];
+
+    public function annotate(array $pages, string $output): int
+    {
+        self::$annotations[] = ['pages' => $pages, 'output' => $output];
+        (new Filesystem())->dumpFile($output, '%PDF-1.7 copie annotée');
 
         return \count($pages);
     }
