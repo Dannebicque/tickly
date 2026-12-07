@@ -83,9 +83,9 @@ final class AmcTxtImporterTest extends TestCase
         $result = (new AmcTxtImporter())->parse(self::SAMPLE);
         $items = $result->items;
 
-        self::assertSame('b=2,m=-1', $items[2]['s']);
-        self::assertSame('-2', $items[2]['a'][1]['s']);
-        self::assertSame('haut=3', $items[3]['s']);
+        self::assertSame('juste=2, faux=-1', $items[2]['s']);
+        self::assertSame('points=-2', $items[2]['a'][1]['s']);
+        self::assertSame('retrait=3', $items[3]['s']);
         self::assertSame(3.0, $items[3]['p']);
         self::assertSame(2.0, $items[4]['p'], 'Question ouverte : la case du correcteur la plus haute');
         self::assertArrayNotHasKey('s', $items[1]);
@@ -96,10 +96,23 @@ final class AmcTxtImporterTest extends TestCase
     {
         $result = (new AmcTxtImporter())->parse("DefaultScoringS: b=3,m=-1\nDefaultScoringM: zz=1\n\n* Q1\n+ a\n- b\n\n**{b=1,P=1} Q2\n+ a\n+ b\n- c\n");
 
-        self::assertSame(['single' => 'b=3,m=-1', 'multiple' => 'zz=1'], $result->scoring);
+        self::assertSame(['single' => 'juste=3, faux=-1'], $result->scoring);
         self::assertSame(3.0, $result->items[0]['p'], 'DefaultScoringS : b=3');
         self::assertSame(1.0, $result->items[1]['p'], 'Plafond P=1');
-        self::assertContains('Barème par défaut : Réglage « zz » inconnu.', $result->warnings);
+        self::assertContains('Barème par défaut : « zz=1 » non repris.', $result->warnings);
+    }
+
+    public function testScoringIsTranslated(): void
+    {
+        $result = (new AmcTxtImporter())->parse("**{mz=2,v=0.5,formula=\"NB-NM\",set.x=1} Q\n+{b=1,m=-1} a\n- b\n\n*{e=-1,d=1,p=0,P=3,MAX=3} Q2\n+ a\n-{m=1} b\n");
+
+        self::assertSame('vide=0.5, formule=BONNES-MAUVAISES', $result->items[0]['s'], 'Une formule remplace tout ou rien');
+        self::assertSame('juste=1, faux=-1', $result->items[0]['a'][0]['s']);
+        self::assertSame('incoherent=-1, decalage=1, plancher=0, plafond=3, max=3', $result->items[1]['s']);
+        self::assertArrayNotHasKey('s', $result->items[1]['a'][1]);
+        self::assertContains('Question 1, barème : « toutourien=2 » remplacé par « formula="NB-NM" ».', $result->warnings);
+        self::assertContains('Question 1, barème : « set.x » n\'a pas d\'équivalent dans Tickly.', $result->warnings);
+        self::assertContains('Question 2, barème d\'une réponse : « m=1 » non repris.', $result->warnings);
     }
 
     public function testHeadersAndCommentsAreNotQuestions(): void
