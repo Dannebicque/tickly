@@ -16,6 +16,7 @@ final class ImportTest extends WebTestCase
 {
     use LoggedInClientTrait;
 
+    private const FIXTURE = __DIR__.'/../Fixtures/import/amc-sans-en-tete.txt';
     private const GIFT = "::Q1:: Unité de la pression ? {=Pa ~J ~W}\n\nCapitale de l'Italie ? {=Rome}\n";
 
     public function testPastedGiftIsAppendedAndWarningsAreShown(): void
@@ -51,6 +52,48 @@ final class ImportTest extends WebTestCase
         $exam = $this->exam($teacher, 'derivation');
         self::assertCount(2, $exam->getItems());
         self::assertSame('Question A ?', $exam->getQuestions()[0]->getStatement());
+    }
+
+    public function testIncompatibleQuestionsAreListedWithTheirLine(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
+        $path = tempnam(sys_get_temp_dir(), 'amc');
+        // Marque d'ordre des octets et fins de ligne Windows, comme un fichier enregistré par le Bloc-notes
+        file_put_contents($path, "\xEF\xBB\xBF".str_replace("\n", "\r\n", (string) file_get_contents(self::FIXTURE)));
+
+        $client->request('GET', '/epreuves/derivation/importer');
+        $client->submitForm('Importer', ['import_form[file]' => new UploadedFile($path, 'source.txt', 'text/plain', test: true)]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.form-summary', 'Ligne 41 : Une question compte au plus 10 réponses (12 ici).');
+        self::assertSelectorTextContains('#import_form_file_error1', 'Ligne 41');
+        self::assertSelectorTextContains('main', 'Rien n\'a été importé.');
+        $link = $client->getCrawler()->selectLink('Télécharger le texte annoté');
+        self::assertSame('sujet-annote.txt', $link->attr('download'));
+        $annotated = rawurldecode(substr((string) $link->attr('href'), \strlen('data:text/plain;charset=utf-8,')));
+        self::assertStringContainsString("# Tickly, erreur : une question compte au plus 10 réponses (12 ici). Retirez des réponses ou partagez la question en deux.\n**[columns=5] Q9", $annotated);
+        self::assertStringContainsString("# Tickly, remarque : la réponse « SCOOP » est écrite deux fois dans la même question.\n- SCOOP", $annotated);
+        self::assertCount(6, $this->exam($teacher, 'derivation')->getQuestions(), 'Sujet inchangé');
+    }
+
+    public function testFileWithoutHeaderIsImportedOnceCorrected(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
+        // Corrigé comme le propose le message : deux réponses en moins, dont le doublon
+        $text = str_replace(["- SCOOP\n- SCM\n", "- SCP\n"], ["- SCM\n", ''], (string) file_get_contents(self::FIXTURE));
+
+        $client->request('GET', '/epreuves/derivation/importer');
+        $client->submitForm('Importer', ['import_form[source]' => $text, 'import_form[placement]' => 'replace']);
+
+        self::assertResponseRedirects('/epreuves/derivation/questions', 303);
+        $client->followRedirect();
+        self::assertSelectorTextContains('.alert--ok', '7 questions importées.');
+
+        $exam = $this->exam($teacher, 'derivation');
+        self::assertCount(7, $exam->getQuestions());
+        self::assertSame('Qu\'est-ce qu\'une personne morale ?', $exam->getQuestions()[0]->getStatement());
+        self::assertTrue($exam->getQuestions()[4]->isGrouped(), 'Question du cas pratique rattachée à son texte');
+        self::assertCount(10, $exam->getQuestions()[6]->getAnswers());
     }
 
     public function testAmcScoringIsTranslatedBothWays(): void

@@ -84,6 +84,15 @@ final class SubjectMapperTest extends TestCase
         yield 'texte non chaîne' => [[['k' => 'sec', 't' => ['x']]], 'texte illisible'];
     }
 
+    public function testProblemsListsEveryRefusedElement(): void
+    {
+        $tooMany = ['k' => 'q', 'ty' => 'm', 'p' => 1, 'e' => 'Q', 'a' => array_fill(0, 12, ['t' => 'x', 'ok' => false])];
+        $problems = (new SubjectMapper())->problems([['k' => 'sec', 't' => 'Partie'], $tooMany, ['k' => 'q', 'ty' => 'u', 'p' => 1, 'e' => 'Ok', 'a' => []], $tooMany]);
+
+        self::assertSame([2, 4], array_keys($problems));
+        self::assertSame('une question compte au plus 10 réponses (12 ici). Retirez des réponses ou partagez la question en deux.', $problems[2]);
+    }
+
     #[DataProvider('invalidSubjects')]
     public function testInvalidSubjectsAreRefusedWithAReadableMessage(mixed $items, string $message): void
     {
