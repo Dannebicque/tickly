@@ -1,0 +1,127 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Grading;
+
+use App\Entity\Exam;
+use App\Entity\Question;
+use App\Entity\Scoring;
+use App\Entity\Section;
+use App\Exam\QuestionType;
+use App\Grading\Amc\AmcQuestion;
+use App\Grading\Amc\AmcScorer;
+use App\Grading\Amc\Directives;
+use App\Grading\Amc\ScoringException;
+
+/**
+ * Barème de chaque question d'une épreuve, avec sa section, et points maximum qui en découlent.
+ *
+ * Avec un barème AMC, une question vaut les points d'une copie parfaite (ou MAX), comme dans AMC :
+ * ils peuvent différer des points saisis dans l'éditeur, ce que problems() signale.
+ */
+final class ExamScoring
+{
+    /** @var array<int, Section> section de chaque question, par spl_object_id */
+    private array $sections = [];
+
+    private readonly Scoring $scoring;
+
+    /** @param Scoring|null $scoring barème à essayer à la place de celui de l'épreuve (aperçu avant enregistrement) */
+    public function __construct(private readonly Exam $exam, ?Scoring $scoring = null)
+    {
+        $this->scoring = $scoring ?? $exam->getScoring();
+        $section = null;
+        foreach ($exam->getItems() as $item) {
+            if ($item instanceof Section) {
+                $section = $item;
+            } elseif ($item instanceof Question && null !== $section) {
+                $this->sections[spl_object_id($item)] = $section;
+            }
+        }
+    }
+
+    public function question(Question $question): AmcQuestion
+    {
+        return ScoringStrategies::question($question, $this->scoring, $this->sections[spl_object_id($question)] ?? null);
+    }
+
+    public function section(Question $question): ?Section
+    {
+        return $this->sections[spl_object_id($question)] ?? null;
+    }
+
+    /** Points maximum d'une question ; ceux de l'éditeur si son barème ne se calcule pas. */
+    public function max(Question $question): float
+    {
+        if (QuestionType::Open === $question->getType()) {
+            return $question->getPoints();
+        }
+        try {
+            return round((new AmcScorer())->max($this->question($question)), 4) + 0.0;
+        } catch (ScoringException) {
+            return $question->getPoints();
+        }
+    }
+
+    /** Un barème AMC (épreuve, section, question ou réponse) s'ajoute-t-il à la règle de l'écran pour ce type de question ? */
+    public function isDetailed(QuestionType $type): bool
+    {
+        foreach ($this->exam->getQuestions() as $question) {
+            if ($question->getType() !== $type) {
+                continue;
+            }
+            $amc = $this->question($question);
+            if (\count($amc->strategies) > 1 || [] !== array_filter($amc->answerStrategies, static fn (string $s): bool => '' !== $s)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function total(): float
+    {
+        return (float) array_sum(array_map($this->max(...), $this->exam->getQuestions()));
+    }
+
+    /**
+     * Ce qui mérite un coup d'œil : barème illisible, points différents de ceux de l'éditeur.
+     *
+     * @return list<string>
+     */
+    public function problems(): array
+    {
+        $problems = [];
+        foreach ($this->exam->getQuestions() as $i => $question) {
+            if (QuestionType::Open === $question->getType() || !$question->hasCorrectAnswer()) {
+                continue;
+            }
+            $label = \sprintf('Question %d', $i + 1);
+            $amc = $this->question($question);
+            foreach ([...$amc->strategies, ...$amc->answerStrategies] as $strategy) {
+                foreach (Directives::check($strategy) as $problem) {
+                    $problems[] = $label.' : '.$problem;
+                }
+            }
+            try {
+                $max = round((new AmcScorer())->max($amc), 4);
+            } catch (ScoringException $e) {
+                $problems[] = $label.' : '.$e->getMessage();
+                continue;
+            }
+            if (abs($max - $question->getPoints()) > 1e-6) {
+                $problems[] = \sprintf('%s : %s d\'après son barème, %s dans le sujet.', $label, self::points($max), self::points($question->getPoints()));
+            }
+        }
+
+        return array_values(array_unique($problems));
+    }
+
+    private static function points(float $points): string
+    {
+        $text = str_replace('.', ',', ScoringStrategies::number($points));
+
+        return $text.' point'.(abs($points) > 1 ? 's' : '');
+    }
+}

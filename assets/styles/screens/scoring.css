@@ -1,0 +1,5 @@
+/* Écran Mise en page et barème : barème détaillé (syntaxe AMC) et aperçu des points */
+.scoring-amc { margin-block: var(--space-4); }
+.scoring-preview + .scoring-preview { margin-top: var(--space-6); }
+.scoring-preview h3 { font-size: var(--text-base); margin: 0 0 4px; }
+.scoring-preview .hint { margin: 0 0 8px; }

@@ -6,7 +6,7 @@
     </twig:PageHead>
 
     <div class="grid-2">
-        {{ form_start(form, {attr: {novalidate: 'novalidate', 'data-controller': 'layout-preview', 'data-action': 'change->layout-preview#update'}}) }}
+        {{ form_start(form, {attr: {novalidate: 'novalidate', 'data-controller': 'layout-preview scoring-preview', 'data-action': 'change->layout-preview#update input->scoring-preview#schedule change->scoring-preview#schedule', 'data-scoring-preview-url-value': path('app_exam_scoring_preview', {slug: exam.slug})}}) }}
             {{ include('form/_error_summary.html.twig') }}
             {% set descriptions = {
                 separate: 'Le sujet se réutilise, la correction est plus robuste.',
@@ -39,8 +39,20 @@
                 </fieldset>
                 {{ form_row(form.multipleRule) }}
                 {{ form_row(form.singleWrongPenalty) }}
+                <details class="panel scoring-amc"{{ exam.scoring.singleStrategy or exam.scoring.multipleStrategy or form.singleStrategy.vars.errors|length or form.multipleStrategy.vars.errors|length ? ' open' }}>
+                    <summary><b>Barème détaillé, comme dans AMC</b></summary>
+                    <p class="hint" style="margin: 4px 0 12px">Les réglages d'Auto Multiple Choice : <code>b</code> bonne réponse, <code>m</code> mauvaise, <code>v</code> aucune case, <code>e</code> réponse incohérente, <code>d</code> décalage, <code>p</code> plancher, <code>haut</code>, <code>mz</code>, <code>formula</code>… Une section ou une question peut avoir le sien, dans l'éditeur. <a href="{{ path('app_help') }}#bareme-amc">Tous les réglages</a></p>
+                    {{ form_row(form.singleStrategy) }}
+                    {{ form_row(form.multipleStrategy) }}
+                </details>
                 {{ form_row(form.finalGrade) }}
             </div>
+            <section class="card" style="margin-top: 16px" aria-labelledby="scoring-preview-title">
+                <h2 id="scoring-preview-title" style="font-size: var(--text-base)">Aperçu du barème</h2>
+                <p class="hint">Points obtenus selon les cases cochées, avec les réglages ci-dessus, avant même de les enregistrer.</p>
+                <p class="sr-only" role="status" data-scoring-preview-target="status"></p>
+                {{ include('exam/_scoring_preview.html.twig') }}
+            </section>
             <div class="row" style="margin-top: 16px">
                 <button class="btn btn--primary" type="submit">Enregistrer les réglages</button>
             </div>
@@ -54,7 +66,8 @@
 
     <twig:DesignNotes>
         <li>Chaque réglage dit son effet en une ligne, sans jargon (pas de « compilation »).</li>
-        <li>Les règles de barème reprennent la logique d'AMC, présentées en phrases plutôt qu'en formules.</li>
+        <li>Les règles de barème reprennent la logique d'AMC, présentées en phrases plutôt qu'en formules ; la syntaxe d'AMC reste accessible, repliée, pour qui la connaît.</li>
+        <li>L'aperçu du barème est un cadre Turbo rechargé quand un réglage change (sans enregistrer) ; sans JavaScript, il montre le barème enregistré.</li>
         <li><span class="tag tag--twig">Twig</span> formulaire Symfony, enregistré sans JavaScript ; <span class="tag tag--vue">îlot Vue</span> aperçu réutilisé de l'éditeur, mis à jour par un contrôleur Stimulus.</li>
     </twig:DesignNotes>
 {% endblock %}

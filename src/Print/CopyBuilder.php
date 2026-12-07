@@ -13,6 +13,7 @@ use App\Exam\AnswerSheet;
 use App\Exam\MultipleChoiceRule;
 use App\Exam\PaperTemplate;
 use App\Exam\QuestionType;
+use App\Grading\ExamScoring;
 use App\Twig\FormatExtension;
 use App\Typst\LatexToTypst;
 use Random\Engine\Xoshiro256StarStar;
@@ -101,7 +102,7 @@ final readonly class CopyBuilder
             'title' => $exam->getTitle(),
             'date' => null === $exam->getExamDate() ? '' : $this->format->frDate($exam->getExamDate()),
             'code' => \sprintf('E%d', $exam->getId() ?? 0),
-            'totalPoints' => $this->format->frNumber($exam->getTotalPoints()),
+            'totalPoints' => $this->format->frNumber((new ExamScoring($exam))->total()),
             'questionCount' => \count($questions),
             'showPoints' => $settings->showPoints,
             'large' => PaperTemplate::Large === $settings->template,
@@ -117,13 +118,18 @@ final readonly class CopyBuilder
     private function rules(Exam $exam, bool $hasSingle, bool $hasMultiple): array
     {
         $scoring = $exam->getScoring();
+        $detailed = new ExamScoring($exam);
         $rules = [];
-        if ($hasSingle) {
+        if ($hasSingle && $detailed->isDetailed(QuestionType::Single)) {
+            $rules[] = 'Question à une seule réponse : barème précisé par l\'enseignant.';
+        } elseif ($hasSingle) {
             $rules[] = $scoring->singleWrongPenalty > 0
                 ? \sprintf('Question à une seule réponse : une mauvaise réponse retire %s point.', $this->format->frNumber($scoring->singleWrongPenalty))
                 : 'Question à une seule réponse : une mauvaise réponse ne retire pas de point.';
         }
-        if ($hasMultiple) {
+        if ($hasMultiple && $detailed->isDetailed(QuestionType::Multiple)) {
+            $rules[] = 'Question à plusieurs réponses : barème précisé par l\'enseignant.';
+        } elseif ($hasMultiple) {
             $rules[] = match ($scoring->multipleRule) {
                 MultipleChoiceRule::AllOrNothing => 'Question à plusieurs réponses : tous les points si toutes les cases sont justes, sinon 0.',
                 MultipleChoiceRule::Proportional => 'Question à plusieurs réponses : points au prorata des cases justes, cochées ou laissées vides.',
@@ -140,13 +146,14 @@ final readonly class CopyBuilder
         $items = [];
         $key = [];
         $number = 0;
+        $scoring = new ExamScoring($exam);
         foreach (self::arrangement($exam, $copy) as [$index, $item, $order]) {
             if ($item instanceof Section) {
                 $items[] = ['k' => 'sec', 't' => $converter->segments($item->getTitle())];
             } elseif ($item instanceof SharedText) {
                 $items[] = ['k' => 'grp', 'h' => $converter->segments($item->getHeading()), 'x' => $converter->segments($item->getBody())];
             } elseif ($item instanceof Question) {
-                $items[] = $this->question($item, ++$number, $order, $converter);
+                $items[] = $this->question($item, ++$number, $order, $converter, $scoring->max($item));
                 $key[] = ['q' => $index, 'a' => $order];
             }
         }
@@ -250,7 +257,7 @@ final readonly class CopyBuilder
      *
      * @return array<string, mixed>
      */
-    private function question(Question $question, int $number, array $order, LatexToTypst $converter): array
+    private function question(Question $question, int $number, array $order, LatexToTypst $converter, float $points): array
     {
         $answers = $question->getAnswers()->getValues();
         $texts = array_map(static fn (int $i): string => $answers[$i]->getText(), $order);
@@ -260,7 +267,7 @@ final readonly class CopyBuilder
             'k' => 'q',
             'n' => $number,
             'ty' => $question->getType()->value,
-            'p' => $this->format->frNumber($question->getPoints()),
+            'p' => $this->format->frNumber($points),
             'e' => $converter->segments($question->getStatement()),
             'a' => array_map(static fn (string $t): array => $converter->segments($t), $texts),
             'letters' => array_map(static fn (int $i): string => self::LETTERS[$i], array_keys($texts)),

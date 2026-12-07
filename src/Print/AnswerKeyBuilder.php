@@ -6,6 +6,7 @@ namespace App\Print;
 
 use App\Entity\Exam;
 use App\Exam\QuestionType;
+use App\Grading\ExamScoring;
 use App\Twig\FormatExtension;
 use App\Typst\LatexToTypst;
 
@@ -27,6 +28,7 @@ final readonly class AnswerKeyBuilder
     {
         $converter = new LatexToTypst();
         $questions = [];
+        $scoring = new ExamScoring($exam);
         foreach ($exam->getQuestions() as $i => $question) {
             $correct = [];
             foreach ($question->getAnswers()->getValues() as $answer) {
@@ -36,7 +38,7 @@ final readonly class AnswerKeyBuilder
             }
             $questions[] = [
                 'n' => $i + 1,
-                'p' => $this->format->frNumber($question->getPoints()),
+                'p' => $this->format->frNumber($scoring->max($question)),
                 'ty' => $question->getType()->value,
                 'e' => $converter->segments($question->getStatement()),
                 'ok' => $correct,
@@ -59,7 +61,7 @@ final readonly class AnswerKeyBuilder
                 'title' => $exam->getTitle(),
                 'date' => null === $exam->getExamDate() ? '' : $this->format->frDate($exam->getExamDate()),
                 'code' => \sprintf('E%d', $exam->getId() ?? 0),
-                'totalPoints' => $this->format->frNumber($exam->getTotalPoints()),
+                'totalPoints' => $this->format->frNumber($scoring->total()),
                 'shuffled' => $exam->getSettings()->shuffleQuestions || $exam->getSettings()->shuffleAnswers,
                 'shuffledQuestions' => $exam->getSettings()->shuffleQuestions,
             ],

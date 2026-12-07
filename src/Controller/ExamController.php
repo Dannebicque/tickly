@@ -13,6 +13,7 @@ use App\Exam\ExamDuplicator;
 use App\Exam\ExamSlugger;
 use App\Exam\ExamStep;
 use App\Exam\InvalidSubjectException;
+use App\Exam\MultipleChoiceRule;
 use App\Exam\QuestionType;
 use App\Exam\SubjectMapper;
 use App\Form\ExamFormType;
@@ -25,7 +26,9 @@ use App\Format\SubjectImporter;
 use App\Format\TicklyText;
 use App\Grading\CopyAnnotator;
 use App\Grading\ExamGrades;
+use App\Grading\ExamScoring;
 use App\Grading\GradesCsv;
+use App\Grading\ScoringPreview;
 use App\Grading\StudentGrade;
 use App\Identification\CopyIdentity;
 use App\Identification\CopySheets;
@@ -71,6 +74,7 @@ final class ExamController extends AbstractController
         private readonly ExamRepository $exams,
         private readonly EntityManagerInterface $entityManager,
         private readonly SubjectMapper $subjectMapper,
+        private readonly ScoringPreview $scoringPreview,
         private readonly CopyGenerator $copies,
         private readonly ScanFileRepository $scanFiles,
         private readonly ScanStorage $scanStorage,
@@ -315,6 +319,30 @@ final class ExamController extends AbstractController
         return $this->step($exam, ExamStep::Layout, [
             'subject' => $this->subjectMapper->toArray($exam),
             'form' => $form,
+            'previews' => $this->scoringPreview->of($exam),
+            'scoringProblems' => (new ExamScoring($exam))->problems(),
+        ]);
+    }
+
+    /**
+     * Aperçu du barème avec les réglages en cours de saisie, sans les enregistrer (cadre Turbo de l'écran
+     * « Mise en page et barème »).
+     */
+    #[Route('/{slug}/bareme/apercu', name: 'app_exam_scoring_preview', methods: ['GET'])]
+    public function scoringPreview(Request $request, #[CurrentUser] User $user, string $slug): Response
+    {
+        $exam = $this->find($user, $slug);
+        $scoring = clone $exam->getScoring();
+        $scoring->multipleRule = MultipleChoiceRule::tryFrom($request->query->getString('regle')) ?? $scoring->multipleRule;
+        $penalty = (float) str_replace(',', '.', $request->query->getString('penalite', (string) $scoring->singleWrongPenalty));
+        $scoring->singleWrongPenalty = \in_array($penalty, [0.0, 0.25, 0.5], true) ? $penalty : $scoring->singleWrongPenalty;
+        $scoring->singleStrategy = mb_substr($request->query->getString('unique', $scoring->singleStrategy), 0, 500);
+        $scoring->multipleStrategy = mb_substr($request->query->getString('plusieurs', $scoring->multipleStrategy), 0, 500);
+
+        return $this->render('exam/_scoring_preview.html.twig', [
+            'exam' => $exam,
+            'previews' => $this->scoringPreview->of($exam, $scoring),
+            'scoringProblems' => (new ExamScoring($exam, $scoring))->problems(),
         ]);
     }
 

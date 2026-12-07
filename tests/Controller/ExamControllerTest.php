@@ -176,6 +176,44 @@ final class ExamControllerTest extends WebTestCase
         self::assertSame(0, $exam->getStepsDone(), 'Sans question, la mise en page ne fait pas avancer l\'épreuve.');
     }
 
+    public function testAmcStrategiesAreSavedAndChecked(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
+        $client->request('GET', '/epreuves/derivation/mise-en-page');
+        self::assertSelectorTextContains('#scoring-preview', 'Première question de ce type du sujet');
+
+        $client->submitForm('Enregistrer les réglages', ['layout_form[singleStrategy]' => 'bb=2']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field-error', 'Réglage « bb » inconnu');
+
+        $client->submitForm('Enregistrer les réglages', ['layout_form[singleStrategy]' => 'b=2,m=-1', 'layout_form[multipleStrategy]' => 'haut=3']);
+        self::assertResponseRedirects('/epreuves/derivation/mise-en-page', 303);
+        $client->followRedirect();
+        // Les questions à une réponse valent désormais 2 points au lieu de 1 : l'aperçu le signale
+        self::assertSelectorTextContains('#scoring-preview', 'Question 1 : 2 points d\'après son barème, 1 point dans le sujet.');
+
+        $exam = $this->exam($teacher, 'derivation');
+        self::assertSame('b=2,m=-1', $exam->getScoring()->singleStrategy);
+        self::assertSame('haut=3', $exam->getScoring()->multipleStrategy);
+    }
+
+    public function testScoringPreviewUsesUnsavedSettings(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true);
+        $crawler = $client->request('GET', '/epreuves/derivation/bareme/apercu', ['regle' => 'all-or-nothing', 'penalite' => '0.5', 'unique' => '', 'plusieurs' => '']);
+
+        self::assertResponseIsSuccessful();
+        $rows = $crawler->filter('turbo-frame#scoring-preview table')->eq(0)->filter('tbody tr');
+        self::assertStringContainsString('Une mauvaise réponse', $rows->eq(1)->text());
+        self::assertStringEndsWith('-0,5', trim($rows->eq(1)->filter('td.num')->text()));
+        // Tout ou rien : une bonne réponse oubliée ne rapporte rien
+        $multiple = $crawler->filter('turbo-frame#scoring-preview table')->eq(1)->filter('tbody tr');
+        self::assertSame('0', trim($multiple->eq(1)->filter('td.num')->text()));
+
+        $client->request('GET', '/epreuves/derivation/bareme/apercu', ['plusieurs' => 'formula="max(0']);
+        self::assertSelectorTextContains('#scoring-preview .alert', 'Guillemet non refermé');
+    }
+
     public function testInvalidCopiesCountIsReported(): void
     {
         $client = self::createLoggedInClient(withDemo: true);

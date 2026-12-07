@@ -35,6 +35,10 @@ class Question extends SubjectItem
     #[ORM\Column(type: Types::SMALLINT, nullable: true)]
     private ?int $lines = null;
 
+    /** Barème AMC propre à la question (« b=2,m=-0.5 », « haut=3 »…), qui l'emporte sur ceux de l'épreuve et de la section. */
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $scoring = null;
+
     /** @var Collection<int, Answer> */
     #[ORM\OneToMany(targetEntity: Answer::class, mappedBy: 'question', cascade: ['persist', 'remove'], orphanRemoval: true)]
     #[ORM\OrderBy(['position' => 'ASC'])]
@@ -135,5 +139,17 @@ class Question extends SubjectItem
     public function hasCorrectAnswer(): bool
     {
         return $this->answers->exists(static fn (int $i, Answer $a): bool => $a->isCorrect());
+    }
+
+    public function getScoring(): string
+    {
+        return (string) $this->scoring;
+    }
+
+    public function setScoring(string $scoring): static
+    {
+        $this->scoring = '' === trim($scoring) ? null : trim($scoring);
+
+        return $this;
     }
 }

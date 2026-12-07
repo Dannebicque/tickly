@@ -15,6 +15,7 @@ use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
+use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -58,11 +59,28 @@ final class LayoutFormType extends AbstractType
             ->add('answerSheet', EnumType::class, ['property_path' => 'settings.answerSheet'] + $enum(AnswerSheet::class, 'Feuille réponse', true))
             ->add('template', EnumType::class, ['property_path' => 'settings.template'] + $enum(PaperTemplate::class, 'Gabarit', true))
             ->add('showPoints', CheckboxType::class, ['property_path' => 'settings.showPoints'] + $checkbox('Afficher le barème sur la copie'))
-            ->add('multipleRule', EnumType::class, ['property_path' => 'scoring.multipleRule'] + $enum(MultipleChoiceRule::class, 'Questions à plusieurs réponses', false))
+            ->add('multipleRule', EnumType::class, ['property_path' => 'scoring.multipleRule', 'attr' => ['data-scoring-preview-target' => 'field', 'data-param' => 'regle']] + $enum(MultipleChoiceRule::class, 'Questions à plusieurs réponses', false))
             ->add('singleWrongPenalty', ChoiceType::class, [
                 'property_path' => 'scoring.singleWrongPenalty',
                 'label' => 'Réponse fausse à une question à choix unique',
                 'choices' => ['0 point' => 0.0, '−0,25 point' => 0.25, '−0,5 point' => 0.5],
+                'attr' => ['data-scoring-preview-target' => 'field', 'data-param' => 'penalite'],
+            ])
+            ->add('singleStrategy', TextType::class, [
+                'property_path' => 'scoring.singleStrategy',
+                'label' => 'Questions à une seule réponse',
+                'help' => 'Par exemple b=2,m=-1 : 2 points si juste, −1 si faux. Complète la règle ci-dessus.',
+                'required' => false,
+                'empty_data' => '',
+                'attr' => ['spellcheck' => 'false', 'autocomplete' => 'off', 'class' => 'code', 'data-scoring-preview-target' => 'field', 'data-param' => 'unique'],
+            ])
+            ->add('multipleStrategy', TextType::class, [
+                'property_path' => 'scoring.multipleStrategy',
+                'label' => 'Questions à plusieurs réponses',
+                'help' => 'Par exemple haut=3 ou formula="max(0,NBC-NMC)". Remplace la règle ci-dessus pour les réglages donnés.',
+                'required' => false,
+                'empty_data' => '',
+                'attr' => ['spellcheck' => 'false', 'autocomplete' => 'off', 'class' => 'code', 'data-scoring-preview-target' => 'field', 'data-param' => 'plusieurs'],
             ])
             ->add('finalGrade', EnumType::class, ['property_path' => 'scoring.finalGrade'] + $enum(FinalGrade::class, 'Note finale', false))
         ;

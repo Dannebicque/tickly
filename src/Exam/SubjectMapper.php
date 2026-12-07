@@ -13,15 +13,18 @@ use App\Entity\SharedText;
 /**
  * Passe du sujet en base au modèle JSON de l'éditeur (assets/vue/lib/subject.js), et inversement.
  *
- *   { k: 'sec', t }                       section
+ *   { k: 'sec', t, ss?, sm? }             section ; ss, sm : barèmes AMC (réponse unique, plusieurs réponses)
  *   { k: 'grp', t, x }                    texte commun
- *   { k: 'q', ty, p, e, a, g, l }         question ; a = [{ t, ok }]
+ *   { k: 'q', ty, p, e, a, g, l, s? }     question ; a = [{ t, ok, s? }] ; s : barème AMC
  *
  * Le sujet reçu remplace le sujet en base en entier : c'est ce que fait l'éditeur à chaque enregistrement.
  *
- * @phpstan-type AnswerData array{t: string, ok: bool}
- * @phpstan-type QuestionData array{k: 'q', ty: 'u'|'m'|'o', p: float, e: string, g: bool, a: list<AnswerData>, l?: int}
- * @phpstan-type ItemData array{k: 'sec', t: string}|array{k: 'grp', t: string, x: string}|QuestionData
+ * Les barèmes AMC n'apparaissent que s'ils sont remplis.
+ *
+ * @phpstan-type AnswerData array{t: string, ok: bool, s?: string}
+ * @phpstan-type QuestionData array{k: 'q', ty: 'u'|'m'|'o', p: float, e: string, g: bool, a: list<AnswerData>, l?: int, s?: string}
+ * @phpstan-type SectionData array{k: 'sec', t: string, ss?: string, sm?: string}
+ * @phpstan-type ItemData SectionData|array{k: 'grp', t: string, x: string}|QuestionData
  */
 final class SubjectMapper
 {
@@ -30,6 +33,7 @@ final class SubjectMapper
     public const MAX_TEXT = 20000;
     public const MAX_POINTS = 100;
     public const MAX_LINES = 40;
+    public const MAX_SCORING = 500;
 
     /** @return list<ItemData> */
     public function toArray(Exam $exam): array
@@ -37,7 +41,7 @@ final class SubjectMapper
         $items = [];
         foreach ($exam->getItems() as $item) {
             $items[] = match (true) {
-                $item instanceof Section => ['k' => 'sec', 't' => $item->getTitle()],
+                $item instanceof Section => $this->sectionToArray($item),
                 $item instanceof SharedText => ['k' => 'grp', 't' => $item->getHeading(), 'x' => $item->getBody()],
                 $item instanceof Question => $this->questionToArray($item),
                 default => throw new \LogicException(\sprintf('Élément de sujet inconnu : %s', $item::class)),
@@ -75,6 +79,20 @@ final class SubjectMapper
         }
     }
 
+    /** @return SectionData */
+    private function sectionToArray(Section $section): array
+    {
+        $data = ['k' => 'sec', 't' => $section->getTitle()];
+        if ('' !== $section->getScoringSingle()) {
+            $data['ss'] = $section->getScoringSingle();
+        }
+        if ('' !== $section->getScoringMultiple()) {
+            $data['sm'] = $section->getScoringMultiple();
+        }
+
+        return $data;
+    }
+
     /** @return QuestionData */
     private function questionToArray(Question $question): array
     {
@@ -84,8 +102,11 @@ final class SubjectMapper
             'p' => $question->getPoints(),
             'e' => $question->getStatement(),
             'g' => $question->isGrouped(),
-            'a' => array_values($question->getAnswers()->map(static fn (Answer $a): array => ['t' => $a->getText(), 'ok' => $a->isCorrect()])->toArray()),
+            'a' => array_values($question->getAnswers()->map(static fn (Answer $a): array => ['t' => $a->getText(), 'ok' => $a->isCorrect()] + ('' === $a->getScoring() ? [] : ['s' => $a->getScoring()]))->toArray()),
         ];
+        if ('' !== $question->getScoring()) {
+            $data['s'] = $question->getScoring();
+        }
         if (QuestionType::Open === $question->getType()) {
             $data['l'] = $question->getLines() ?? 5;
         }
@@ -100,7 +121,7 @@ final class SubjectMapper
         }
 
         return match ($raw['k'] ?? null) {
-            'sec' => new Section($this->text($raw, 't', $position)),
+            'sec' => (new Section($this->text($raw, 't', $position)))->setScoring($this->scoring($raw, 'ss', $position), $this->scoring($raw, 'sm', $position)),
             'grp' => new SharedText($this->text($raw, 't', $position), $this->text($raw, 'x', $position)),
             'q' => $this->buildQuestion($raw, $position, $previous),
             default => throw new InvalidSubjectException(\sprintf('Élément %d : type inconnu.', $position)),
@@ -126,7 +147,7 @@ final class SubjectMapper
         $grouped = true === ($raw['g'] ?? false)
             && ($previous instanceof SharedText || ($previous instanceof Question && $previous->isGrouped()));
 
-        $question = (new Question($type, $this->text($raw, 'e', $position), (float) $points))->setGrouped($grouped);
+        $question = (new Question($type, $this->text($raw, 'e', $position), (float) $points))->setGrouped($grouped)->setScoring($this->scoring($raw, 's', $position));
 
         if (QuestionType::Open === $type) {
             $lines = '' === ($raw['l'] ?? 5) ? 5 : $raw['l'] ?? 5;
@@ -152,10 +173,26 @@ final class SubjectMapper
                 $correct = false;
             }
             $correctSeen = $correctSeen || $correct;
-            $question->addAnswer(new Answer($this->text($answer, 't', $position), $correct));
+            $question->addAnswer((new Answer($this->text($answer, 't', $position), $correct))->setScoring($this->scoring($answer, 's', $position)));
         }
 
         return $question;
+    }
+
+    /**
+     * Barème AMC facultatif. Gardé même s'il est illisible, pour ne rien perdre de la saisie :
+     * l'écran « Mise en page et barème » le signale, et le calcul met la question à 0 avec un signalement.
+     *
+     * @param array<mixed> $raw
+     */
+    private function scoring(array $raw, string $key, int $position): string
+    {
+        $value = $raw[$key] ?? '';
+        if (!\is_string($value) || mb_strlen($value) > self::MAX_SCORING) {
+            throw new InvalidSubjectException(\sprintf('Élément %d : un barème compte au plus %d caractères.', $position, self::MAX_SCORING));
+        }
+
+        return trim($value);
     }
 
     /** @param array<mixed> $raw */

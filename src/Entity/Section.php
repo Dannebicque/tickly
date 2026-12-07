@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 /** Section titrée du sujet (« Partie A : … »). */
@@ -12,6 +13,14 @@ class Section extends SubjectItem
 {
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $title = null;
+
+    /** Barème AMC des questions à réponse unique de la section (« b=2,m=-1 »), en plus de celui de l'épreuve. */
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $scoringSingle = null;
+
+    /** Barème AMC des questions à plusieurs réponses de la section. */
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $scoringMultiple = null;
 
     public function __construct(string $title = '')
     {
@@ -26,6 +35,24 @@ class Section extends SubjectItem
     public function setTitle(string $title): static
     {
         $this->title = $title;
+
+        return $this;
+    }
+
+    public function getScoringSingle(): string
+    {
+        return (string) $this->scoringSingle;
+    }
+
+    public function getScoringMultiple(): string
+    {
+        return (string) $this->scoringMultiple;
+    }
+
+    public function setScoring(string $single, string $multiple): static
+    {
+        $this->scoringSingle = '' === trim($single) ? null : trim($single);
+        $this->scoringMultiple = '' === trim($multiple) ? null : trim($multiple);
 
         return $this;
     }
