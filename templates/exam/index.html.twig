@@ -6,6 +6,7 @@
     <twig:PageHead title="Mes épreuves" lead="Chaque épreuve suit la même ligne : questions, mise en page, impression, scans, vérification, identification, notes. Reprenez là où vous en étiez.">
         <a class="btn btn--primary" href="{{ path('app_exam_new') }}"><twig:Icon name="plus" />Nouvelle épreuve</a>
     </twig:PageHead>
+    {{ include('account/_email_banner.html.twig') }}
 
     {% if exams is empty %}
         <twig:EmptyState title="Aucune épreuve pour l'instant" href="{{ path('app_exam_new') }}" action="Créer ma première épreuve">

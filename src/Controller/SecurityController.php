@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Account\EmailVerification;
 use App\Entity\User;
 use App\Form\RegistrationFormType;
 use Doctrine\ORM\EntityManagerInterface;
@@ -47,6 +48,7 @@ final class SecurityController extends AbstractController
         UserPasswordHasherInterface $hasher,
         EntityManagerInterface $entityManager,
         Security $security,
+        EmailVerification $verification,
     ): Response {
         if (null !== $this->getUser()) {
             return $this->redirectToRoute('app_exam_index');
@@ -65,6 +67,9 @@ final class SecurityController extends AbstractController
 
             $security->login($user, 'form_login', 'main');
             $this->addFlash('ok', 'Votre compte est créé. Bienvenue sur Tickly !');
+            if ($verification->send($user)) {
+                $this->addFlash('info', \sprintf('Un lien pour confirmer votre adresse est parti vers %s.', $user->getEmail()));
+            }
 
             return $this->redirectToRoute('app_exam_index', status: Response::HTTP_SEE_OTHER);
         }

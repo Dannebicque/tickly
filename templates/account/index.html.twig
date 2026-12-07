@@ -4,6 +4,7 @@
 
 {% block body %}
     <twig:PageHead title="Compte" lead="Votre nom, votre mot de passe et l'offre de votre compte." />
+    {{ include('account/_email_banner.html.twig') }}
 
     <div class="grid-2">
         <div>
@@ -12,7 +13,7 @@
                 {{ include('form/_error_summary.html.twig', {form: profile}) }}
                 {{ form_start(profile, {attr: {novalidate: 'novalidate', 'aria-labelledby': 'infos-titre'}}) }}
                     {{ form_row(profile.displayName) }}
-                    <dl class="identity" style="margin-bottom: 16px"><dt>Adresse e-mail</dt><dd>{{ app.user.email }}</dd></dl>
+                    <dl class="identity" style="margin-bottom: 16px"><dt>Adresse e-mail</dt><dd>{{ app.user.email }} ({{ app.user.emailVerified ? 'confirmée' : 'à confirmer' }})</dd></dl>
                     <button class="btn" type="submit">Enregistrer le nom</button>
                 {{ form_end(profile) }}
             </section>

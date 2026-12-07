@@ -39,6 +39,8 @@ final readonly class CreateUserCommand
         #[Option('Ne rien faire si le compte existe déjà', name: 'si-absent')] bool $siAbsent = false,
     ): int {
         $user = (new User())->setEmail($email)->setDisplayName($nom);
+        // Compte créé par un administrateur : l'adresse est tenue pour confirmée
+        $user->markEmailVerified();
 
         if (null !== $this->users->findOneBy(['email' => $user->getEmail()])) {
             if ($siAbsent) {

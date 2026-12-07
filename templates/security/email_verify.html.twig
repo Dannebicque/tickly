@@ -1,0 +1,17 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Confirmer votre adresse{% endblock %}
+
+{% block body %}
+    <div class="auth">
+        <h1 tabindex="-1">Confirmer votre adresse</h1>
+        <twig:Alert style="margin-top: 16px">
+            <p><b>Ce lien n'est plus valable.</b> Il date de plus de {{ constant('App\\Account\\EmailVerification::LIFETIME_DAYS') }} jours, l'adresse du compte a changé, ou il est incomplet.</p>
+            {% if app.user %}
+                <p><a href="{{ path('app_account') }}">Recevoir un nouveau lien depuis votre compte</a></p>
+            {% else %}
+                <p><a href="{{ path('app_login') }}">Connectez-vous</a> pour recevoir un nouveau lien.</p>
+            {% endif %}
+        </twig:Alert>
+    </div>
+{% endblock %}

@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <title>Confirmez votre adresse e-mail Tickly</title>
+</head>
+<body style="font-family: system-ui, sans-serif; font-size: 16px; line-height: 1.5;">
+    <p>Bonjour {{ user.displayName }},</p>
+    <p>Bienvenue sur Tickly. Pour confirmer que cette adresse est bien la vôtre, ouvrez ce lien dans les {{ days }} jours :</p>
+    <p><a href="{{ link }}">Confirmer mon adresse</a></p>
+    <p>Elle servira à vous envoyer un nouveau mot de passe si vous l'oubliez, et les avis d'effacement des scans. Si vous n'avez pas créé de compte, ignorez ce message.</p>
+    <p>Tickly</p>
+</body>
+</html>

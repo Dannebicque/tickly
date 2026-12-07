@@ -1,0 +1,10 @@
+{# Adresse pas encore confirmée : rappel discret, avec un nouvel envoi du lien #}
+{% if app.user and not app.user.emailVerified %}
+    <twig:Alert type="info" class="email-banner">
+        <p><b>Confirmez votre adresse {{ app.user.email }}.</b> Ouvrez le lien reçu à l'inscription : il sert aussi à recevoir un nouveau mot de passe et les avis d'effacement des scans.</p>
+        <form method="post" action="{{ path('app_email_verify_resend') }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('email-verify-resend') }}">
+            <button class="btn btn--sm" type="submit">Renvoyer le lien</button>
+        </form>
+    </twig:Alert>
+{% endif %}
