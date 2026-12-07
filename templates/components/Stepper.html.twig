@@ -19,4 +19,6 @@
             </li>
         {% endfor %}
     </ol>
+    {# Petit écran : les libellés sont masqués à l'œil (gardés pour les lecteurs d'écran), on rappelle l'étape affichée #}
+    <p class="metro-current" aria-hidden="true">Étape {{ current.number }} sur {{ enum('App\\Exam\\ExamStep').cases()|length }} : {{ current.label }}</p>
 </nav>
