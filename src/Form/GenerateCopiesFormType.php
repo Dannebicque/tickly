@@ -7,9 +7,11 @@ namespace App\Form;
 use App\Entity\Exam;
 use App\Print\CopyBuilder;
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Component\Validator\Constraints\IsTrue;
 use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
@@ -32,13 +34,23 @@ final class GenerateCopiesFormType extends AbstractType
             'attr' => ['min' => 1, 'max' => CopyBuilder::MAX_COPIES, 'inputmode' => 'numeric'],
             'row_attr' => ['class' => 'field--narrow'],
         ]);
+        if ($options['regenerate']) {
+            // Les copies ont déjà été générées (et peut-être imprimées) : confirmation explicite
+            $builder->add('understood', CheckboxType::class, [
+                'mapped' => false,
+                'label' => 'J\'ai compris : les copies déjà imprimées ne correspondront plus si le sujet a changé',
+                'constraints' => [new IsTrue(message: 'Cochez la case pour confirmer que vous générez les copies à nouveau.')],
+            ]);
+        }
     }
 
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
             'data_class' => Exam::class,
+            'regenerate' => false,
             'csrf_message' => 'Le formulaire a expiré. Cliquez à nouveau sur « Générer les copies ».',
         ]);
+        $resolver->setAllowedTypes('regenerate', 'bool');
     }
 }

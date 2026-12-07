@@ -100,7 +100,7 @@ final class PrintTest extends WebTestCase
         $client->request('GET', '/epreuves/derivation/mise-en-page');
         $client->submitForm('Enregistrer les réglages', ['layout_form[idDigits]' => '12']);
         $client->request('GET', '/epreuves/derivation/impression');
-        $client->submitForm('Générer les copies', ['generate_copies_form[copies]' => '1']);
+        $client->submitForm('Générer les copies', ['generate_copies_form[copies]' => '1', 'generate_copies_form[understood]' => true]);
 
         $layoutPath = static::getContainer()->get(CopyGenerator::class)->storedLayout($this->exam($teacher, 'derivation'));
         self::assertNotNull($layoutPath);
@@ -126,9 +126,18 @@ final class PrintTest extends WebTestCase
         if (!static::getContainer()->get(CopyGenerator::class)->isAvailable()) {
             self::markTestSkipped('Typst n\'est pas installé (TYPST_BIN).');
         }
-        // Nombre de copies choisi librement, sans liste d'élèves
+        // L'épreuve d'exemple a déjà été imprimée : générer à nouveau demande une confirmation
         $client->request('GET', '/epreuves/derivation/impression');
+        self::assertSelectorTextContains('.regenerate-warning', 'Générer à nouveau remplace le PDF des copies');
         $client->submitForm('Générer les copies', ['generate_copies_form[copies]' => '3']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('#generate_copies_form_understood_error1', 'Cochez la case');
+        self::assertSelectorExists('#generate_copies_form_understood[aria-invalid="true"][aria-describedby="generate_copies_form_understood_error1"]');
+        self::assertSelectorExists('[role="alert"] a[href="#generate_copies_form_understood"]');
+        self::assertNull($this->exam($teacher, 'derivation')->getCopiesGeneratedAt());
+
+        // Nombre de copies choisi librement, sans liste d'élèves
+        $client->submitForm('Générer les copies', ['generate_copies_form[copies]' => '3', 'generate_copies_form[understood]' => true]);
         self::assertResponseRedirects('/epreuves/derivation/impression', 303);
         $client->followRedirect();
         self::assertSelectorTextContains('.alert--ok', 'Copies prêtes');
@@ -191,6 +200,21 @@ final class PrintTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertGreaterThan(CopyBuilder::QR_PAGES, preg_match_all('#/Type\s*/Page\b#', (string) $client->getResponse()->getContent()));
+    }
+
+    public function testFirstGenerationNeedsNoConfirmation(): void
+    {
+        $client = self::createLoggedInClient(teacher: $teacher);
+        $exam = (new Exam($teacher, 'Neuve'))->setSlug('neuve');
+        (new SubjectMapper())->replace($exam, [['k' => 'q', 'e' => 'Question', 'ty' => 'u', 'p' => 1, 'g' => false, 'a' => [['t' => 'Oui', 'ok' => true], ['t' => 'Non', 'ok' => false]]]]);
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->persist($exam);
+        $entityManager->flush();
+
+        $client->request('GET', '/epreuves/neuve/impression');
+        self::assertSelectorExists('#generate_copies_form_copies');
+        self::assertSelectorNotExists('.regenerate-warning');
+        self::assertSelectorNotExists('#generate_copies_form_understood');
     }
 
     public function testAnotherTeachersCopiesAreNotFound(): void
