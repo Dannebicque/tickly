@@ -6,11 +6,14 @@ namespace App\Grading;
 
 use App\Entity\Question;
 use App\Entity\Scoring;
-use App\Exam\MultipleChoiceRule;
 use App\Exam\QuestionType;
+use App\Grading\Amc\AmcScore;
+use App\Grading\Amc\AmcScorer;
+use App\Grading\Amc\ScoringException;
 
 /**
- * Barème d'une question, d'après la logique d'Auto Multiple Choice (règles affichées sur la copie) :
+ * Points d'une question : le calcul des cases suit le barème d'Auto Multiple Choice (App\Grading\Amc\AmcScorer,
+ * réglages traduits par ScoringStrategies). Avec les règles proposées à l'écran :
  *
  * - réponse unique : tous les points si la bonne case est la seule cochée ; une case fausse retire la pénalité
  *   choisie (0, 0,25 ou 0,5 point) ; aucune case ou plusieurs cases : 0 ;
@@ -22,11 +25,12 @@ use App\Exam\QuestionType;
 final class Grader
 {
     /**
-     * @param list<int>   $order   position d'origine de chaque réponse affichée sur la copie
-     * @param list<int>   $checked réponses cochées, par position affichée
-     * @param list<float> $grades  notes cochées par l'enseignant (question rédigée)
+     * @param list<int>      $order   position d'origine de chaque réponse affichée sur la copie
+     * @param list<int>      $checked réponses cochées, par position affichée
+     * @param list<float>    $grades  notes cochées par l'enseignant (question rédigée)
+     * @param AmcScorer|null $scorer  le même pour toute la copie (variables setglobal d'AMC)
      */
-    public static function score(Question $question, array $order, array $checked, array $grades, bool $doubtful, Scoring $scoring): QuestionScore
+    public static function score(Question $question, array $order, array $checked, array $grades, bool $doubtful, Scoring $scoring, ?AmcScorer $scorer = null): QuestionScore
     {
         $points = $question->getPoints();
         if (QuestionType::Open === $question->getType()) {
@@ -38,43 +42,28 @@ final class Grader
             return new QuestionScore(min($points, max($grades)), \count($grades) > 1 || $doubtful ? QuestionScore::AMBIGUOUS : null);
         }
 
-        $answers = $question->getAnswers()->getValues();
-        $correct = [];
-        foreach ($order as $shown => $original) {
-            $correct[$shown] = isset($answers[$original]) && $answers[$original]->isCorrect();
+        $amc = ScoringStrategies::question($question, $scoring);
+        $ticked = array_fill(0, \count($amc->correct), false);
+        foreach ($checked as $shown) {
+            if (isset($order[$shown], $ticked[$order[$shown]])) {
+                $ticked[$order[$shown]] = true;
+            }
         }
-        $checked = array_values(array_unique(array_filter($checked, static fn (int $a): bool => isset($correct[$a]))));
         $issue = $doubtful ? QuestionScore::AMBIGUOUS : null;
 
-        if (QuestionType::Single === $question->getType()) {
-            if ([] === $checked) {
-                return new QuestionScore(0.0, $issue ?? QuestionScore::BLANK);
-            }
-            if (\count($checked) > 1) {
-                return new QuestionScore(0.0, QuestionScore::AMBIGUOUS);
-            }
-
-            return new QuestionScore($correct[$checked[0]] ? $points : 0.0 - $scoring->singleWrongPenalty, $issue);
+        try {
+            $result = ($scorer ?? new AmcScorer())->score($amc, $ticked);
+        } catch (ScoringException) {
+            return new QuestionScore(0.0, QuestionScore::SCORING_ERROR);
         }
 
-        // Aucune case cochée alors qu'il y avait une bonne réponse : 0, pour ne pas gagner de points sans répondre
-        if ([] === $checked && \in_array(true, $correct, true)) {
-            return new QuestionScore(0.0, $issue ?? QuestionScore::BLANK);
-        }
-
-        $wrong = 0;
-        foreach ($correct as $shown => $isCorrect) {
-            if ($isCorrect !== \in_array($shown, $checked, true)) {
-                ++$wrong;
-            }
-        }
-        $boxes = max(1, \count($correct));
-        $score = match ($scoring->multipleRule) {
-            MultipleChoiceRule::AllOrNothing => 0 === $wrong ? $points : 0.0,
-            MultipleChoiceRule::Proportional => $points * ($boxes - $wrong) / $boxes,
-            MultipleChoiceRule::PenaltyPerWrongBox => max(0.0, $points - $wrong),
+        $issue = match ($result->why) {
+            AmcScore::INCOHERENT => QuestionScore::AMBIGUOUS,
+            // Ne rien cocher n'est un oubli que s'il y avait une bonne réponse à cocher
+            AmcScore::BLANK => $issue ?? (\in_array(true, $amc->correct, true) ? QuestionScore::BLANK : null),
+            default => $issue,
         };
 
-        return new QuestionScore(round($score, 4), $issue);
+        return new QuestionScore(round($result->points, 4) + 0.0, $issue);
     }
 }
