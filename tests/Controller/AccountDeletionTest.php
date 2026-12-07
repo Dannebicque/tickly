@@ -41,7 +41,6 @@ final class AccountDeletionTest extends WebTestCase
         self::assertNotNull($otherExam);
         $copies = $container->getParameter('app.copies_dir');
         $scans = $container->getParameter('app.scans_dir');
-        \assert(\is_string($copies) && \is_string($scans));
         $files = [
             \sprintf('%s/%d.pdf', $copies, $exam->getId()),
             \sprintf('%s/%d/scan.pdf', $scans, $exam->getId()),
