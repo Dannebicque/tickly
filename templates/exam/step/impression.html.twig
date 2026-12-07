@@ -5,15 +5,45 @@
 
     {% set settings = exam.settings %}
     {% set generatedAt = exam.copiesGeneratedAt %}
+    {% set generating = copiesJob is not null and copiesJob.active %}
+    {% set keyPending = answerKeyJob is not null and answerKeyJob.active %}
+    {% if generating %}
+        {% set announce = copiesJob.status.value == 'queued' ? 'Génération des copies en attente.' : 'Génération des copies en cours.' %}
+    {% elseif copiesJob is not null %}
+        {% set announce = 'La génération des copies a échoué ou s\'est interrompue : relancez-la.' %}
+    {% elseif copiesReady %}
+        {% set announce = answerKeyReady ? 'Copies et corrigé prêts à télécharger.' : (keyPending ? 'Copies prêtes à télécharger. Corrigé en préparation.' : 'Copies prêtes à télécharger. Le corrigé n\'a pas pu être préparé.') %}
+    {% else %}
+        {% set announce = '' %}
+    {% endif %}
     <div class="grid-2">
-        <div>
+        {# Avancement de la génération : la colonne se recharge seule tant qu'un PDF se prépare, les changements sont annoncés une fois. #}
+        <div data-controller="scan-progress" data-scan-progress-url-value="{{ path('app_exam_impression', {slug: exam.slug}) }}">
+            <p class="sr-only" role="status" data-scan-progress-target="status"></p>
+            <turbo-frame id="print-status" target="_top" data-scan-progress-target="frame">
+            <div hidden data-scan-progress-target="announce" data-pending="{{ generating or keyPending ? 1 : 0 }}">{{ announce }}</div>
             {% if questionCount == 0 %}
                 <twig:Alert type="info">
                     <p>Le sujet ne contient encore aucune question.</p>
                     <p><a href="{{ path('app_exam_questions', {slug: exam.slug}) }}">Écrire les questions</a></p>
                 </twig:Alert>
             {% else %}
-                {% if copiesReady %}
+                {% if generating %}
+                    <twig:Alert type="info" class="print-progress">
+                        <p><b>{{ copiesJob.status.value == 'queued' ? 'Génération en attente' : 'Génération en cours' }} : {{ copiesJob.copies|fr_number }} copie{{ copiesJob.copies > 1 ? 's' }}.</b> Comptez quelques secondes pour une classe, quelques minutes pour plusieurs centaines de copies.</p>
+                        <p>Vous pouvez quitter cette page : la génération continue. Le sujet reste verrouillé jusqu'à la fin, et les liens de téléchargement apparaîtront ici.</p>
+                    </twig:Alert>
+                {% elseif copiesJob is not null %}
+                    <twig:Alert>
+                        {% if copiesJob.stalled %}
+                            <p><b>La génération des copies ne progresse plus</b> : le service de tâches de fond est peut-être arrêté. Relancez-la ci-dessous ; si cela se reproduit, prévenez l'administrateur du serveur.</p>
+                        {% else %}
+                            <p><b>La génération des copies a échoué.</b> {{ copiesJob.error }}</p>
+                        {% endif %}
+                        {% if copiesReady %}<p>Les copies générées auparavant restent valables et téléchargeables.</p>{% endif %}
+                    </twig:Alert>
+                {% endif %}
+                {% if copiesReady and not generating %}
                     <twig:Alert type="ok"><p><b>Copies prêtes.</b> Sujet figé le {{ generatedAt|fr_date }} à {{ generatedAt|date('H \\h i', 'Europe/Paris') }}. Modifier une question ou la mise en page demandera de générer et d'imprimer à nouveau.</p></twig:Alert>
                     <ul class="files" style="margin-bottom: 16px">
                         <li>
@@ -21,11 +51,35 @@
                             <a class="btn btn--sm btn--primary" href="{{ path('app_exam_copies_pdf', {slug: exam.slug}) }}" download>Télécharger<span class="sr-only"> les copies (PDF)</span></a>
                         </li>
                         <li>
-                            <span><span class="name">Corrigé</span><br><span class="note">PDF, bonnes réponses du sujet et lettres à cocher sur chaque copie</span></span>
-                            <a class="btn btn--sm" href="{{ path('app_exam_answer_key_pdf', {slug: exam.slug}) }}" download>Télécharger<span class="sr-only"> le corrigé (PDF)</span></a>
+                            <span>
+                                <span class="name">Corrigé</span><br>
+                                <span class="note">
+                                    {%- if answerKeyReady -%}
+                                        PDF, bonnes réponses du sujet et lettres à cocher sur chaque copie
+                                    {%- elseif keyPending -%}
+                                        En préparation : le lien apparaîtra ici dans un instant.
+                                    {%- elseif answerKeyJob is not null and answerKeyJob.stalled -%}
+                                        La préparation ne progresse plus : le service de tâches de fond est peut-être arrêté.
+                                    {%- elseif answerKeyJob is not null -%}
+                                        {{ answerKeyJob.error }}
+                                    {%- else -%}
+                                        Le corrigé ne peut pas être préparé sur ce serveur (Typst absent).
+                                    {%- endif -%}
+                                </span>
+                            </span>
+                            {% if answerKeyReady %}
+                                <a class="btn btn--sm" href="{{ path('app_exam_answer_key_pdf', {slug: exam.slug}) }}" download>Télécharger<span class="sr-only"> le corrigé (PDF)</span></a>
+                            {% elseif keyPending %}
+                                <twig:Badge type="accent">En préparation</twig:Badge>
+                            {% elseif answerKeyJob is not null %}
+                                <form method="post" action="{{ path('app_exam_answer_key_retry', {slug: exam.slug}) }}">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('answer-key-' ~ exam.id) }}">
+                                    <button class="btn btn--sm" type="submit">Préparer le corrigé</button>
+                                </form>
+                            {% endif %}
                         </li>
                     </ul>
-                {% elseif exam.isDone(step) %}
+                {% elseif exam.isDone(step) and not generating and copiesJob is null %}
                     <twig:Alert><p><b>Les copies ne sont plus à jour</b> : le sujet ou la mise en page a changé depuis la dernière génération. Générez-les à nouveau avant d'imprimer ; l'ordre des questions inchangées est conservé.</p></twig:Alert>
                 {% endif %}
 
@@ -53,6 +107,7 @@
                     </twig:Alert>
                 {% endif %}
 
+                {% if not generating %}
                 <h2 id="generer-titre" style="margin-bottom: 12px">{{ copiesReady ? 'Générer à nouveau' : 'Générer les copies' }}</h2>
                 {{ include('form/_error_summary.html.twig') }}
                 {% if not copiesReady %}
@@ -95,7 +150,9 @@
                 {% if copiesReady %}
                     <div class="row" style="margin-top: 16px"><a class="btn btn--primary" href="{{ path('app_exam_scans', {slug: exam.slug}) }}">Les copies sont passées : déposer les scans</a></div>
                 {% endif %}
+                {% endif %}
             {% endif %}
+            </turbo-frame>
         </div>
         <div class="panel">
             <h2>Conseils d'impression</h2>
@@ -111,7 +168,9 @@
     <twig:DesignNotes>
         <li>Les copies sont compilées par Typst (version figée) à partir de l'épreuve enregistrée : formules LaTeX converties, questions et réponses mélangées par copie.</li>
         <li>Le mélange dépend seulement d'une graine propre à l'épreuve et du numéro de copie : chaque copie se reconstruit à l'identique pour la correction.</li>
-        <li>Génération synchrone pour l'instant ; passage par Messenger prévu pour les gros volumes, avec la progression dans une zone <code>role="status"</code>.</li>
+        <li>Génération en tâche de fond (Messenger, worker) : pas de délai dépassé, même pour 2 000 copies. La colonne se recharge seule (intervalle croissant) tant qu'un PDF se prépare ; une zone <code>role="status"</code> annonce seulement les changements (en cours, prêt, échec).</li>
+        <li>Pendant la génération, le sujet est verrouillé (ExamLock) ; le nombre de copies demandé ne remplace l'ancien qu'avec des copies prêtes.</li>
+        <li>Le corrigé est préparé avec les copies, puis à nouveau quand une bonne réponse change : le téléchargement est immédiat.</li>
         <li>Chaque page porte un QR code propre (épreuve, copie, page, clé de contrôle) et la position de chaque case est enregistrée pour la lecture des scans.</li>
         <li>Corrigé (Typst, <code>corrige.typ</code>) : bonnes réponses dans l'ordre du sujet, puis un tableau des lettres à cocher par copie, reconstruit à partir de la graine comme la correction.</li>
     </twig:DesignNotes>

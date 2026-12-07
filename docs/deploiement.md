@@ -5,7 +5,7 @@ Ce guide installe Tickly sur un serveur où Traefik sert déjà plusieurs projet
 | Conteneur | Rôle | Exposé |
 |---|---|---|
 | `php` | site (FrankenPHP + PHP 8.4, Typst pour les copies), joue les migrations au démarrage | oui, par Traefik |
-| `worker` | tâches de fond : lecture des scans, conservation des scans chaque nuit | non |
+| `worker` | tâches de fond : génération des copies et du corrigé (Typst), lecture des scans, conservation des scans chaque nuit | non |
 | `scanner` | lecture des cases et des QR (Python + OpenCV) | non, réseau interne |
 | `database` | PostgreSQL 17, propre à Tickly | non, réseau interne |
 
@@ -72,7 +72,7 @@ docker compose logs worker scanner database
 
 1. Ouvrez https://tickly.davidannebicque.com : la page d'accueil s'affiche, avec un certificat valide.
 2. Créez un compte depuis « Inscription » (ou en ligne de commande, ci-dessous). L'e-mail de confirmation doit arriver.
-3. Créez une épreuve courte, générez 2 copies, imprimez-les, cochez-les, scannez-les et déposez le PDF : la lecture se fait en tâche de fond (`docker compose logs -f worker`).
+3. Créez une épreuve courte, générez 2 copies, imprimez-les, cochez-les, scannez-les et déposez le PDF. La génération des copies et la lecture se font en tâche de fond, dans le conteneur `worker` (`docker compose logs -f worker`) : si l'étape Impression reste sur « Génération en attente », le worker ne tourne pas.
 
 Créer un compte sans passer par le site :
 

@@ -138,8 +138,13 @@ final class PrintTest extends WebTestCase
         $client->submitForm('Générer les copies', ['generate_copies_form[copies]' => '3', 'generate_copies_form[understood]' => true]);
         self::assertResponseRedirects('/epreuves/derivation/impression', 303);
         $client->followRedirect();
-        self::assertSelectorTextContains('.alert--ok', 'Copies prêtes');
+        self::assertAnySelectorTextContains('.alert--ok', 'Génération de 3 copies demandée');
+        self::assertAnySelectorTextContains('.alert--ok', 'Copies prêtes');
         self::assertSelectorTextContains('.files', '3 copies');
+        // Tâche de fond terminée (transport synchrone en test) : rien ne reste en attente, le corrigé est prêt
+        self::assertSelectorExists('[data-scan-progress-target="announce"][data-pending="0"]');
+        self::assertSelectorTextContains('[data-scan-progress-target="announce"]', 'Copies et corrigé prêts à télécharger.');
+        self::assertSelectorExists('a[href="/epreuves/derivation/impression/corrige.pdf"]');
         self::assertSame(3, $this->exam($teacher, 'derivation')->getSettings()->copies);
 
         // Position des cases relevée pour la lecture des scans : 3 copies, grille d'identification comprise
@@ -162,7 +167,7 @@ final class PrintTest extends WebTestCase
         // Corrigé des copies générées
         $client->request('GET', '/epreuves/derivation/impression/corrige.pdf');
         self::assertResponseIsSuccessful();
-        self::assertStringStartsWith('%PDF', (string) $client->getResponse()->getContent());
+        self::assertResponseHeaderSame('Content-Type', 'application/pdf');
         self::assertStringContainsString('attachment; filename=corrige-derivation.pdf', (string) $client->getResponse()->headers->get('Content-Disposition'));
 
         // Sujet verrouillé : enregistrer la mise en page ne retire pas les copies (déverrouillage : ExamLockTest)

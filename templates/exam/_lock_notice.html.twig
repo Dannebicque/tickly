@@ -3,6 +3,11 @@
   Variables : exam, lock (App\Exam\ExamLock).
 #}
 {% set has_scans = lock.hasScans(exam) %}
+{% if lock.isGenerating(exam) %}
+<twig:Alert type="info" class="lock-notice">
+    <p><b>Sujet verrouillé pendant la génération des copies.</b> Les copies sortent du sujet tel qu'il était au moment de la demande. Suivez l'avancement à l'étape <a href="{{ path('app_exam_impression', {slug: exam.slug}) }}">Impression</a>.</p>
+</twig:Alert>
+{% else %}
 <twig:Alert type="info" class="lock-notice">
     <p><b>Sujet verrouillé : les copies ont été générées le {{ exam.copiesGeneratedAt|fr_date }}.</b> Les énoncés, les réponses, leur ordre et la mise en page restent ceux des copies distribuées, pour que la lecture des scans et les notes leur correspondent.</p>
     <p>Vous pouvez encore corriger le corrigé (quelle réponse est juste) et le barème{{ has_scans ? ' : les notes déjà calculées seront mises à jour, après confirmation' : '' }}. Les copies imprimées gardent les points et les règles d'origine.</p>
@@ -31,3 +36,4 @@
         {% endif %}
     </div>
 </twig:Alert>
+{% endif %}
