@@ -11,17 +11,17 @@
                 <p id="item-section-hint" class="hint">Imprimé en tête du bloc. Au mélange, les questions restent dans leur section et les sections gardent leur ordre.</p>
             </div>
             <details class="panel scoring-details" :open="Boolean(item.ss || item.sm)">
-                <summary><b>Barème de la section, comme dans AMC</b><span v-if="item.ss || item.sm" class="badge" style="margin-left: 8px">Réglé</span></summary>
+                <summary><b>Barème de la section</b><span v-if="item.ss || item.sm" class="badge" style="margin-left: 8px">Réglé</span></summary>
                 <p class="hint" style="margin: 4px 0 12px">Facultatif : s'applique aux questions qui suivent cette section, en plus du barème de l'épreuve. <a :href="helpUrl">Tous les réglages</a></p>
                 <div class="field">
                     <label for="item-section-scoring-single">Questions à une seule réponse</label>
                     <input id="item-section-scoring-single" v-model="item.ss" type="text" class="code" spellcheck="false" autocomplete="off" aria-describedby="item-section-scoring-single-hint" @input="editor.touch()">
-                    <p id="item-section-scoring-single-hint" class="hint">Par exemple b=2,m=-1.</p>
+                    <p id="item-section-scoring-single-hint" class="hint">Par exemple juste=2, faux=-1.</p>
                 </div>
                 <div class="field">
                     <label for="item-section-scoring-multiple">Questions à plusieurs réponses</label>
                     <input id="item-section-scoring-multiple" v-model="item.sm" type="text" class="code" spellcheck="false" autocomplete="off" aria-describedby="item-section-scoring-multiple-hint" @input="editor.touch()">
-                    <p id="item-section-scoring-multiple-hint" class="hint">Par exemple haut=3 ou mz=2.</p>
+                    <p id="item-section-scoring-multiple-hint" class="hint">Par exemple retrait=3 ou toutourien=2.</p>
                 </div>
             </details>
         </template>
@@ -139,7 +139,7 @@ const TYPES = [
 ];
 
 const editor = inject(EDITOR_KEY);
-const helpUrl = inject('helpUrl', '/aide#bareme-amc');
+const helpUrl = inject('helpUrl', '/aide#bareme-detaille');
 const item = computed(() => editor.current());
 const parentGroup = computed(() => groupOf(editor.state.items, editor.state.selected - 1));
 

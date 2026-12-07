@@ -10,9 +10,10 @@ use App\Entity\Scoring;
 use App\Exam\FinalGrade;
 use App\Exam\MultipleChoiceRule;
 use App\Exam\QuestionType;
+use App\Grading\FinalMarks;
 use App\Grading\Grader;
-use App\Grading\MarkRule;
 use App\Grading\QuestionScore;
+use App\Grading\Rules\FinalMark;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -93,11 +94,11 @@ final class GraderTest extends TestCase
 
     public function testFinalGradeRounding(): void
     {
-        $rule = static function (FinalGrade $grade): MarkRule {
+        $rule = static function (FinalGrade $grade): FinalMark {
             $scoring = new Scoring();
             $scoring->finalGrade = $grade;
 
-            return MarkRule::of($scoring);
+            return FinalMarks::of($scoring);
         };
         self::assertSame(13.25, $rule(FinalGrade::OutOf20Quarter)->mark(5.95, 9));
         self::assertSame(13.0, $rule(FinalGrade::OutOf20Half)->mark(5.95, 9));

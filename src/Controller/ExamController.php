@@ -263,7 +263,7 @@ final class ExamController extends AbstractController
                 } else {
                     try {
                         $this->subjectMapper->replace($exam, $items);
-                        // Barèmes par défaut d'AMC : ceux de l'épreuve, s'ils sont libres ou si le sujet est remplacé
+                        // Barèmes par défaut du fichier AMC, traduits : ceux de l'épreuve, s'ils sont libres ou si le sujet est remplacé
                         $kept = [];
                         $scoring = $exam->getScoring();
                         $replace = 'replace' === $data['placement'];
@@ -280,7 +280,7 @@ final class ExamController extends AbstractController
                         $plural = $result->questionCount() > 1 ? 's' : '';
                         $this->addFlash('ok', \sprintf('%d question%s importée%s.', $result->questionCount(), $plural, $plural));
                         if ([] !== $kept) {
-                            $this->addFlash('ok', 'Barème par défaut d\'AMC repris dans le barème détaillé de l\'épreuve : '.implode(' ; ', $kept).'.');
+                            $this->addFlash('ok', 'Barème par défaut du fichier AMC traduit dans le barème détaillé de l\'épreuve : '.implode(' ; ', $kept).'.');
                         }
                         foreach ($result->warnings as $warning) {
                             $this->addFlash('warn', $warning);

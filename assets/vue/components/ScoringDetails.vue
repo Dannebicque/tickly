@@ -1,6 +1,6 @@
 <template>
     <details class="panel scoring-details" :open="open" @toggle="onToggle">
-        <summary><b>Barème détaillé, comme dans AMC</b><span v-if="hasStrategy" class="badge" style="margin-left: 8px">Réglé</span></summary>
+        <summary><b>Barème détaillé</b><span v-if="hasStrategy" class="badge" style="margin-left: 8px">Réglé</span></summary>
         <p class="hint" style="margin: 4px 0 12px">
             Facultatif : précise le barème de l'épreuve<template v-if="section"> et de la section</template> pour cette question.
             <a :href="helpUrl">Tous les réglages</a>
@@ -8,11 +8,11 @@
         <div class="field">
             <label :for="`item-scoring-${uid}`">Barème de la question</label>
             <input :id="`item-scoring-${uid}`" v-model="item.s" type="text" class="code" spellcheck="false" autocomplete="off" :aria-describedby="`item-scoring-hint-${uid}`" @input="changed">
-            <p :id="`item-scoring-hint-${uid}`" class="hint">{{ item.ty === 'm' ? 'Par exemple haut=3, mz=2 ou b=1,m=-0.5,p=0.' : 'Par exemple b=2,m=-1.' }}</p>
+            <p :id="`item-scoring-hint-${uid}`" class="hint">{{ item.ty === 'm' ? 'Par exemple retrait=3, toutourien=2 ou juste=1, faux=-0.5, plancher=0.' : 'Par exemple juste=2, faux=-1.' }}</p>
         </div>
         <fieldset>
             <legend>Barème d'une réponse</legend>
-            <p class="hint" style="margin: 0 0 8px">{{ item.ty === 'm' ? 'Par exemple b=2 pour une case qui compte double, m=0 pour une erreur pardonnée.' : 'Par exemple -2 : points si cette réponse est cochée.' }}</p>
+            <p class="hint" style="margin: 0 0 8px">{{ item.ty === 'm' ? 'Par exemple juste=2 pour une case qui compte double, faux=0 pour une erreur pardonnée.' : 'Par exemple points=-2 : points si cette réponse est cochée.' }}</p>
             <div v-for="(answer, j) in item.a" :key="j" class="scoring-details__answer">
                 <label :for="`answer-scoring-${uid}-${j}`">Réponse {{ LETTERS[j] }}<span v-if="answer.ok"> (juste)</span></label>
                 <input :id="`answer-scoring-${uid}-${j}`" v-model="answer.s" type="text" class="code" spellcheck="false" autocomplete="off" @input="changed">
@@ -44,7 +44,7 @@
 
 <script setup>
 /*
- * Barème AMC d'une question et de ses réponses, avec l'aperçu des points calculé par le serveur
+ * Barème détaillé d'une question et de ses réponses, avec l'aperçu des points calculé par le serveur
  * (même moteur que les notes), à chaque modification.
  */
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue';
@@ -59,7 +59,7 @@ const props = defineProps({
 
 const editor = inject(EDITOR_KEY);
 const previewUrl = inject('scoringPreviewUrl', '');
-const helpUrl = inject('helpUrl', '/aide#bareme-amc');
+const helpUrl = inject('helpUrl', '/aide#bareme-detaille');
 const uid = Math.random().toString(36).slice(2, 8);
 
 const hasStrategy = computed(() => Boolean(props.item.s) || props.item.a.some((a) => a.s));

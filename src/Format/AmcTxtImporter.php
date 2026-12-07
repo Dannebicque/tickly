@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Format;
 
-use App\Grading\Amc\AmcQuestion;
-use App\Grading\Amc\AmcScorer;
-use App\Grading\Amc\Directives;
-use App\Grading\Amc\ScoringException;
+use App\Grading\Rules\QuestionRules;
+use App\Grading\Rules\QuestionScorer;
+use App\Grading\Rules\RuleException;
 
 /**
  * Lit un sujet au format AMC-TXT d'Auto Multiple Choice.
@@ -118,6 +117,15 @@ final class AmcTxtImporter
 
         $number = 0;
         $withoutScoring = 0;
+        foreach ($defaults as $type => $strategy) {
+            [$defaults[$type], $skipped] = AmcScoring::toTickly($strategy);
+            foreach ($skipped as $message) {
+                $warnings[] = 'Barème par défaut : '.$message;
+            }
+            if ('' === $defaults[$type]) {
+                unset($defaults[$type]);
+            }
+        }
         foreach ($items as $i => $item) {
             if ('q' !== $item['k']) {
                 continue;
@@ -135,21 +143,33 @@ final class AmcTxtImporter
                 unset($items[$i]['s']);
                 $withoutScoring += 'm' === $item['ty'] && !isset($defaults['multiple']) && [] === array_filter($item['a'], static fn (array $a): bool => isset($a['s'])) ? 1 : 0;
             }
-            $items[$i]['p'] = $this->points($items[$i], $defaults['m' === $item['ty'] ? 'multiple' : 'single'] ?? '') ?? $items[$i]['p'];
-            foreach ([$item['s'], ...array_map(static fn (array $a): string => $a['s'] ?? '', $item['a'])] as $strategy) {
-                foreach (Directives::check($strategy) as $problem) {
-                    $warnings[] = \sprintf('Question %d, barème : %s', $number, $problem);
+            $single = 'm' !== $item['ty'];
+            if (isset($items[$i]['s'])) {
+                [$items[$i]['s'], $skipped] = AmcScoring::toTickly($item['s']);
+                foreach ($skipped as $message) {
+                    $warnings[] = \sprintf('Question %d, barème : %s', $number, $message);
+                }
+                if ('' === $items[$i]['s']) {
+                    unset($items[$i]['s']);
                 }
             }
+            foreach ($item['a'] as $a => $answer) {
+                if (!isset($answer['s'])) {
+                    continue;
+                }
+                [$items[$i]['a'][$a]['s'], $skipped] = AmcScoring::toTickly($answer['s'], true, $single);
+                foreach ($skipped as $message) {
+                    $warnings[] = \sprintf('Question %d, barème d\'une réponse : %s', $number, $message);
+                }
+                if ('' === $items[$i]['a'][$a]['s']) {
+                    unset($items[$i]['a'][$a]['s']);
+                }
+            }
+            $items[$i]['p'] = $this->points($items[$i], $defaults[$single ? 'single' : 'multiple'] ?? '') ?? $items[$i]['p'];
         }
 
-        foreach ($defaults as $strategy) {
-            foreach (Directives::check($strategy) as $problem) {
-                $warnings[] = 'Barème par défaut : '.$problem;
-            }
-        }
         if ($withoutScoring > 0) {
-            $warnings[] = \sprintf('%d question(s) à plusieurs réponses sans barème : AMC leur donnerait haut=2, Tickly leur applique la règle de l\'épreuve.', $withoutScoring);
+            $warnings[] = \sprintf('%d question(s) à plusieurs réponses sans barème : AMC leur applique son barème par défaut, Tickly la règle de l\'épreuve.', $withoutScoring);
         }
         if ($globalScoring) {
             $warnings[] = 'Le barème global (\\scoring{SUF=…} dans LaTeX-BeginDocument) n\'est pas repris : réglez la note finale à l\'étape Mise en page et barème.';
@@ -191,7 +211,7 @@ final class AmcTxtImporter
     }
 
     /**
-     * Points d'une copie parfaite d'après le barème AMC de la question, comme AMC ; null sans barème.
+     * Points d'une copie parfaite d'après le barème (traduit) de la question ; null sans barème.
      *
      * @param array<string, mixed> $item
      */
@@ -204,13 +224,13 @@ final class AmcTxtImporter
             return null;
         }
         try {
-            $max = (new AmcScorer())->max(new AmcQuestion(
+            $max = (new QuestionScorer())->max(new QuestionRules(
                 'm' === $item['ty'],
                 array_map(static fn (array $a): bool => true === ($a['ok'] ?? false), $answers),
-                $answerStrategies,
                 array_values(array_filter([$default, $strategy])),
+                $answerStrategies,
             ));
-        } catch (ScoringException) {
+        } catch (RuleException) {
             return null;
         }
 

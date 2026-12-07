@@ -7,10 +7,10 @@ namespace App\Validator;
 use Symfony\Component\Validator\Constraint;
 
 /**
- * Barème écrit avec la syntaxe d'AMC (« b=2,m=-0.5 ») : réglages connus et valeurs calculables.
+ * Barème détaillé (« juste=2, faux=-0.5 ») : réglages connus et valeurs lisibles (docs/specs/bareme.md).
  */
 #[\Attribute(\Attribute::TARGET_PROPERTY | \Attribute::TARGET_METHOD)]
-final class AmcStrategy extends Constraint
+final class ScoringRule extends Constraint
 {
     public string $message = 'Barème illisible : {{ problem }}';
 }

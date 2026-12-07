@@ -94,7 +94,7 @@ const props = defineProps({
     csrfToken: { type: String, default: '' },
     /** Aperçu du barème d'une question (GET JSON) ; sans elle, pas d'aperçu (design system). */
     scoringPreviewUrl: { type: String, default: '' },
-    helpUrl: { type: String, default: '/aide#bareme-amc' },
+    helpUrl: { type: String, default: '/aide#bareme-detaille' },
 });
 
 const SAVE_LABELS = { saved: 'Enregistré', pending: 'Modifications en attente', saving: 'Enregistrement…', error: 'Non enregistré' };

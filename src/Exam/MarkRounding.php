@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Exam;
 
-/** Arrondi de la note finale, avec les codes d'AMC (note_arrondi). */
+/** Arrondi de la note finale (docs/specs/bareme.md, § 10) : codes de App\Grading\Rules\FinalMark. */
 enum MarkRounding: string
 {
     case Nearest = 'n';
@@ -17,16 +17,6 @@ enum MarkRounding: string
             self::Nearest => 'Au plus proche',
             self::Down => 'Vers le bas',
             self::Up => 'Vers le haut',
-        };
-    }
-
-    public function apply(float $value): float
-    {
-        // Petite marge : 13,999999 sur 0,25 de grain reste 14
-        return match ($this) {
-            self::Nearest => round($value),
-            self::Down => floor($value + 1e-9),
-            self::Up => ceil($value - 1e-9),
         };
     }
 }

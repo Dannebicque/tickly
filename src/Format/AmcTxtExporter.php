@@ -9,16 +9,18 @@ use App\Entity\Question;
 use App\Entity\Section;
 use App\Entity\SharedText;
 use App\Exam\QuestionType;
-use App\Grading\Amc\AmcScorer;
-use App\Grading\Amc\ScoringException;
 use App\Grading\ExamScoring;
+use App\Grading\Rules\QuestionScorer;
+use App\Grading\Rules\RuleException;
+use App\Grading\Rules\RuleSet;
 use App\Grading\ScoringStrategies;
 
 /**
  * Écrit le sujet au format AMC-TXT, barèmes compris, pour le reprendre dans Auto Multiple Choice.
  *
- * Chaque question reçoit son barème complet (règle de l'épreuve, épreuve, section et question empilées) :
- * AMC n'a ni barème par section ni les règles de Tickly. Les textes communs deviennent des commentaires,
+ * Chaque question reçoit son barème effectif (règle de l'épreuve, épreuve, section et question réunies),
+ * traduit dans la syntaxe d'AMC (AmcScoring) : AMC n'a ni barème par section ni les règles de Tickly.
+ * Un réglage sans équivalent est signalé en commentaire au-dessus de la question. Les textes communs deviennent des commentaires,
  * les sections des groupes, les questions rédigées des questions ouvertes avec leurs cases de notation.
  */
 final class AmcTxtExporter
@@ -77,17 +79,31 @@ final class AmcTxtExporter
             return $lines;
         }
 
+        $single = QuestionType::Single === $question->getType();
+        $skipped = [];
         try {
-            $strategy = (new AmcScorer())->flatten($scoring->question($question));
-        } catch (ScoringException) {
-            $strategy = $question->getScoring();
+            [$strategy, $skipped] = AmcScoring::toAmc((new QuestionScorer())->effective($scoring->question($question)), $single, $question->getPoints());
+        } catch (RuleException $e) {
+            $strategy = '';
+            $skipped[] = 'barème illisible ('.$e->getMessage().')';
         }
-        $lines = [(QuestionType::Multiple === $question->getType() ? '**' : '*').('' !== $strategy ? '{'.$strategy.'}' : '').' '.$statement];
+        $answers = [];
         foreach ($question->getAnswers() as $answer) {
-            $lines[] = ($answer->isCorrect() ? '+' : '-').('' !== $answer->getScoring() ? '{'.$answer->getScoring().'}' : '').' '.self::text($answer->getText());
+            $own = '';
+            if ('' !== trim($answer->getScoring())) {
+                try {
+                    [$own, $more] = AmcScoring::toAmc(RuleSet::parse($answer->getScoring(), true), $single, $question->getPoints(), true);
+                    array_push($skipped, ...$more);
+                } catch (RuleException $e) {
+                    $skipped[] = 'barème de réponse illisible ('.$e->getMessage().')';
+                }
+            }
+            $answers[] = ($answer->isCorrect() ? '+' : '-').('' !== $own ? '{'.$own.'}' : '').' '.self::text($answer->getText());
         }
+        $lines = array_map(static fn (string $s): string => '# Barème non exporté : '.self::line($s), $skipped);
+        $lines[] = ($single ? '*' : '**').('' !== $strategy ? '{'.$strategy.'}' : '').' '.$statement;
 
-        return $lines;
+        return [...$lines, ...$answers];
     }
 
     /** Texte sur une ligne, formules $…$ écrites [[…]] comme dans AMC-TXT. */

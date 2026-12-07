@@ -7,10 +7,10 @@
  *   # Énoncé {options}           ouvre une question ; options : multiple | rédigée, 6 lignes | 2 pts
  *   + réponse juste / - réponse fausse
  *
- * Barèmes détaillés (syntaxe AMC), toujours en fin de ligne :
- *   # Énoncé {multiple, 2 pts, barème: haut=3}
- *   + réponse {barème: b=1}
- *   ## Titre {barème unique: b=2,m=-1; barème plusieurs: mz=3}
+ * Barèmes détaillés (docs/specs/bareme.md), toujours en fin de ligne :
+ *   # Énoncé {multiple, 2 pts, barème: retrait=3}
+ *   + réponse {barème: juste=2}
+ *   ## Titre {barème unique: juste=2, faux=-1; barème plusieurs: toutourien=3}
  */
 import { pointsLabel } from './subject.js';
 

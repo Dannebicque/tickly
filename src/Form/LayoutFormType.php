@@ -82,7 +82,7 @@ final class LayoutFormType extends AbstractType
             ->add('singleStrategy', TextType::class, [
                 'property_path' => 'scoring.singleStrategy',
                 'label' => 'Questions à une seule réponse',
-                'help' => 'Par exemple b=2,m=-1 : 2 points si juste, −1 si faux. Complète la règle ci-dessus.',
+                'help' => 'Par exemple juste=2, faux=-1 : 2 points si juste, −1 si faux. Complète la règle ci-dessus.',
                 'required' => false,
                 'empty_data' => '',
                 'attr' => ['spellcheck' => 'false', 'autocomplete' => 'off', 'class' => 'code', 'data-scoring-preview-target' => 'field', 'data-param' => 'unique'],
@@ -90,23 +90,23 @@ final class LayoutFormType extends AbstractType
             ->add('multipleStrategy', TextType::class, [
                 'property_path' => 'scoring.multipleStrategy',
                 'label' => 'Questions à plusieurs réponses',
-                'help' => 'Par exemple haut=3 ou formula="max(0,NBC-NMC)". Remplace la règle ci-dessus pour les réglages donnés.',
+                'help' => 'Par exemple retrait=3 ou formule=max(0, BONNES-MAUVAISES). Remplace la règle ci-dessus pour les réglages donnés.',
                 'required' => false,
                 'empty_data' => '',
                 'attr' => ['spellcheck' => 'false', 'autocomplete' => 'off', 'class' => 'code', 'data-scoring-preview-target' => 'field', 'data-param' => 'plusieurs'],
             ])
             ->add('finalGrade', EnumType::class, ['property_path' => 'scoring.finalGrade'] + $enum(FinalGrade::class, 'Note finale', false))
-            ->add('markMax', NumberType::class, $number('markMax', 'Note sur', 'note_max : 20 pour une note sur 20, 0 pour garder le total des points.'))
-            ->add('markStep', NumberType::class, $number('markStep', 'Arrondie au', 'note_grain : 0,25 pour le quart de point, 1 pour le point entier.'))
+            ->add('markMax', NumberType::class, $number('markMax', 'Note sur', '20 pour une note sur 20, 0 pour garder le total des points.'))
+            ->add('markStep', NumberType::class, $number('markStep', 'Arrondie au', '0,25 pour le quart de point, 1 pour le point entier.'))
             ->add('markRounding', EnumType::class, ['property_path' => 'scoring.markRounding'] + $enum(MarkRounding::class, 'Arrondi', false))
             ->add('markCeiling', CheckboxType::class, ['property_path' => 'scoring.markCeiling'] + $checkbox('Ne pas dépasser la note maximale'))
-            ->add('markFloor', NumberType::class, $number('markFloor', 'Note minimale', 'note_min : vide pour accepter une note négative.', false))
-            ->add('markNull', NumberType::class, $number('markNull', 'Note d\'une copie à 0 point', 'note_null : 0 le plus souvent.'))
-            ->add('markSufficient', NumberType::class, $number('markSufficient', 'Total qui donne la note maximale', 'SUF : par exemple 15 pour un sujet sur 18 points. Vide : le total du sujet.', false))
+            ->add('markFloor', NumberType::class, $number('markFloor', 'Note minimale', 'Vide pour accepter une note négative.', false))
+            ->add('markNull', NumberType::class, $number('markNull', 'Note d\'une copie à 0 point', '0 le plus souvent.'))
+            ->add('markSufficient', NumberType::class, $number('markSufficient', 'Total qui donne la note maximale', 'Par exemple 15 pour un sujet sur 18 points. Vide : le total du sujet.', false))
             ->add('markAllowEmpty', IntegerType::class, [
                 'property_path' => 'scoring.markAllowEmpty',
                 'label' => 'Questions sans réponse retirées du calcul',
-                'help' => 'allowempty : jusqu\'à ce nombre de questions laissées sans réponse ne comptent ni dans le total ni dans le maximum.',
+                'help' => 'Jusqu\'à ce nombre de questions laissées sans réponse ne comptent ni dans le total ni dans le maximum.',
                 'invalid_message' => 'Indiquez un nombre entier de questions.',
                 'attr' => ['min' => 0, 'max' => 100, 'inputmode' => 'numeric'],
                 'row_attr' => ['class' => 'field--narrow'],

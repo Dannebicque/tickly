@@ -177,7 +177,7 @@ final class ExamControllerTest extends WebTestCase
         self::assertSame(0, $exam->getStepsDone(), 'Sans question, la mise en page ne fait pas avancer l\'épreuve.');
     }
 
-    public function testAmcStrategiesAreSavedAndChecked(): void
+    public function testDetailedStrategiesAreSavedAndChecked(): void
     {
         $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
         $client->request('GET', '/epreuves/derivation/mise-en-page');
@@ -185,17 +185,17 @@ final class ExamControllerTest extends WebTestCase
 
         $client->submitForm('Enregistrer les réglages', ['layout_form[singleStrategy]' => 'bb=2']);
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('.field-error', 'Réglage « bb » inconnu');
+        self::assertSelectorTextContains('.field-error', 'Réglage inconnu : « bb »');
 
-        $client->submitForm('Enregistrer les réglages', ['layout_form[singleStrategy]' => 'b=2,m=-1', 'layout_form[multipleStrategy]' => 'haut=3']);
+        $client->submitForm('Enregistrer les réglages', ['layout_form[singleStrategy]' => 'juste=2, faux=-1', 'layout_form[multipleStrategy]' => 'retrait=3']);
         self::assertResponseRedirects('/epreuves/derivation/mise-en-page', 303);
         $client->followRedirect();
         // Les questions à une réponse valent désormais 2 points au lieu de 1 : l'aperçu le signale
         self::assertSelectorTextContains('#scoring-preview', 'Question 1 : 2 points d\'après son barème, 1 point dans le sujet.');
 
         $exam = $this->exam($teacher, 'derivation');
-        self::assertSame('b=2,m=-1', $exam->getScoring()->singleStrategy);
-        self::assertSame('haut=3', $exam->getScoring()->multipleStrategy);
+        self::assertSame('juste=2, faux=-1', $exam->getScoring()->singleStrategy);
+        self::assertSame('retrait=3', $exam->getScoring()->multipleStrategy);
     }
 
     public function testDetailedFinalMarkIsSaved(): void
@@ -241,25 +241,25 @@ final class ExamControllerTest extends WebTestCase
         $multiple = $crawler->filter('turbo-frame#scoring-preview table')->eq(1)->filter('tbody tr');
         self::assertSame('0', trim($multiple->eq(1)->filter('td.num')->text()));
 
-        $client->request('GET', '/epreuves/derivation/bareme/apercu', ['plusieurs' => 'formula="max(0']);
-        self::assertSelectorTextContains('#scoring-preview .alert', 'Guillemet non refermé');
+        $client->request('GET', '/epreuves/derivation/bareme/apercu', ['plusieurs' => 'formule=max(0']);
+        self::assertSelectorTextContains('#scoring-preview .alert', 'Expression illisible pour « formule »');
     }
 
     public function testQuestionScoringPreview(): void
     {
         $client = self::createLoggedInClient(withDemo: true);
-        $question = ['ty' => 'm', 'p' => 2, 's' => 'haut=3', 'a' => [['ok' => true, 's' => ''], ['ok' => false, 's' => ''], ['ok' => true, 's' => 'b=2']], 'ss' => '', 'sm' => 'mz=1'];
+        $question = ['ty' => 'm', 'p' => 2, 's' => 'juste=1, faux=-1', 'a' => [['ok' => true, 's' => ''], ['ok' => false, 's' => ''], ['ok' => true, 's' => 'juste=2']], 'ss' => '', 'sm' => 'toutourien=1'];
         $client->request('GET', '/epreuves/derivation/bareme/apercu-question', ['q' => json_encode($question)]);
 
         self::assertResponseIsSuccessful();
         $data = json_decode((string) $client->getResponse()->getContent(), true);
         self::assertIsArray($data);
-        // haut=3 (question) remplace mz=1 (section) ; la case C compte double : 1 + 1 + 2 + d (3 - 3) = 4
+        // juste/faux (question) remplacent le tout ou rien de la section ; la case C compte double : 1 + 1 + 2 = 4
         self::assertSame(4, $data['preview']['max'] ?? null);
         self::assertSame(['4 points d\'après son barème, 2 points dans le sujet.'], $data['problems']);
 
         $client->request('GET', '/epreuves/derivation/bareme/apercu-question', ['q' => json_encode(['ty' => 'u', 'p' => 1, 's' => 'zz=1', 'a' => []])]);
-        self::assertSame(['preview' => null, 'problems' => ['Réglage « zz » inconnu.']], json_decode((string) $client->getResponse()->getContent(), true), 'Question sans bonne réponse : pas d\'aperçu, mais le barème est vérifié.');
+        self::assertSame(['preview' => null, 'problems' => ['Réglage inconnu : « zz ».']], json_decode((string) $client->getResponse()->getContent(), true), 'Question sans bonne réponse : pas d\'aperçu, mais le barème est vérifié.');
 
         $client->request('GET', '/epreuves/derivation/bareme/apercu-question', ['q' => 'pas du JSON']);
         self::assertResponseStatusCodeSame(400);

@@ -13,7 +13,7 @@
                 {% for step in steps %}
                     <li><a href="#etape-{{ step.value }}">{{ step.number }}. {{ step.label }}</a></li>
                 {% endfor %}
-                <li><a href="#bareme-amc">Barème détaillé, comme dans AMC</a></li>
+                <li><a href="#bareme-detaille">Barème détaillé</a></li>
                 <li><a href="#depot-accueil">Déposer des scans depuis l'accueil</a></li>
                 <li><a href="#eleves">Listes d'élèves</a></li>
                 <li><a href="#donnees">Vos données</a></li>
@@ -50,39 +50,38 @@
                     <li><b>Mélange</b> : questions et réponses dans un ordre différent sur chaque copie, pour limiter la copie sur le voisin. Les parties et les textes communs restent d'un bloc.</li>
                     <li><b>Feuille réponse</b> : séparée (sujet d'un côté, feuille à cases de l'autre) ou cases dans le sujet.</li>
                     <li><b>Numéro d'élève</b> : de 4 à 12 chiffres, que l'élève coche en haut de sa copie.</li>
-                    <li><b>Barème</b> : pénalité pour une mauvaise réponse, règle des questions à plusieurs réponses, note sur 20 arrondie ou total des points. Pour aller plus loin, le <a href="#bareme-amc">barème détaillé</a> reprend la syntaxe d'AMC. L'aperçu montre les points obtenus selon les cases cochées.</li>
+                    <li><b>Barème</b> : pénalité pour une mauvaise réponse, règle des questions à plusieurs réponses, note sur 20 arrondie ou total des points. Pour aller plus loin, le <a href="#bareme-detaille">barème détaillé</a> reprend les notions d'AMC. L'aperçu montre les points obtenus selon les cases cochées.</li>
                 </ul>
             </section>
 
-            <section id="bareme-amc" aria-labelledby="bareme-amc-titre">
-                <h2 id="bareme-amc-titre">Barème détaillé, comme dans AMC</h2>
-                <p>Tickly calcule les points comme Auto Multiple Choice. Les règles de l'écran « Mise en page et barème » sont des barèmes AMC tout faits ; vous pouvez les compléter avec la syntaxe d'AMC, à quatre niveaux, du plus général au plus précis :</p>
+            <section id="bareme-detaille" aria-labelledby="bareme-detaille-titre">
+                <h2 id="bareme-detaille-titre">Barème détaillé</h2>
+                <p>Les règles de l'écran « Mise en page et barème » suffisent le plus souvent. Pour aller plus loin, un barème détaillé s'écrit en réglages <code>clé=valeur</code> séparés par des virgules (nombres avec un point : <code>0.5</code>), à quatre niveaux, du plus général au plus précis :</p>
                 <ol>
                     <li><b>l'épreuve</b> (Mise en page et barème, « Barème détaillé ») : un barème pour les questions à une réponse, un autre pour celles à plusieurs réponses ;</li>
                     <li><b>la section</b>, dans l'éditeur : pour les questions qui la suivent ;</li>
                     <li><b>la question</b>, dans l'éditeur ;</li>
-                    <li><b>la réponse</b>, dans l'éditeur : par exemple <code>b=1</code> pour une case qui compte moins, ou une valeur seule (<code>-2</code>) pour une réponse unique.</li>
+                    <li><b>la réponse</b>, dans l'éditeur : <code>points=-2</code> pour une réponse unique, <code>juste=2</code> ou <code>faux=0</code> pour une case d'une question à plusieurs réponses.</li>
                 </ol>
-                <p>Un niveau précise le précédent : seuls les réglages qu'il donne changent. S'il donne <code>b</code>, <code>m</code>, <code>haut</code>, <code>mz</code> ou <code>formula</code>, il remplace la méthode des niveaux plus généraux (« tout ou rien », par exemple) ; avec <code>haut</code>, <code>mz</code> ou <code>formula</code>, il repart des valeurs d'AMC (<code>b=1,m=0</code>). Une question vaut les points d'une copie parfaite (ou <code>MAX</code>) : si ce n'est pas le nombre de points saisi dans l'éditeur, l'aperçu le signale.</p>
+                <p>Un niveau précise le précédent : seuls les réglages qu'il donne changent. S'il donne <code>toutourien</code>, <code>retrait</code> ou <code>formule</code>, ou bien <code>juste</code> ou <code>faux</code> seuls, il remplace la méthode des niveaux plus généraux. Une question vaut les points d'une copie parfaite (ou <code>max</code>) : si ce n'est pas le nombre de points saisi dans l'éditeur, l'aperçu le signale.</p>
                 <table>
                     <caption class="sr-only">Réglages du barème</caption>
                     <thead><tr><th scope="col">Réglage</th><th scope="col">Effet</th></tr></thead>
                     <tbody>
-                        <tr><th scope="row"><code>b</code>, <code>m</code></th><td>Une réponse : points si juste, si fausse. Plusieurs réponses : points par case juste (cochée à raison ou laissée vide à raison), par case fausse.</td></tr>
-                        <tr><th scope="row"><code>v</code></th><td>Points si aucune case n'est cochée.</td></tr>
-                        <tr><th scope="row"><code>e</code></th><td>Points d'une réponse incohérente : plusieurs cases à une question à réponse unique.</td></tr>
-                        <tr><th scope="row"><code>d</code>, <code>p</code>, <code>P</code></th><td>Plusieurs réponses : décalage ajouté, plancher, plafond.</td></tr>
-                        <tr><th scope="row"><code>haut=n</code></th><td>Plusieurs réponses : n points si tout est juste, un de moins par case fausse, plancher à 0.</td></tr>
-                        <tr><th scope="row"><code>mz=n</code></th><td>n points si tout est juste, 0 sinon.</td></tr>
-                        <tr><th scope="row"><code>MAX</code></th><td>Points maximum de la question, s'ils diffèrent d'une copie parfaite.</td></tr>
-                        <tr><th scope="row"><code>formula</code></th><td>Calcul direct, par exemple <code>formula="max(0,NBC-NMC)"</code>. Variables : <code>N</code> réponses, <code>NB</code> justes, <code>NM</code> fausses, <code>NBC</code> justes cochées, <code>NMC</code> fausses cochées. Opérations : <code>+ - * / % **</code>, comparaisons, <code>a ? b : c</code>, <code>min</code>, <code>max</code>, <code>int</code>, <code>abs</code>.</td></tr>
-                        <tr><th scope="row"><code>auto</code></th><td>Une réponse : la réponse cochée vaut son numéro (sondage, question indicative).</td></tr>
-                        <tr><th scope="row"><code>set.X</code>, <code>default.X</code>, <code>requires.X</code>, <code>setglobal.X</code></th><td>Variables, comme dans AMC (<code>INVALID</code> rend la réponse incohérente).</td></tr>
-                        <tr><th scope="row"><code>force</code>, <code>bforce</code>, <code>mforce</code></th><td>Points imposés à toute la question.</td></tr>
+                        <tr><th scope="row"><code>juste</code>, <code>faux</code></th><td>Une réponse : points si la case cochée est juste, si elle est fausse. Plusieurs réponses : points par case bien traitée (cochée à raison ou laissée vide à raison), par erreur.</td></tr>
+                        <tr><th scope="row"><code>vide</code></th><td>Points si aucune case n'est cochée.</td></tr>
+                        <tr><th scope="row"><code>incoherent</code></th><td>Une réponse : points si plusieurs cases sont cochées.</td></tr>
+                        <tr><th scope="row"><code>toutourien=n</code></th><td>n points si toutes les cases sont bien traitées, 0 sinon.</td></tr>
+                        <tr><th scope="row"><code>retrait=n</code>, <code>parerreur</code></th><td>On part de n points et on retire <code>parerreur</code> (1 par défaut) par erreur, sans descendre sous 0.</td></tr>
+                        <tr><th scope="row"><code>formule</code></th><td>Calcul direct, par exemple <code>formule=max(0, BONNES-MAUVAISES)</code>.</td></tr>
+                        <tr><th scope="row"><code>decalage</code>, <code>plancher</code>, <code>plafond</code></th><td>Ajouté au résultat, puis minimum et maximum des points de la question.</td></tr>
+                        <tr><th scope="row"><code>max</code></th><td>Points maximum de la question, s'ils diffèrent d'une copie parfaite.</td></tr>
                     </tbody>
                 </table>
-                <p>La <b>note finale</b> peut aussi se régler comme dans AMC (« Réglée en détail ») : note sur (<code>note_max</code>, 0 pour le total des points), grain et sens de l'arrondi, plafond à la note maximale, note minimale, note d'une copie à 0 point, total qui donne la note maximale (<code>SUF</code>) et nombre de questions sans réponse retirées du calcul (<code>allowempty</code>).</p>
-                <p>Exemples : <code>b=2,m=-1</code> ; <code>haut=3</code> ; <code>b=1,m=-0.5,p=0</code> ; <code>formula="NMC==0 ? NBC/NB*2 : 0"</code>.</p>
+                <p>Toutes les valeurs peuvent être des calculs. Variables : <code>CASES</code> réponses proposées, <code>ATTENDUES</code> réponses justes, <code>COCHEES</code> cases cochées, <code>BONNES</code> justes cochées, <code>MAUVAISES</code> fausses cochées, <code>OUBLIEES</code> justes oubliées, <code>ERREURS</code> (mauvaises et oubliées), <code>POINTS</code> points de la question, <code>UNIQUE</code> (1 pour une question à réponse unique). Opérations : <code>+ - * / % ^</code>, comparaisons, <code>a ? b : c</code>, <code>min</code>, <code>max</code>, <code>abs</code>, <code>ent</code> (partie entière), <code>arrondi</code>.</p>
+                <p>La <b>note finale</b> peut aussi se régler en détail : note sur (0 pour le total des points), grain et sens de l'arrondi, plafond à la note maximale, note minimale, note d'une copie à 0 point, total qui suffit pour la note maximale et nombre de questions sans réponse retirées du calcul.</p>
+                <p>Exemples : <code>juste=2, faux=-1</code> ; <code>retrait=3</code> ; <code>juste=1, faux=-0.5, plancher=0</code> ; <code>formule=MAUVAISES==0 ? BONNES/ATTENDUES*2 : 0</code>.</p>
+                <p>Vous venez d'Auto Multiple Choice ? Les notions sont les mêmes (<code>b</code> → <code>juste</code>, <code>m</code> → <code>faux</code>, <code>v</code> → <code>vide</code>, <code>e</code> → <code>incoherent</code>, <code>mz</code> → <code>toutourien</code>, <code>haut</code> → <code>retrait</code>, <code>formula</code> → <code>formule</code>, <code>d</code>, <code>p</code>, <code>P</code>, <code>MAX</code> → <code>decalage</code>, <code>plancher</code>, <code>plafond</code>, <code>max</code>), et l'import AMC-TXT traduit les barèmes. Les variables propres à l'enseignant (<code>set</code>, <code>setglobal</code>…), les points imposés (<code>force</code>) et <code>auto</code> ne sont pas repris.</p>
             </section>
 
             <section id="etape-impression" aria-labelledby="etape-impression-titre">
