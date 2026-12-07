@@ -73,4 +73,17 @@ final class TicklyTextTest extends TestCase
         self::assertSame(array_column($subject, 'k'), array_column($back, 'k'));
         self::assertSame(array_column($subject, 'e'), array_values(array_filter(array_column($back, 'e'))));
     }
+
+    public function testAmcStrategiesRoundTrip(): void
+    {
+        $text = "## Partie B {barème unique: b=2,m=-1; barème plusieurs: mz=3}\n\n# Intervalles ? {multiple, 2 pts, barème: formula=\"max(0,NBC-NMC)\"}\n+ A {barème: b=1}\n- B";
+        $format = new TicklyText();
+        $items = $format->parse($text)->items;
+
+        self::assertSame(['k' => 'sec', 't' => 'Partie B', 'ss' => 'b=2,m=-1', 'sm' => 'mz=3'], $items[0]);
+        self::assertSame('formula="max(0,NBC-NMC)"', $items[1]['s'] ?? null);
+        self::assertSame(2.0, $items[1]['p']);
+        self::assertSame([['t' => 'A', 'ok' => true, 's' => 'b=1'], ['t' => 'B', 'ok' => false]], $items[1]['a']);
+        self::assertSame($text, $format->serialize($items));
+    }
 }

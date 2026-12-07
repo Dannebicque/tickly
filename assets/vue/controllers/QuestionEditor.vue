@@ -92,6 +92,9 @@ const props = defineProps({
     /** Adresse d'enregistrement (PUT JSON) ; sans elle, l'éditeur ne sauvegarde pas (design system). */
     saveUrl: { type: String, default: '' },
     csrfToken: { type: String, default: '' },
+    /** Aperçu du barème d'une question (GET JSON) ; sans elle, pas d'aperçu (design system). */
+    scoringPreviewUrl: { type: String, default: '' },
+    helpUrl: { type: String, default: '/aide#bareme-amc' },
 });
 
 const SAVE_LABELS = { saved: 'Enregistré', pending: 'Modifications en attente', saving: 'Enregistrement…', error: 'Non enregistré' };
@@ -118,6 +121,8 @@ const TABS = [
 
 const editor = createEditorStore(props.subject, { onChange: (items) => autosave.schedule(items) });
 provide(EDITOR_KEY, editor);
+provide('scoringPreviewUrl', props.scoringPreviewUrl);
+provide('helpUrl', props.helpUrl);
 
 const mode = ref('form');
 const tabRefs = {};

@@ -3,3 +3,14 @@
 .scoring-preview + .scoring-preview { margin-top: var(--space-6); }
 .scoring-preview h3 { font-size: var(--text-base); margin: 0 0 4px; }
 .scoring-preview .hint { margin: 0 0 8px; }
+
+/* Éditeur : barème détaillé d'une question ou d'une section */
+.scoring-details { margin-top: var(--space-4); }
+.scoring-details fieldset { margin-top: var(--space-2); }
+.scoring-details__answer { display: grid; grid-template-columns: minmax(9rem, auto) 1fr; gap: 4px 12px; align-items: center; margin-bottom: 8px; }
+.scoring-details__answer label { font-weight: 500; }
+.scoring-details__preview { margin-top: var(--space-4); }
+.scoring-details__preview h3 { font-size: var(--text-base); margin: 0 0 6px; }
+@media (max-width: 560px) {
+  .scoring-details__answer { grid-template-columns: 1fr; }
+}

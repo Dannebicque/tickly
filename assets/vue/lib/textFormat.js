@@ -6,8 +6,34 @@
  *   <<<                          ferme le texte commun
  *   # Énoncé {options}           ouvre une question ; options : multiple | rédigée, 6 lignes | 2 pts
  *   + réponse juste / - réponse fausse
+ *
+ * Barèmes détaillés (syntaxe AMC), toujours en fin de ligne :
+ *   # Énoncé {multiple, 2 pts, barème: haut=3}
+ *   + réponse {barème: b=1}
+ *   ## Titre {barème unique: b=2,m=-1; barème plusieurs: mz=3}
  */
 import { pointsLabel } from './subject.js';
+
+const SECTION_SCORING = /\s*\{\s*(barème\s+(?:unique|plusieurs)\s*:[^}]*)\}\s*$/u;
+const ANSWER_SCORING = /\s*\{\s*barème\s*:\s*([^}]*)\}\s*$/u;
+const OPTION_SCORING = /(?:^|,)\s*barème\s*:\s*(.*)$/u;
+
+/** « barème unique: …; barème plusieurs: … » → { ss, sm } */
+export function parseSectionScoring(text) {
+    const out = {};
+    for (const part of text.split(';')) {
+        const m = /barème\s+(unique|plusieurs)\s*:\s*(.*)$/u.exec(part.trim());
+        if (m && m[2].trim()) out[m[1] === 'unique' ? 'ss' : 'sm'] = m[2].trim();
+    }
+    return out;
+}
+
+function sectionScoringText(x) {
+    const parts = [];
+    if (x.ss) parts.push(`barème unique: ${x.ss}`);
+    if (x.sm) parts.push(`barème plusieurs: ${x.sm}`);
+    return parts.length ? ` {${parts.join('; ')}}` : '';
+}
 
 export function toText(items) {
     const out = [];
@@ -18,13 +44,14 @@ export function toText(items) {
             inGroup = false;
         }
         if (x.k === 'sec') {
-            out.push(`## ${x.t}`);
+            out.push(`## ${x.t}${sectionScoringText(x)}`);
         } else if (x.k === 'grp') {
             out.push(`>>> ${x.t}${x.x ? `\n${x.x}` : ''}`);
             inGroup = true;
         } else {
-            const opts = (x.ty === 'm' ? 'multiple, ' : x.ty === 'o' ? `rédigée, ${x.l || 5} lignes, ` : '') + pointsLabel(x.p);
-            const answers = x.ty === 'o' ? '' : `\n${x.a.map((a) => `${a.ok ? '+' : '-'} ${a.t}`).join('\n')}`;
+            const opts = (x.ty === 'm' ? 'multiple, ' : x.ty === 'o' ? `rédigée, ${x.l || 5} lignes, ` : '') + pointsLabel(x.p)
+                + (x.ty !== 'o' && x.s ? `, barème: ${x.s}` : '');
+            const answers = x.ty === 'o' ? '' : `\n${x.a.map((a) => `${a.ok ? '+' : '-'} ${a.t}${a.s ? ` {barème: ${a.s}}` : ''}`).join('\n')}`;
             out.push(`# ${x.e} {${opts}}${answers}`);
         }
     });
@@ -41,7 +68,11 @@ export function parseText(text) {
     for (const raw of text.split('\n')) {
         const line = raw.trim();
         if (line.startsWith('## ')) {
-            out.push({ k: 'sec', t: line.slice(3).trim() });
+            let title = line.slice(3).trim();
+            const m = SECTION_SCORING.exec(title);
+            const scoring = m ? parseSectionScoring(m[1]) : {};
+            if (m) title = title.slice(0, m.index).trim();
+            out.push({ k: 'sec', t: title, ...scoring });
             question = null;
             group = null;
             inGroup = false;
@@ -62,6 +93,8 @@ export function parseText(text) {
                 opts = m[1];
                 statement = statement.slice(0, m.index).trim();
             }
+            const scoring = OPTION_SCORING.exec(opts);
+            if (scoring) opts = opts.slice(0, scoring.index);
             const pts = /([\d.,]+)\s*pt/.exec(opts);
             const lines = /(\d+)\s*ligne/.exec(opts);
             question = {
@@ -73,10 +106,14 @@ export function parseText(text) {
                 g: inGroup,
                 a: [],
             };
+            if (scoring && scoring[1].trim()) question.s = scoring[1].trim();
             out.push(question);
             group = null;
         } else if (question && question.ty !== 'o' && /^[+\-−]\s?/.test(line)) {
-            question.a.push({ t: line.replace(/^[+\-−]\s?/, ''), ok: line[0] === '+' });
+            let answerText = line.replace(/^[+\-−]\s?/, '');
+            const m = ANSWER_SCORING.exec(answerText);
+            if (m) answerText = answerText.slice(0, m.index).trimEnd();
+            question.a.push({ t: answerText, ok: line[0] === '+', ...(m && m[1].trim() ? { s: m[1].trim() } : {}) });
         } else if (line) {
             if (question && !question.a.length) question.e += ` ${line}`;
             else if (group) group.x += (group.x ? ' ' : '') + line;
