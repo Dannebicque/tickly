@@ -7,6 +7,7 @@ namespace App\Grading;
 use App\Entity\Exam;
 use App\Entity\ScanPage;
 use App\Exam\FinalGrade;
+use App\Grading\Amc\AmcScorer;
 use App\Identification\ExamIdentifier;
 use App\Identification\IdentityMode;
 use App\Print\CopyBuilder;
@@ -102,9 +103,10 @@ final readonly class ExamGrades
     {
         $marks = CopyMarks::of($pages);
         $scores = array_fill(0, \count($exam->getQuestions()), new QuestionScore(0.0, QuestionScore::BLANK));
+        $scorer = new AmcScorer();
         foreach (CopyBuilder::answerKey($exam, $copy) as $number => $key) {
             $mark = $marks[$number] ?? ['answers' => [], 'grades' => [], 'doubtful' => false];
-            $scores[$key['index'] - 1] = Grader::score($key['question'], $key['order'], $mark['answers'], $mark['grades'], $mark['doubtful'], $exam->getScoring());
+            $scores[$key['index'] - 1] = Grader::score($key['question'], $key['order'], $mark['answers'], $mark['grades'], $mark['doubtful'], $exam->getScoring(), $scorer);
         }
 
         return $scores;

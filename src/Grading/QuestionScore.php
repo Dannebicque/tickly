@@ -15,6 +15,8 @@ final readonly class QuestionScore
     public const string AMBIGUOUS = 'ambiguous';
     /** Question rédigée sans note cochée par l'enseignant. */
     public const string UNGRADED = 'ungraded';
+    /** Barème impossible à calculer pour cette copie (division par zéro…) : 0 en attendant une correction. */
+    public const string SCORING_ERROR = 'scoring-error';
 
     public function __construct(
         public float $points,
