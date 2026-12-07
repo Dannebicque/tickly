@@ -8,6 +8,7 @@ use App\Entity\Exam;
 use App\Entity\ExamSettings;
 use App\Exam\AnswerSheet;
 use App\Exam\FinalGrade;
+use App\Exam\MarkRounding;
 use App\Exam\MultipleChoiceRule;
 use App\Exam\PaperTemplate;
 use Symfony\Component\Form\AbstractType;
@@ -15,6 +16,7 @@ use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
+use Symfony\Component\Form\Extension\Core\Type\NumberType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -35,7 +37,18 @@ final class LayoutFormType extends AbstractType
             'class' => $class,
             'label' => $label,
             'expanded' => $expanded,
-            'choice_label' => static fn (AnswerSheet|PaperTemplate|MultipleChoiceRule|FinalGrade $c): string => $c->label(),
+            'choice_label' => static fn (AnswerSheet|PaperTemplate|MultipleChoiceRule|FinalGrade|MarkRounding $c): string => $c->label(),
+        ];
+
+        $number = static fn (string $property, string $label, string $help, bool $required = true): array => [
+            'property_path' => 'scoring.'.$property,
+            'label' => $label,
+            'help' => $help,
+            'required' => $required,
+            'html5' => false,
+            'invalid_message' => 'Indiquez un nombre, par exemple 0,25.',
+            'attr' => ['inputmode' => 'decimal'],
+            'row_attr' => ['class' => 'field--narrow'],
         ];
 
         $builder
@@ -83,6 +96,21 @@ final class LayoutFormType extends AbstractType
                 'attr' => ['spellcheck' => 'false', 'autocomplete' => 'off', 'class' => 'code', 'data-scoring-preview-target' => 'field', 'data-param' => 'plusieurs'],
             ])
             ->add('finalGrade', EnumType::class, ['property_path' => 'scoring.finalGrade'] + $enum(FinalGrade::class, 'Note finale', false))
+            ->add('markMax', NumberType::class, $number('markMax', 'Note sur', 'note_max : 20 pour une note sur 20, 0 pour garder le total des points.'))
+            ->add('markStep', NumberType::class, $number('markStep', 'Arrondie au', 'note_grain : 0,25 pour le quart de point, 1 pour le point entier.'))
+            ->add('markRounding', EnumType::class, ['property_path' => 'scoring.markRounding'] + $enum(MarkRounding::class, 'Arrondi', false))
+            ->add('markCeiling', CheckboxType::class, ['property_path' => 'scoring.markCeiling'] + $checkbox('Ne pas dépasser la note maximale'))
+            ->add('markFloor', NumberType::class, $number('markFloor', 'Note minimale', 'note_min : vide pour accepter une note négative.', false))
+            ->add('markNull', NumberType::class, $number('markNull', 'Note d\'une copie à 0 point', 'note_null : 0 le plus souvent.'))
+            ->add('markSufficient', NumberType::class, $number('markSufficient', 'Total qui donne la note maximale', 'SUF : par exemple 15 pour un sujet sur 18 points. Vide : le total du sujet.', false))
+            ->add('markAllowEmpty', IntegerType::class, [
+                'property_path' => 'scoring.markAllowEmpty',
+                'label' => 'Questions sans réponse retirées du calcul',
+                'help' => 'allowempty : jusqu\'à ce nombre de questions laissées sans réponse ne comptent ni dans le total ni dans le maximum.',
+                'invalid_message' => 'Indiquez un nombre entier de questions.',
+                'attr' => ['min' => 0, 'max' => 100, 'inputmode' => 'numeric'],
+                'row_attr' => ['class' => 'field--narrow'],
+            ])
         ;
     }
 

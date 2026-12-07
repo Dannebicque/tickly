@@ -8,6 +8,7 @@ use App\Entity\Exam;
 use App\Entity\User;
 use App\Exam\ExamStep;
 use App\Exam\FinalGrade;
+use App\Exam\MarkRounding;
 use App\Exam\MultipleChoiceRule;
 use App\Exam\PaperTemplate;
 use App\Repository\ExamRepository;
@@ -195,6 +196,36 @@ final class ExamControllerTest extends WebTestCase
         $exam = $this->exam($teacher, 'derivation');
         self::assertSame('b=2,m=-1', $exam->getScoring()->singleStrategy);
         self::assertSame('haut=3', $exam->getScoring()->multipleStrategy);
+    }
+
+    public function testDetailedFinalMarkIsSaved(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
+        $client->request('GET', '/epreuves/derivation/mise-en-page');
+        $client->submitForm('Enregistrer les réglages', [
+            'layout_form[finalGrade]' => 'amc',
+            'layout_form[markMax]' => '10',
+            'layout_form[markStep]' => '0,5',
+            'layout_form[markRounding]' => 's',
+            'layout_form[markFloor]' => '',
+            'layout_form[markSufficient]' => '8',
+            'layout_form[markAllowEmpty]' => '1',
+        ]);
+        self::assertResponseRedirects('/epreuves/derivation/mise-en-page', 303);
+
+        $scoring = $this->exam($teacher, 'derivation')->getScoring();
+        self::assertSame(FinalGrade::Detailed, $scoring->finalGrade);
+        self::assertSame(10.0, $scoring->markMax);
+        self::assertSame(0.5, $scoring->markStep);
+        self::assertSame(MarkRounding::Up, $scoring->markRounding);
+        self::assertNull($scoring->markFloor);
+        self::assertSame(8.0, $scoring->markSufficient);
+        self::assertSame(1, $scoring->markAllowEmpty);
+
+        $client->request('GET', '/epreuves/derivation/mise-en-page');
+        $client->submitForm('Enregistrer les réglages', ['layout_form[markStep]' => 'beaucoup']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field-error', 'Indiquez un nombre');
     }
 
     public function testScoringPreviewUsesUnsavedSettings(): void

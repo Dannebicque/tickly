@@ -36,7 +36,7 @@ final class Grader
         $points = $question->getPoints();
         if (QuestionType::Open === $question->getType()) {
             if ([] === $grades) {
-                return new QuestionScore(0.0, QuestionScore::UNGRADED);
+                return new QuestionScore(0.0, QuestionScore::UNGRADED, true);
             }
 
             // Deux notes cochées : la plus haute, signalée
@@ -65,6 +65,6 @@ final class Grader
             default => $issue,
         };
 
-        return new QuestionScore(round($result->points, 4) + 0.0, $issue);
+        return new QuestionScore(round($result->points, 4) + 0.0, $issue, AmcScore::BLANK === $result->why);
     }
 }

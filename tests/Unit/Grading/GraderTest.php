@@ -10,8 +10,8 @@ use App\Entity\Scoring;
 use App\Exam\FinalGrade;
 use App\Exam\MultipleChoiceRule;
 use App\Exam\QuestionType;
-use App\Grading\ExamGrades;
 use App\Grading\Grader;
+use App\Grading\MarkRule;
 use App\Grading\QuestionScore;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -37,7 +37,7 @@ final class GraderTest extends TestCase
 
         self::assertEquals(new QuestionScore(1.0), Grader::score($question, [1, 0, 2], [0], [], false, $scoring));
         self::assertEquals(new QuestionScore(0.0), Grader::score($question, [1, 0, 2], [1], [], false, $scoring));
-        self::assertEquals(new QuestionScore(0.0, QuestionScore::BLANK), Grader::score($question, [1, 0, 2], [], [], false, $scoring));
+        self::assertEquals(new QuestionScore(0.0, QuestionScore::BLANK, true), Grader::score($question, [1, 0, 2], [], [], false, $scoring));
         self::assertEquals(new QuestionScore(0.0, QuestionScore::AMBIGUOUS), Grader::score($question, [1, 0, 2], [0, 1], [], false, $scoring));
 
         $scoring->singleWrongPenalty = 0.5;
@@ -80,7 +80,7 @@ final class GraderTest extends TestCase
         $scoring = new Scoring();
 
         self::assertEquals(new QuestionScore(2.5), Grader::score($question, [], [], [2.5], false, $scoring));
-        self::assertEquals(new QuestionScore(0.0, QuestionScore::UNGRADED), Grader::score($question, [], [], [], false, $scoring));
+        self::assertEquals(new QuestionScore(0.0, QuestionScore::UNGRADED, true), Grader::score($question, [], [], [], false, $scoring));
         self::assertEquals(new QuestionScore(2.0, QuestionScore::AMBIGUOUS), Grader::score($question, [], [], [1.0, 2.0], false, $scoring));
     }
 
@@ -93,8 +93,14 @@ final class GraderTest extends TestCase
 
     public function testFinalGradeRounding(): void
     {
-        self::assertSame(13.25, ExamGrades::finalGrade(5.95, 9, FinalGrade::OutOf20Quarter));
-        self::assertSame(13.0, ExamGrades::finalGrade(5.95, 9, FinalGrade::OutOf20Half));
-        self::assertSame(5.95, ExamGrades::finalGrade(5.95, 9, FinalGrade::RawPoints));
+        $rule = static function (FinalGrade $grade): MarkRule {
+            $scoring = new Scoring();
+            $scoring->finalGrade = $grade;
+
+            return MarkRule::of($scoring);
+        };
+        self::assertSame(13.25, $rule(FinalGrade::OutOf20Quarter)->mark(5.95, 9));
+        self::assertSame(13.0, $rule(FinalGrade::OutOf20Half)->mark(5.95, 9));
+        self::assertSame(5.95, $rule(FinalGrade::RawPoints)->mark(5.95, 9));
     }
 }

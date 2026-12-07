@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Exam\FinalGrade;
+use App\Exam\MarkRounding;
 use App\Exam\MultipleChoiceRule;
 use App\Validator\AmcStrategy;
 use Doctrine\DBAL\Types\Types;
@@ -43,4 +44,41 @@ class Scoring
 
     #[ORM\Column(length: 20, enumType: FinalGrade::class, options: ['default' => '20-quarter'])]
     public FinalGrade $finalGrade = FinalGrade::OutOf20Quarter;
+
+    // Note finale réglée en détail (FinalGrade::Detailed), avec les réglages d'AMC-note
+
+    /** Note maximale (note_max) ; 0 : la note est le total des points. */
+    #[ORM\Column(options: ['default' => 20])]
+    #[Assert\Range(notInRangeMessage: 'La note maximale doit être comprise entre {{ min }} et {{ max }}.', min: 0, max: 1000)]
+    public float $markMax = 20.0;
+
+    /** Grain de l'arrondi (note_grain) : 0,25 pour arrondir au quart de point. */
+    #[ORM\Column(options: ['default' => 0.25])]
+    #[Assert\Range(notInRangeMessage: 'Le grain doit être compris entre {{ min }} et {{ max }}.', min: 0.001, max: 100)]
+    public float $markStep = 0.25;
+
+    #[ORM\Column(length: 1, enumType: MarkRounding::class, options: ['default' => 'n'])]
+    public MarkRounding $markRounding = MarkRounding::Nearest;
+
+    /** La note ne dépasse pas la note maximale (note_max_plafond). */
+    #[ORM\Column(options: ['default' => true])]
+    public bool $markCeiling = true;
+
+    /** Note minimale (note_min) ; null : pas de plancher. */
+    #[ORM\Column(nullable: true, options: ['default' => 0])]
+    public ?float $markFloor = 0.0;
+
+    /** Note d'une copie à 0 point (note_null). */
+    #[ORM\Column(options: ['default' => 0])]
+    public float $markNull = 0.0;
+
+    /** Total de points qui suffit pour la note maximale (SUF) ; null : le total du sujet. */
+    #[ORM\Column(nullable: true)]
+    #[Assert\Positive(message: 'Le total qui donne la note maximale doit être positif.')]
+    public ?float $markSufficient = null;
+
+    /** Nombre de questions laissées sans réponse retirées du calcul (allowempty). */
+    #[ORM\Column(type: Types::SMALLINT, options: ['default' => 0])]
+    #[Assert\Range(notInRangeMessage: 'Indiquez entre {{ min }} et {{ max }} questions.', min: 0, max: 100)]
+    public int $markAllowEmpty = 0;
 }
