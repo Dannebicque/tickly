@@ -16,7 +16,7 @@ import { chromium } from 'playwright';
 const BASE_URL = process.env.BASE_URL ?? 'http://127.0.0.1:6600';
 const EMAIL = process.env.A11Y_EMAIL ?? 'demo@tickly.test';
 const PASSWORD = process.env.A11Y_PASSWORD ?? 'demonstration-tickly';
-const PUBLIC_PAGES = ['/aide', '/connexion', '/inscription', '/inscription?erreurs=1', '/mot-de-passe-oublie', '/mot-de-passe-oublie?erreurs=1', '/mot-de-passe/nouveau', '/verifier-adresse/1'];
+const PUBLIC_PAGES = ['/', '/aide', '/connexion', '/inscription', '/inscription?erreurs=1', '/mot-de-passe-oublie', '/mot-de-passe-oublie?erreurs=1', '/mot-de-passe/nouveau', '/verifier-adresse/1'];
 const STEPS = ['questions', 'mise-en-page', 'impression', 'scans', 'verification', 'identification', 'notes'];
 const PAGES = [
     '/epreuves',

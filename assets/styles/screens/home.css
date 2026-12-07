@@ -1,0 +1,36 @@
+/* Page vitrine (accueil sans compte) */
+.hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--space-6); align-items: center; padding: var(--space-5) 0 var(--space-6); }
+.hero__kicker { font-weight: 700; color: var(--color-accent); margin: 0 0 8px; }
+.hero h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.1; margin: 0 0 16px; }
+.hero__lead { font-size: var(--text-lg); color: var(--color-muted); line-height: 1.55; margin: 0 0 20px; max-width: 60ch; }
+.hero__actions { margin-bottom: 10px; }
+.hero__art { display: grid; place-items: center; }
+.hero__paper { width: min(100%, 420px); transform: rotate(-1.5deg); padding: 34px 36px; }
+.hero__tick { color: var(--paper-correction); font: 800 16px var(--font-sans); }
+
+.home-section { padding: var(--space-6) 0; border-top: 1px solid var(--color-line); }
+.home-section > h2 { margin: 0 0 16px; font-size: var(--text-xl, 1.6rem); }
+
+.home-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-5); }
+.home-steps h3 { margin: 10px 0 6px; line-height: 1.3; }
+.home-steps p { margin: 0; color: var(--color-muted); line-height: 1.55; }
+.home-steps__num { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--color-accent); color: var(--color-on-accent); font-weight: 800; }
+
+.home-features, .home-plans { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.home-features h3, .home-plans h3 { margin: 0 0 8px; line-height: 1.3; }
+.home-features p { margin: 0; line-height: 1.55; }
+.home-plans > li { display: flex; flex-direction: column; gap: 10px; }
+.home-plans ul { margin: 0; padding-left: 20px; line-height: 1.6; flex: 1; }
+.home-plans .btn { align-self: flex-start; }
+.home-plans__price { font-size: var(--text-lg); font-weight: 800; margin: 0; }
+.home-open p { max-width: 70ch; line-height: 1.6; }
+
+@media (max-width: 960px) {
+  .hero { grid-template-columns: 1fr; }
+  .home-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-features, .home-plans { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .home-steps { grid-template-columns: 1fr; }
+  .hero__paper { transform: none; }
+}
