@@ -14,8 +14,8 @@ use Symfony\Component\Process\Exception\ProcessFailedException;
 /**
  * Génère les copies d'une épreuve avec Typst et garde le PDF obtenu.
  *
- * La génération est synchrone pour l'instant : quelques secondes pour une classe.
- * Elle passera par Messenger quand les gros volumes (plusieurs centaines de copies) l'exigeront.
+ * La génération des copies et du corrigé se fait en tâche de fond (PrintJobs, GeneratePrintDocumentHandler) :
+ * plusieurs centaines de copies dépassent le temps d'une requête. Seule la copie n° 1 d'exemple reste immédiate.
  */
 final readonly class CopyGenerator
 {
@@ -64,6 +64,35 @@ final readonly class CopyGenerator
     }
 
     /**
+     * Prépare et garde le corrigé des copies générées. Il est refait quand une bonne réponse change
+     * (permis après la génération) : son empreinte suit les données du corrigé.
+     */
+    public function storeAnswerKey(Exam $exam): void
+    {
+        $data = $this->answerKeys->build($exam);
+        $filesystem = new Filesystem();
+        $filesystem->dumpFile($this->answerKeyPath($exam), $this->renderer->renderWithData('corrige.typ', $data, $this->images->typstFiles($exam)));
+        $filesystem->dumpFile($this->answerKeyPath($exam).'.sha1', $this->fingerprint($exam, $data));
+    }
+
+    /** Chemin du corrigé gardé, s'il correspond aux copies générées et au corrigé actuel. */
+    public function storedAnswerKey(Exam $exam): ?string
+    {
+        $path = $this->answerKeyPath($exam);
+        if (null === $this->storedPdf($exam) || !is_file($path) || !is_file($path.'.sha1')) {
+            return null;
+        }
+
+        return file_get_contents($path.'.sha1') === $this->fingerprint($exam, $this->answerKeys->build($exam)) ? $path : null;
+    }
+
+    /** @param array<string, mixed> $data */
+    private function fingerprint(Exam $exam, array $data): string
+    {
+        return sha1(($exam->getCopiesGeneratedAt()?->format(\DATE_ATOM) ?? '').json_encode($data, \JSON_THROW_ON_ERROR));
+    }
+
+    /**
      * Les QR codes sont préparés pour un nombre de pages par copie : si une copie est plus
      * longue, Typst s'arrête sur « tickly:qr-pages » et on recommence avec davantage.
      *
@@ -105,14 +134,19 @@ final readonly class CopyGenerator
     public function discard(Exam $exam): void
     {
         if ($exam->markCopiesOutdated()) {
-            (new Filesystem())->remove([$this->path($exam), $this->layoutPath($exam)]);
+            $this->remove($exam);
         }
     }
 
     /** L'épreuve ou le compte est supprimé : les copies générées partent aussi. */
     public function remove(Exam $exam): void
     {
-        (new Filesystem())->remove([$this->path($exam), $this->layoutPath($exam)]);
+        (new Filesystem())->remove([$this->path($exam), $this->layoutPath($exam), $this->answerKeyPath($exam), $this->answerKeyPath($exam).'.sha1']);
+    }
+
+    private function answerKeyPath(Exam $exam): string
+    {
+        return \sprintf('%s/%d.corrige.pdf', $this->storageDir, $exam->getId() ?? 0);
     }
 
     private function layoutPath(Exam $exam): string

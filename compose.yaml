@@ -23,7 +23,7 @@ services:
         condition: service_healthy
     tty: true
 
-  # Tâches de fond : lecture des scans (Messenger) et, chaque nuit, conservation des scans
+  # Tâches de fond : génération des copies et du corrigé, lecture des scans (Messenger) et, chaque nuit, conservation des scans
   # (planificateur « retention »), même image que php
   worker:
     build:

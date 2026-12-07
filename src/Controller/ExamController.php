@@ -41,6 +41,8 @@ use App\Identification\IdentityMode;
 use App\Print\CopyBuilder;
 use App\Print\CopyGenerator;
 use App\Print\CopyLayout;
+use App\Print\PrintJobKind;
+use App\Print\PrintJobs;
 use App\Repository\ExamRepository;
 use App\Repository\ScanDepositRepository;
 use App\Repository\ScanFileRepository;
@@ -87,6 +89,7 @@ final class ExamController extends AbstractController
         private readonly ExamIdentifier $identifier,
         private readonly ExamLock $lock,
         private readonly ExamImages $images,
+        private readonly PrintJobs $printJobs,
     ) {
     }
 
@@ -185,6 +188,8 @@ final class ExamController extends AbstractController
             $this->addFlash('warn', 'La demande a expiré. Recommencez le déverrouillage.');
         } elseif (!$this->lock->isLocked($exam)) {
             $this->addFlash('ok', 'Le sujet n\'est pas verrouillé : vous pouvez le modifier.');
+        } elseif ($this->lock->isGenerating($exam)) {
+            $this->addFlash('warn', 'Les copies sont en cours de génération : attendez la fin, à l\'étape Impression, avant de déverrouiller.');
         } elseif (!$this->lock->canUnlock($exam)) {
             $this->addFlash('warn', 'Des scans sont déposés pour cette épreuve : supprimez-les à l\'étape Scans avant de déverrouiller, ou dupliquez l\'épreuve.');
         } elseif ('1' !== $request->request->getString('understood')) {
@@ -489,6 +494,8 @@ final class ExamController extends AbstractController
     /**
      * Récapitulatif, puis génération de toutes les copies (le sujet est alors figé).
      * Le nombre de copies se choisit ici librement, sans liste d'élèves.
+     *
+     * La génération se fait en tâche de fond (PrintJobs) : la page suit son avancement et l'annonce.
      */
     #[Route('/{slug}/impression', name: 'app_exam_impression', methods: ['GET', 'POST'])]
     public function print(Request $request, #[CurrentUser] User $user, string $slug): Response
@@ -501,6 +508,14 @@ final class ExamController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            // Le nombre demandé part avec la demande : l'épreuve garde celui des copies existantes jusqu'à la fin
+            $requested = (int) $exam->getSettings()->copies;
+            $exam->getSettings()->copies = $copyCount;
+            if ($this->printJobs->isGeneratingCopies($exam)) {
+                $this->addFlash('warn', 'Les copies sont déjà en cours de génération : attendez la fin avant de les générer à nouveau.');
+
+                return $this->redirectToRoute('app_exam_impression', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+            }
             if ([] === $exam->getQuestions()) {
                 $this->addFlash('warn', 'Le sujet ne contient aucune question : écrivez-en au moins une avant de générer les copies.');
 
@@ -513,17 +528,28 @@ final class ExamController extends AbstractController
             }
             if (!$this->copies->isAvailable()) {
                 // Le nombre choisi est gardé pour la prochaine fois
+                $exam->getSettings()->copies = $requested;
                 $this->entityManager->flush();
                 $this->addFlash('warn', 'Typst n\'est pas installé sur ce serveur : les copies ne peuvent pas être générées. Lancez Tickly avec Docker Compose.');
 
                 return $this->redirectToRoute('app_exam_impression', ['slug' => $slug], Response::HTTP_SEE_OTHER);
             }
 
-            $this->copies->generate($exam);
-            $exam->completeStep(ExamStep::Print);
-            $this->entityManager->flush();
+            $this->printJobs->requestCopies($exam, $requested);
+            $this->addFlash('ok', \sprintf('Génération de %d copie%s demandée. Elle se poursuit même si vous quittez cette page.', $requested, $requested > 1 ? 's' : ''));
 
             return $this->redirectToRoute('app_exam_impression', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+        }
+
+        $copiesJob = $this->printJobs->find($exam, PrintJobKind::Copies);
+        $copiesReady = null !== $this->copies->storedPdf($exam);
+        $answerKeyJob = $this->printJobs->find($exam, PrintJobKind::AnswerKey);
+        $answerKeyReady = $copiesReady && null !== $this->copies->storedAnswerKey($exam);
+        // Corrigé absent ou plus à jour (une bonne réponse a changé) : il se prépare de lui-même
+        if ($copiesReady && !$answerKeyReady && null === $answerKeyJob && true !== $copiesJob?->isActive() && $this->copies->isAvailable()) {
+            $this->printJobs->requestAnswerKey($exam);
+            $answerKeyJob = $this->printJobs->find($exam, PrintJobKind::AnswerKey);
+            $answerKeyReady = null !== $this->copies->storedAnswerKey($exam); // préparé aussitôt sans worker (tests)
         }
 
         $questions = $exam->getQuestions();
@@ -538,7 +564,10 @@ final class ExamController extends AbstractController
         return $this->step($exam, ExamStep::Print, [
             'form' => $form,
             'copyCount' => $copyCount,
-            'copiesReady' => null !== $this->copies->storedPdf($exam),
+            'copiesReady' => $copiesReady,
+            'copiesJob' => $copiesJob,
+            'answerKeyReady' => $answerKeyReady,
+            'answerKeyJob' => $answerKeyReady ? null : $answerKeyJob,
             'typstAvailable' => $this->copies->isAvailable(),
             'questionCount' => \count($questions),
             'openCount' => \count(array_filter($questions, static fn (Question $q): bool => QuestionType::Open === $q->getType())),
@@ -547,6 +576,22 @@ final class ExamController extends AbstractController
             'regenerate' => $regenerate,
             'scanFileCount' => $regenerate ? \count($this->scanFiles->findByExam($exam)) : 0,
         ], $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK);
+    }
+
+    /** Nouvel essai de préparation du corrigé, après un échec. */
+    #[Route('/{slug}/impression/corrige', name: 'app_exam_answer_key_retry', methods: ['POST'])]
+    public function retryAnswerKey(Request $request, #[CurrentUser] User $user, string $slug): Response
+    {
+        $exam = $this->find($user, $slug);
+        if (!$this->isCsrfTokenValid('answer-key-'.$exam->getId(), $request->request->getString('_token'))) {
+            $this->addFlash('warn', 'La demande a expiré. Cliquez à nouveau sur « Préparer le corrigé ».');
+        } elseif (null === $this->copies->storedPdf($exam)) {
+            $this->addFlash('warn', 'Les copies ne sont pas générées, ou le sujet a changé depuis : générez-les à nouveau, le corrigé suivra.');
+        } elseif (true !== $this->printJobs->find($exam, PrintJobKind::AnswerKey)?->isActive()) {
+            $this->printJobs->requestAnswerKey($exam);
+        }
+
+        return $this->redirectToRoute('app_exam_impression', ['slug' => $slug], Response::HTTP_SEE_OTHER);
     }
 
     /** Le PDF des copies générées, à imprimer. */
@@ -561,7 +606,10 @@ final class ExamController extends AbstractController
             ->setContentDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, \sprintf('copies-%s.pdf', $exam->getSlug()));
     }
 
-    /** Le corrigé des copies générées : bonnes réponses du sujet et lettres attendues sur chaque copie. */
+    /**
+     * Le corrigé des copies générées : bonnes réponses du sujet et lettres attendues sur chaque copie.
+     * Préparé en tâche de fond ; s'il n'est pas encore prêt, retour à l'étape Impression qui suit sa préparation.
+     */
     #[Route('/{slug}/impression/corrige.pdf', name: 'app_exam_answer_key_pdf', methods: ['GET'])]
     public function answerKeyPdf(#[CurrentUser] User $user, string $slug): Response
     {
@@ -569,14 +617,15 @@ final class ExamController extends AbstractController
         if (null === $this->copies->storedPdf($exam)) {
             throw $this->createNotFoundException('Les copies ne sont pas générées, ou le sujet a changé depuis : générez-les à nouveau.');
         }
-        if (!$this->copies->isAvailable()) {
-            throw new ServiceUnavailableHttpException(null, 'Typst n\'est pas installé sur ce serveur : lancez Tickly avec Docker Compose.');
+        $path = $this->copies->storedAnswerKey($exam);
+        if (null === $path) {
+            $this->addFlash('info', 'Le corrigé est en préparation : le lien de téléchargement apparaît ici dès qu\'il est prêt.');
+
+            return $this->redirectToRoute('app_exam_impression', ['slug' => $slug], Response::HTTP_SEE_OTHER);
         }
 
-        return new Response($this->copies->answerKey($exam), Response::HTTP_OK, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, \sprintf('corrige-%s.pdf', $exam->getSlug())),
-        ]);
+        return (new BinaryFileResponse($path, headers: ['Content-Type' => 'application/pdf']))
+            ->setContentDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, \sprintf('corrige-%s.pdf', $exam->getSlug()));
     }
 
     /** La copie n° 1 telle qu'elle sera imprimée : pour vérifier avant de tout générer. */

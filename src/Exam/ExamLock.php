@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Exam;
 
 use App\Entity\Exam;
+use App\Print\PrintJobs;
 use App\Repository\ScanFileRepository;
 
 /**
@@ -16,19 +17,29 @@ use App\Repository\ScanFileRepository;
  * - Reste permis : le corrigé (quelle réponse est juste) et le barème, qui ne changent ni la copie ni la lecture ;
  *   une fois des scans déposés, il faut confirmer, car les notes déjà calculées changent.
  * - Déverrouiller retire les copies générées, et n'est possible que sans scan : sinon, dupliquer l'épreuve.
+ * - Pendant la génération (tâche de fond), le sujet est déjà verrouillé : les copies doivent sortir
+ *   du sujet tel qu'il était à la demande.
  */
 final readonly class ExamLock
 {
     public const string LOCKED_MESSAGE = 'Les copies de cette épreuve sont générées : le sujet et la mise en page sont verrouillés pour rester identiques aux copies distribuées. Pour le modifier, déverrouillez l\'épreuve ou dupliquez-la depuis l\'encart « Sujet verrouillé » de l\'étape Questions.';
     public const string REGRADE_MESSAGE = 'Des scans sont déjà déposés : changer le corrigé ou le barème modifie les notes calculées. Confirmez pour enregistrer.';
 
-    public function __construct(private ScanFileRepository $scanFiles)
-    {
+    public function __construct(
+        private ScanFileRepository $scanFiles,
+        private PrintJobs $printJobs,
+    ) {
     }
 
     public function isLocked(Exam $exam): bool
     {
-        return null !== $exam->getCopiesGeneratedAt();
+        return null !== $exam->getCopiesGeneratedAt() || $this->isGenerating($exam);
+    }
+
+    /** Copies en attente ou en cours de génération. */
+    public function isGenerating(Exam $exam): bool
+    {
+        return $this->printJobs->isGeneratingCopies($exam);
     }
 
     public function hasScans(Exam $exam): bool
@@ -39,7 +50,7 @@ final readonly class ExamLock
     /** Les copies peuvent être retirées pour modifier à nouveau le sujet : pas tant que des scans en dépendent. */
     public function canUnlock(Exam $exam): bool
     {
-        return $this->isLocked($exam) && !$this->hasScans($exam);
+        return null !== $exam->getCopiesGeneratedAt() && !$this->isGenerating($exam) && !$this->hasScans($exam);
     }
 
     /**
