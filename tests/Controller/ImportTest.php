@@ -53,6 +53,32 @@ final class ImportTest extends WebTestCase
         self::assertSame('Question A ?', $exam->getQuestions()[0]->getStatement());
     }
 
+    public function testAmcScoringIsImportedAndExported(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
+        $client->request('GET', '/epreuves/derivation/importer');
+        $client->submitForm('Importer', [
+            'import_form[source]' => "DefaultScoringS: m=-1\n\n*{b=2} Question A ?\n+ oui\n-{-2} non\n\n**{haut=3} Question B ?\n+ a\n- b\n+ c\n",
+            'import_form[format]' => 'amc-txt',
+            'import_form[placement]' => 'replace',
+        ]);
+        self::assertResponseRedirects('/epreuves/derivation/questions', 303);
+        $client->followRedirect();
+        self::assertSelectorTextContains('main', 'Barème par défaut d\'AMC repris');
+
+        $exam = $this->exam($teacher, 'derivation');
+        self::assertSame('m=-1', $exam->getScoring()->singleStrategy);
+        self::assertSame('b=2', $exam->getQuestions()[0]->getScoring());
+        self::assertSame('-2', $exam->getQuestions()[0]->getAnswers()[1]?->getScoring());
+        self::assertSame(3.0, $exam->getQuestions()[1]->getPoints());
+
+        $client->request('GET', '/epreuves/derivation/sujet-amc.txt');
+        self::assertResponseIsSuccessful();
+        $text = (string) $client->getResponse()->getContent();
+        self::assertStringContainsString("*{m=-1,b=2} Question A ?\n+ oui\n-{-2} non", $text);
+        self::assertStringContainsString('**{haut=3} Question B ?', $text);
+    }
+
     public function testEmptyImportIsRefusedAccessibly(): void
     {
         $client = self::createLoggedInClient(withDemo: true);

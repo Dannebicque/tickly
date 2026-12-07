@@ -57,6 +57,29 @@ final class AmcScorer
     }
 
     /**
+     * Barème de la question en une seule chaîne AMC, niveaux empilés selon les règles de Tickly
+     * (pour l'export AMC-TXT) ; les valeurs par défaut d'AMC sont omises.
+     *
+     * @throws ScoringException
+     */
+    public function flatten(AmcQuestion $question): string
+    {
+        $globals = [];
+        $base = [];
+        foreach (Directives::parse(self::BASE) as [$key, $value]) {
+            $base[$key] = $value;
+        }
+        $kept = [];
+        foreach ($this->env($question, $globals)->directives() as $key => $value) {
+            if ('' !== $value && ($base[$key] ?? null) !== $value) {
+                $kept[] = [$key, $value];
+            }
+        }
+
+        return Directives::format($kept);
+    }
+
+    /**
      * @param array<string, float> $globals
      *
      * @throws ScoringException
