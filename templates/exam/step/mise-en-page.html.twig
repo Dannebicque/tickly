@@ -5,6 +5,10 @@
         <a class="btn" href="{{ path('app_exam_impression', {slug: exam.slug}) }}">Étape suivante : impression</a>
     </twig:PageHead>
 
+    {% if lock.isLocked(exam) %}
+        {{ include('exam/_lock_notice.html.twig') }}
+    {% endif %}
+
     <div class="grid-2">
         {{ form_start(form, {attr: {novalidate: 'novalidate', 'data-controller': 'layout-preview scoring-preview', 'data-action': 'change->layout-preview#update input->scoring-preview#schedule change->scoring-preview#schedule', 'data-scoring-preview-url-value': path('app_exam_scoring_preview', {slug: exam.slug})}}) }}
             {{ include('form/_error_summary.html.twig') }}
@@ -69,6 +73,17 @@
                 <p class="sr-only" role="status" data-scoring-preview-target="status"></p>
                 {{ include('exam/_scoring_preview.html.twig') }}
             </section>
+            {% if form.regrade is defined %}
+                {% set regrade = form.regrade %}
+                {% set invalid = regrade.vars.errors|length > 0 %}
+                <div class="field" style="margin-top: 16px">
+                    <label class="option">
+                        {{ form_widget(regrade, {attr: invalid ? {'aria-invalid': 'true', 'aria-describedby': regrade.vars.id ~ '_error1'} : {}}) }}
+                        <span><b>{{ regrade.vars.label }}</b><span class="option__desc">Des scans sont déposés : un changement de barème ou de note finale modifie les notes déjà calculées.</span></span>
+                    </label>
+                    {{ form_errors(regrade) }}
+                </div>
+            {% endif %}
             <div class="row" style="margin-top: 16px">
                 <button class="btn btn--primary" type="submit">Enregistrer les réglages</button>
             </div>

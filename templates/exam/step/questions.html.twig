@@ -10,8 +10,8 @@
         </div>
     </twig:PageHead>
 
-    {% if exam.copiesGeneratedAt %}
-        <twig:Alert type="info"><p>Les copies ont été générées le {{ exam.copiesGeneratedAt|fr_date }}. Modifier le sujet les rendra obsolètes : il faudra les générer et les imprimer à nouveau.</p></twig:Alert>
+    {% if lock.isLocked(exam) %}
+        {{ include('exam/_lock_notice.html.twig') }}
     {% endif %}
 
     {# Îlot Vue : liste du sujet, formulaire / texte / LaTeX, aperçu de la copie #}

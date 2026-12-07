@@ -1,0 +1,33 @@
+{#
+  Épreuve verrouillée (copies générées) : ce qui reste permis, et les deux façons d'aller plus loin.
+  Variables : exam, lock (App\Exam\ExamLock).
+#}
+{% set has_scans = lock.hasScans(exam) %}
+<twig:Alert type="info" class="lock-notice">
+    <p><b>Sujet verrouillé : les copies ont été générées le {{ exam.copiesGeneratedAt|fr_date }}.</b> Les énoncés, les réponses, leur ordre et la mise en page restent ceux des copies distribuées, pour que la lecture des scans et les notes leur correspondent.</p>
+    <p>Vous pouvez encore corriger le corrigé (quelle réponse est juste) et le barème{{ has_scans ? ' : les notes déjà calculées seront mises à jour, après confirmation' : '' }}. Les copies imprimées gardent les points et les règles d'origine.</p>
+    <div class="row" style="align-items: flex-start; gap: 12px">
+        <form method="post" action="{{ path('app_exam_duplicate', {slug: exam.slug}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('duplicate-exam-' ~ exam.id) }}">
+            <button class="btn" type="submit">Dupliquer pour une nouvelle version</button>
+        </form>
+        {% if has_scans %}
+            <p class="hint" style="margin: 0; flex: 1 1 20rem">Des scans sont déposés : pour modifier le sujet de cette épreuve, supprimez-les d'abord à l'étape <a href="{{ path('app_exam_scans', {slug: exam.slug}) }}">Scans</a>, ou dupliquez l'épreuve.</p>
+        {% else %}
+            <details class="lock-notice__unlock">
+                <summary>Déverrouiller pour modifier le sujet</summary>
+                <form method="post" action="{{ path('app_exam_unlock', {slug: exam.slug}) }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('unlock-exam-' ~ exam.id) }}">
+                    <p>Les copies générées seront retirées : il faudra les générer et les imprimer à nouveau. Ne distribuez pas les anciennes copies.</p>
+                    <div class="field">
+                        <label class="option">
+                            <input type="checkbox" name="understood" value="1" required>
+                            <span><b>J'ai compris : les copies déjà imprimées ne serviront plus</b></span>
+                        </label>
+                    </div>
+                    <button class="btn btn--danger" type="submit">Déverrouiller et retirer les copies</button>
+                </form>
+            </details>
+        {% endif %}
+    </div>
+</twig:Alert>

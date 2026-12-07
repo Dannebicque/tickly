@@ -14,6 +14,9 @@
         <h1 tabindex="-1">Importer des questions</h1>
         <p class="lead">Reprenez un sujet écrit au format texte de Tickly, pour Auto Multiple Choice (AMC-TXT) ou pour Moodle (GIFT).</p>
 
+        {% if lock.isLocked(exam) %}
+            <div style="margin-top: 16px">{{ include('exam/_lock_notice.html.twig') }}</div>
+        {% endif %}
         <div style="margin-top: 16px">{{ include('form/_error_summary.html.twig') }}</div>
 
         {{ form_start(form, {attr: {novalidate: 'novalidate', style: 'margin-top: 24px'}}) }}

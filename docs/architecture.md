@@ -55,6 +55,8 @@ Connexion par adresse e-mail et mot de passe (`form_login`, 12 caractères minim
 
 **Supprimer son compte** (`/compte/supprimer`, `App\Account\AccountDeletion`) : mot de passe demandé, puis la base efface en cascade épreuves, scans lus, listes et dépôts ; les fichiers (copies générées, scans, images, vignettes) sont retirés du disque. Supprimer une épreuve retire aussi ses copies générées.
 
+**Verrou des copies générées** (`App\Exam\ExamLock`) : une fois les copies générées, tout ce qui change la copie imprimée ou sa lecture est refusé côté serveur : sujet enregistré par l'éditeur (409, code `locked`), import, champs de mise en page (désactivés dans le formulaire, donc ignorés même si on les force). Restent permis le corrigé (réponses justes), les barèmes et les points des questions à cocher ; avec des scans déposés, ces changements demandent une confirmation (`regrade` dans le JSON, case « Recalculer les notes » dans la mise en page), car les notes sont recalculées à l'affichage. Deux sorties : déverrouiller (`/deverrouiller`, case « J'ai compris », retire les copies, refusé tant que des scans existent) ou dupliquer l'épreuve pour une nouvelle version. Choix : pas de versions multiples dans une même épreuve, la duplication en tient lieu sans compliquer le modèle (scans, identification et notes restent attachés à une seule version du sujet).
+
 **Dupliquer une épreuve** (`App\Exam\ExamDuplicator`, bouton dans « Modifier ») : sujet, mise en page, barème et liste d'élèves repris ; titre suivi de « (copie) », nouvelle adresse, nouvelle graine. Ni copies générées, ni scans, ni identification, ni notes : la nouvelle épreuve reprend à l'impression.
 
 ## Enregistrement du sujet
