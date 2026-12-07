@@ -5,14 +5,19 @@
  *   print("x")
  *   ```
  *   `x = 1`          code dans la phrase
+ *   ![description](0123456789abcdef.png)   image envoyée avec l'épreuve, texte alternatif obligatoire
  *
  * Le reste est du texte avec ses formules $…$ (KaTeX). Le code n'est jamais lu comme une formule.
  */
 import { escapeHtml, mathToHtml } from './math.js';
 
-const PATTERN = /```([A-Za-z0-9+#._-]*)[ \t]*\r?\n([\s\S]*?)\r?\n?[ \t]*```|`([^`\n]+)`/g;
+const IMAGE_NAME = '[a-f0-9]{16}\\.(?:png|jpg)';
+const PATTERN = new RegExp(`\`\`\`([A-Za-z0-9+#._-]*)[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n?[ \\t]*\`\`\`|\`([^\`\\n]+)\`|!\\[([^\\]\\n]*)\\]\\((${IMAGE_NAME})\\)`, 'g');
 
-/** @returns {Array<{t: string}|{c: string, lang: string, b: boolean}>} */
+/** Nom d'image tel que l'attribue le serveur (empreinte du contenu). */
+export const isImageName = (name) => new RegExp(`^${IMAGE_NAME}$`).test(String(name));
+
+/** @returns {Array<{t: string}|{c: string, lang: string, b: boolean}|{img: string, alt: string}>} */
 export function richTokens(text) {
     const source = String(text ?? '');
     const tokens = [];
@@ -28,7 +33,9 @@ export function richTokens(text) {
         if (afterBlock) before = before.replace(/^\r?\n/, '');
         if (block) before = before.replace(/\r?\n$/, '');
         pushText(before);
-        tokens.push(block ? { c: m[2], lang: (m[1] || '').toLowerCase(), b: true } : { c: m[3], lang: '', b: false });
+        if (block) tokens.push({ c: m[2], lang: (m[1] || '').toLowerCase(), b: true });
+        else if (m[3] !== undefined) tokens.push({ c: m[3], lang: '', b: false });
+        else tokens.push({ img: m[5], alt: m[4] });
         offset = m.index + m[0].length;
         afterBlock = block;
     }
@@ -38,10 +45,18 @@ export function richTokens(text) {
     return tokens;
 }
 
-/** Texte du sujet → HTML sûr : texte échappé, formules KaTeX, code en chasse fixe. */
-export function richToHtml(text) {
+/**
+ * Texte du sujet → HTML sûr : texte échappé, formules KaTeX, code en chasse fixe, images.
+ * imageUrl(nom) donne l'adresse d'une image ; sans elle, l'image est remplacée par sa description.
+ */
+export function richToHtml(text, { imageUrl = null, inline = false } = {}) {
     return richTokens(text).map((token) => {
         if (token.t !== undefined) return mathToHtml(token.t);
+        if (token.img !== undefined) {
+            const alt = escapeHtml(token.alt);
+            if (!imageUrl) return `<span class="paper-img-missing">[image : ${alt}]</span>`;
+            return `<img class="paper-img${inline ? ' paper-img--inline' : ''}" src="${escapeHtml(imageUrl(token.img))}" alt="${alt}">`;
+        }
         const code = escapeHtml(token.c);
         const lang = token.lang ? ` data-lang="${escapeHtml(token.lang)}"` : '';
         return token.b ? `<pre class="paper-code"${lang}><code>${code}</code></pre>` : `<code class="paper-code-inline">${code}</code>`;
@@ -52,6 +67,7 @@ export function richToHtml(text) {
 export function richSummaryHtml(text) {
     return richTokens(text).map((token) => {
         if (token.t !== undefined) return mathToHtml(token.t.replace(/\s*\n\s*/g, ' '));
+        if (token.img !== undefined) return ` [image : ${escapeHtml(token.alt)}] `;
         if (token.b) return ` [code${token.lang ? ` ${escapeHtml(token.lang)}` : ''}] `;
         return `<code>${escapeHtml(token.c)}</code>`;
     }).join('').trim();

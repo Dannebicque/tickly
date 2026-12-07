@@ -36,7 +36,7 @@
 
             <div v-else-if="item.k === 'grp'" class="paper__group" :class="{ 'is-selected': i === selected }">
                 <div class="paper__group-head">{{ groupHead(i) }}</div>
-                <div v-html="richToHtml(item.x)"></div>
+                <div v-html="html(item.x)"></div>
             </div>
 
             <div v-else class="paper__q" :class="{ 'paper__q--grouped': item.g, 'is-selected': i === selected }">
@@ -49,7 +49,7 @@
                     </span>
                     <span v-if="annotated" class="paper__score">{{ frNumber(scoreOf(item, i)) }} / {{ frNumber(item.p) }}</span>
                 </div>
-                <div v-html="richToHtml(item.e)"></div>
+                <div v-html="html(item.e)"></div>
 
                 <template v-if="item.ty === 'o'">
                     <div class="paper__lines">
@@ -74,7 +74,7 @@
                             }"
                         ></span>
                         <span class="paper__letter">{{ LETTERS[j] }}</span>
-                        <span v-html="richToHtml(answer.t)"></span>
+                        <span v-html="html(answer.t, true)"></span>
                         <span v-if="annotated && ticked(i).includes(j) && !answer.ok" class="paper__wrong">✗</span>
                     </li>
                 </ul>
@@ -101,7 +101,11 @@ const props = defineProps({
     interactive: { type: Boolean, default: false },
     listen: { type: Boolean, default: false },
     digits: { type: Number, default: 8 },
+    /** Adresse des images de l'épreuve, suivie du nom de l'image ; vide : images remplacées par leur description */
+    imageBase: { type: String, default: '' },
 });
+
+const html = (text, inline = false) => richToHtml(text, { inline, imageUrl: props.imageBase ? (name) => `${props.imageBase}/${name}` : null });
 
 const layout = reactive({ big: false, showPoints: true });
 

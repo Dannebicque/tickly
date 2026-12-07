@@ -59,25 +59,27 @@ final readonly class TypstRenderer
      * Compile un gabarit avec des données JSON, lues par `json(sys.inputs.data)`.
      * Les données passent par un fichier : trop volumineuses pour la ligne de commande.
      *
-     * @param array<string, mixed> $data
+     * @param array<string, mixed>  $data
+     * @param array<string, string> $files fichiers à placer à côté du gabarit : chemin relatif => chemin sur le disque
      *
      * @return string le contenu du PDF
      */
-    public function renderWithData(string $template, array $data): string
+    public function renderWithData(string $template, array $data, array $files = []): string
     {
-        return $this->renderAndQuery($template, $data)['pdf'];
+        return $this->renderAndQuery($template, $data, [], $files)['pdf'];
     }
 
     /**
      * Compile avec des données JSON, puis relève des éléments du document par `typst query`
      * (métadonnées étiquetées, par exemple la position des cases à lire sur les scans).
      *
-     * @param array<string, mixed> $data
-     * @param list<string>         $selectors étiquettes Typst, par exemple « <tk-box> »
+     * @param array<string, mixed>  $data
+     * @param list<string>          $selectors étiquettes Typst, par exemple « <tk-box> »
+     * @param array<string, string> $files     fichiers à placer à côté du gabarit (images du sujet)
      *
      * @return array{pdf: string, queries: array<string, list<mixed>>} pour chaque sélecteur, la valeur de chaque élément trouvé
      */
-    public function renderAndQuery(string $template, array $data, array $selectors = []): array
+    public function renderAndQuery(string $template, array $data, array $selectors = [], array $files = []): array
     {
         $filesystem = new Filesystem();
         $workDir = $filesystem->tempnam(sys_get_temp_dir(), 'tickly-typst-');
@@ -85,6 +87,12 @@ final readonly class TypstRenderer
         try {
             // Gabarits et images copiés à côté des données : Typst ne lit rien hors de sa racine
             $filesystem->mirror($this->templateDir, $workDir);
+            foreach ($files as $relative => $source) {
+                if (str_contains($relative, '..')) {
+                    throw new \InvalidArgumentException(\sprintf('Chemin refusé : %s', $relative));
+                }
+                $filesystem->copy($source, $workDir.'/'.$relative);
+            }
             $filesystem->dumpFile($workDir.'/data.json', json_encode($data, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR));
             $inputs = ['data' => 'data.json'];
 

@@ -67,4 +67,12 @@ final class LatexToTypstTest extends TestCase
             (new LatexToTypst())->segments("Avec `a = \"\$x\$\"` et \$x\$ :\n```Python\nprint('\$')\n    pass\n```\nFin."),
         );
     }
+
+    public function testImagesAreLookedUpNextToTheTemplate(): void
+    {
+        self::assertSame(
+            [['t' => 'Soit '], ['m' => 'f'], ['t' => ' :'], ['i' => 'images/0123456789abcdef.png', 'alt' => 'Courbe de $f$']],
+            (new LatexToTypst())->segments('Soit $f$ :![Courbe de $f$](0123456789abcdef.png)'),
+        );
+    }
 }

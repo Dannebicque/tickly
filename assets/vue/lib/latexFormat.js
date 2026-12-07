@@ -7,10 +7,11 @@ import { frNumber, gradingSteps } from './subject.js';
 
 const TT_ESCAPES = { '\\': '\\textbackslash{}', '{': '\\{', '}': '\\}', '$': '\\$', '&': '\\&', '#': '\\#', '%': '\\%', '_': '\\_', '^': '\\^{}', '~': '\\~{}' };
 
-/** Texte du sujet en LaTeX : formules telles quelles, code en verbatim ou en \texttt. */
+/** Texte du sujet en LaTeX : formules telles quelles, code en verbatim ou en \texttt, images en \includegraphics. */
 export function latexText(text) {
     return richTokens(text).map((token) => {
         if (token.t !== undefined) return token.t;
+        if (token.img !== undefined) return `\\includegraphics[height=6.5cm]{${token.img}} % ${token.alt.replace(/[\r\n]+/g, ' ')}\n`;
         if (token.b) return `\n\\begin{verbatim}\n${token.c}\n\\end{verbatim}\n`;
         return `\\texttt{${token.c.replace(/[\\{}$&#%_^~]/g, (c) => TT_ESCAPES[c])}}`;
     }).join('');

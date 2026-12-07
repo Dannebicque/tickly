@@ -10,6 +10,7 @@ use App\Entity\ScanFile;
 use App\Entity\ScanPage;
 use App\Entity\User;
 use App\Exam\ExamDuplicator;
+use App\Exam\ExamImages;
 use App\Exam\ExamLock;
 use App\Exam\ExamSlugger;
 use App\Exam\ExamStep;
@@ -83,6 +84,7 @@ final class ExamController extends AbstractController
         private readonly MessageBusInterface $bus,
         private readonly ExamIdentifier $identifier,
         private readonly ExamLock $lock,
+        private readonly ExamImages $images,
     ) {
     }
 
@@ -166,6 +168,7 @@ final class ExamController extends AbstractController
         $copy = $duplicator->duplicate($exam);
         $this->entityManager->persist($copy);
         $this->entityManager->flush();
+        $this->images->copy($exam, $copy);
         $this->addFlash('ok', \sprintf('Épreuve dupliquée : « %s ». Changez son titre et sa date si besoin, puis générez les copies.', $copy->getTitle()));
 
         return $this->redirectToRoute('app_exam_edit', ['slug' => $copy->getSlug()], Response::HTTP_SEE_OTHER);
@@ -208,6 +211,7 @@ final class ExamController extends AbstractController
             // Les scans (écriture et numéros des élèves) partent avec l'épreuve
             $this->scanStorage->removeExam($exam);
             $this->copies->remove($exam);
+            $this->images->remove($exam);
             $this->entityManager->remove($exam);
             $this->entityManager->flush();
             $this->addFlash('ok', \sprintf('Épreuve « %s » supprimée.', $exam->getTitle()));
@@ -227,6 +231,7 @@ final class ExamController extends AbstractController
         return $this->step($exam, ExamStep::Questions, [
             'lock' => $this->lock,
             'subject' => $this->subjectMapper->toArray($exam),
+            'images' => $this->images->names($exam),
             'mode' => \array_key_exists($mode, ExamFormType::EDITOR_MODES) ? $mode : 'form',
         ]);
     }
@@ -251,6 +256,12 @@ final class ExamController extends AbstractController
             return $this->json(['error' => 'Le sujet reçu est illisible.'], Response::HTTP_UNPROCESSABLE_ENTITY);
         } catch (InvalidSubjectException $e) {
             return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        // Image sans texte alternatif ou introuvable : rien n'est enregistré
+        $problems = $this->images->problems($exam);
+        if ([] !== $problems) {
+            return $this->json(['error' => $problems[0]], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         // Copies générées : rien n'est enregistré (pas de flush) si le sujet imprimé change
@@ -298,6 +309,11 @@ final class ExamController extends AbstractController
                 } else {
                     try {
                         $this->subjectMapper->replace($exam, $items);
+                        // Image citée sans être envoyée avec cette épreuve, ou sans texte alternatif
+                        $problems = $this->images->problems($exam);
+                        if ([] !== $problems) {
+                            throw new InvalidSubjectException($problems[0]);
+                        }
                         // Barèmes par défaut du fichier AMC, traduits : ceux de l'épreuve, s'ils sont libres ou si le sujet est remplacé
                         $kept = [];
                         $scoring = $exam->getScoring();

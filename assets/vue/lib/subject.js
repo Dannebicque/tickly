@@ -9,6 +9,8 @@
  * Le même modèle est produit côté PHP par App\Demo\DemoData::subject().
  */
 
+import { richTokens } from './richText.js';
+
 export const LETTERS = 'ABCDEFGHIJ';
 
 export const TYPE_LABELS = { u: 'Une réponse', m: 'Plusieurs réponses', o: 'Réponse rédigée' };
@@ -72,12 +74,37 @@ export function gradingSteps(points) {
 }
 
 /** Problèmes bloquants à signaler (sans bloquer la saisie). */
-export function issues(items) {
+export function issues(items, { images = null } = {}) {
     const found = [];
     items.forEach((x, i) => {
         if (x.k === 'q' && x.ty !== 'o' && !x.a.some((a) => a.ok)) {
             found.push(`Question ${questionNumber(items, i)} : aucune bonne réponse`);
         }
+        const where = x.k === 'q' ? `Question ${questionNumber(items, i)}` : x.k === 'grp' ? `Texte commun « ${x.t || 'sans titre'} »` : `Section « ${x.t || 'sans titre'} »`;
+        found.push(...imageProblems(itemTexts(x), images).map((p) => `${where} : ${p}`));
     });
     return found;
+}
+
+/** Textes d'un élément du sujet où peuvent figurer formules, code et images. */
+export function itemTexts(x) {
+    if (x.k === 'q') return [x.e, ...(x.a || []).map((a) => a.t)];
+    if (x.k === 'grp') return [x.t, x.x];
+    return [x.t];
+}
+
+/**
+ * Images sans texte alternatif, ou absentes de l'épreuve (images : noms envoyés ; null : non vérifié).
+ * Mêmes règles que App\Exam\ExamImages::problems() côté serveur.
+ */
+export function imageProblems(texts, images = null) {
+    const found = new Set();
+    for (const text of texts) {
+        for (const token of richTokens(text)) {
+            if (token.img === undefined) continue;
+            if (!token.alt.trim()) found.add('image sans texte alternatif');
+            else if (images && !images.includes(token.img)) found.add(`image « ${token.alt} » introuvable`);
+        }
+    }
+    return [...found];
 }

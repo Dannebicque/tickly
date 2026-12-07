@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Print;
 
 use App\Entity\Exam;
+use App\Exam\ExamImages;
 use App\Typst\TypstRenderer;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
@@ -25,6 +26,7 @@ final readonly class CopyGenerator
         private CopyBuilder $builder,
         private AnswerKeyBuilder $answerKeys,
         private TypstRenderer $renderer,
+        private ExamImages $images,
         #[Autowire('%app.copies_dir%')]
         private string $storageDir,
     ) {
@@ -58,7 +60,7 @@ final readonly class CopyGenerator
     /** Le corrigé : bonnes réponses du sujet et lettres à cocher sur chaque copie. */
     public function answerKey(Exam $exam): string
     {
-        return $this->renderer->renderWithData('corrige.typ', $this->answerKeys->build($exam));
+        return $this->renderer->renderWithData('corrige.typ', $this->answerKeys->build($exam), $this->images->typstFiles($exam));
     }
 
     /**
@@ -74,7 +76,7 @@ final readonly class CopyGenerator
     {
         for ($pages = CopyBuilder::QR_PAGES;; $pages *= 8) {
             try {
-                return $this->renderer->renderAndQuery(self::TEMPLATE, $this->builder->build($exam, $copies, $pages), $selectors);
+                return $this->renderer->renderAndQuery(self::TEMPLATE, $this->builder->build($exam, $copies, $pages), $selectors, $this->images->typstFiles($exam));
             } catch (ProcessFailedException $e) {
                 if ($pages >= self::MAX_PAGES || !str_contains($e->getProcess()->getErrorOutput(), 'tickly:qr-pages')) {
                     throw $e;

@@ -11,6 +11,8 @@ parameters:
     app.copies_dir: '%kernel.project_dir%/var/copies'
     # Scans déposés par les enseignants (données d'élèves : jamais sous public/)
     app.scans_dir: '%kernel.project_dir%/var/scans'
+    # Images des sujets, un dossier par épreuve
+    app.images_dir: '%kernel.project_dir%/var/images'
 
 services:
     # default configuration for services in *this* file
@@ -30,6 +32,7 @@ when@test:
     parameters:
         app.copies_dir: '%kernel.project_dir%/var/test/copies'
         app.scans_dir: '%kernel.project_dir%/var/test/scans'
+        app.images_dir: '%kernel.project_dir%/var/test/images'
 
     services:
         # Pas de Python ni d'OpenCV dans les tests PHP : lecteur factice
