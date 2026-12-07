@@ -49,14 +49,14 @@
                 <h2 id="generer-titre" style="margin-bottom: 12px">{{ copiesReady ? 'Générer à nouveau' : 'Générer les copies' }}</h2>
                 {{ include('form/_error_summary.html.twig') }}
                 {% if not copiesReady %}
-                    <twig:Alert type="info"><p>Après la génération, le sujet est figé. Modifier une question ensuite demandera de générer et d'imprimer à nouveau.</p></twig:Alert>
+                    <twig:Alert type="info"><p>Après la génération, le sujet et la mise en page sont verrouillés, pour rester identiques aux copies distribuées. Le corrigé et le barème restent modifiables.</p></twig:Alert>
                 {% endif %}
                 {% if regenerate %}
                     <twig:Alert class="regenerate-warning">
                         <p><b>Générer à nouveau remplace le PDF des copies et le corrigé.</b></p>
                         <ul>
                             <li>Sujet et mise en page inchangés : mêmes numéros, même mélange. Les copies déjà imprimées restent valables.</li>
-                            <li>Sujet ou mise en page modifiés : les copies déjà imprimées ne correspondent plus. Réimprimez toutes les copies et ne mélangez pas les anciennes avec les nouvelles.</li>
+                            <li>Sujet déverrouillé puis modifié : les copies déjà imprimées ne correspondent plus. Réimprimez toutes les copies et ne mélangez pas les anciennes avec les nouvelles.</li>
                             {% if scanFileCount > 0 %}
                                 <li>{{ scanFileCount }} fichier{{ scanFileCount > 1 ? 's' }} de scans {{ scanFileCount > 1 ? 'sont déjà déposés' : 'est déjà déposé' }}. S'ils viennent d'anciennes copies d'un sujet modifié, les notes seront fausses : supprimez-les à l'étape Scans et déposez les nouvelles copies.</li>
                             {% endif %}

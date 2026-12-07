@@ -75,20 +75,18 @@ final class PrintTest extends WebTestCase
         self::assertNull($this->exam($teacher, 'derivation')->getCopiesGeneratedAt());
     }
 
-    public function testEditingTheSubjectOutdatesGeneratedCopies(): void
+    public function testSavingTheLayoutKeepsGeneratedCopies(): void
     {
         $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
         $exam = $this->exam($teacher, 'derivation');
-        $seed = $exam->getShuffleSeed();
         $exam->markCopiesGenerated();
         static::getContainer()->get(EntityManagerInterface::class)->flush();
 
+        // Sujet verrouillé : la mise en page ne bouge plus, les copies restent valables
         $client->request('GET', '/epreuves/derivation/mise-en-page');
         $client->submitForm('Enregistrer les réglages');
 
-        $exam = $this->exam($teacher, 'derivation');
-        self::assertNull($exam->getCopiesGeneratedAt());
-        self::assertSame($seed, $exam->getShuffleSeed(), 'La graine est conservée.');
+        self::assertNotNull($this->exam($teacher, 'derivation')->getCopiesGeneratedAt());
     }
 
     public function testIdGridFollowsTheDigitsSetting(): void
@@ -167,17 +165,13 @@ final class PrintTest extends WebTestCase
         self::assertStringStartsWith('%PDF', (string) $client->getResponse()->getContent());
         self::assertStringContainsString('attachment; filename=corrige-derivation.pdf', (string) $client->getResponse()->headers->get('Content-Disposition'));
 
-        // Un changement de mise en page rend les copies obsolètes
+        // Sujet verrouillé : enregistrer la mise en page ne retire pas les copies (déverrouillage : ExamLockTest)
         $client->request('GET', '/epreuves/derivation/mise-en-page');
         $client->submitForm('Enregistrer les réglages');
         $client->request('GET', '/epreuves/derivation/impression/copies.pdf');
-        self::assertResponseStatusCodeSame(404);
-        $client->request('GET', '/epreuves/derivation/impression/corrige.pdf');
-        self::assertResponseStatusCodeSame(404);
-        $client->request('GET', '/epreuves/derivation/impression');
-        self::assertAnySelectorTextContains('.alert', 'ne sont plus à jour');
-        self::assertNull($this->exam($teacher, 'derivation')->getCopiesGeneratedAt());
-        self::assertFileDoesNotExist($layoutPath);
+        self::assertResponseIsSuccessful();
+        self::assertNotNull($this->exam($teacher, 'derivation')->getCopiesGeneratedAt());
+        self::assertFileExists($layoutPath);
     }
 
     public function testLongCopiesGetAQrCodeOnEveryPage(): void

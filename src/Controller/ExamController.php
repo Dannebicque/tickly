@@ -10,6 +10,7 @@ use App\Entity\ScanFile;
 use App\Entity\ScanPage;
 use App\Entity\User;
 use App\Exam\ExamDuplicator;
+use App\Exam\ExamLock;
 use App\Exam\ExamSlugger;
 use App\Exam\ExamStep;
 use App\Exam\InvalidSubjectException;
@@ -81,6 +82,7 @@ final class ExamController extends AbstractController
         private readonly ScanStorage $scanStorage,
         private readonly MessageBusInterface $bus,
         private readonly ExamIdentifier $identifier,
+        private readonly ExamLock $lock,
     ) {
     }
 
@@ -169,6 +171,29 @@ final class ExamController extends AbstractController
         return $this->redirectToRoute('app_exam_edit', ['slug' => $copy->getSlug()], Response::HTTP_SEE_OTHER);
     }
 
+    /** Retirer les copies générées pour modifier à nouveau le sujet ; refusé tant que des scans en dépendent. */
+    #[Route('/{slug}/deverrouiller', name: 'app_exam_unlock', methods: ['POST'])]
+    public function unlock(Request $request, #[CurrentUser] User $user, string $slug): Response
+    {
+        $exam = $this->find($user, $slug);
+        if (!$this->isCsrfTokenValid('unlock-exam-'.$exam->getId(), $request->request->getString('_token'))) {
+            $this->addFlash('warn', 'La demande a expiré. Recommencez le déverrouillage.');
+        } elseif (!$this->lock->isLocked($exam)) {
+            $this->addFlash('ok', 'Le sujet n\'est pas verrouillé : vous pouvez le modifier.');
+        } elseif (!$this->lock->canUnlock($exam)) {
+            $this->addFlash('warn', 'Des scans sont déposés pour cette épreuve : supprimez-les à l\'étape Scans avant de déverrouiller, ou dupliquez l\'épreuve.');
+        } elseif ('1' !== $request->request->getString('understood')) {
+            $this->addFlash('warn', 'Cochez « J\'ai compris » pour déverrouiller : les copies déjà imprimées ne serviront plus.');
+        } else {
+            $this->copies->discard($exam);
+            $exam->touch();
+            $this->entityManager->flush();
+            $this->addFlash('ok', 'Sujet déverrouillé : les copies générées sont retirées. Générez-les à nouveau à l\'étape Impression après vos modifications.');
+        }
+
+        return $this->redirectToRoute('app_exam_questions', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+    }
+
     #[Route('/{slug}/supprimer', name: 'app_exam_delete', methods: ['GET', 'POST'])]
     public function delete(Request $request, #[CurrentUser] User $user, string $slug): Response
     {
@@ -200,6 +225,7 @@ final class ExamController extends AbstractController
         $mode = $request->query->getString('mode');
 
         return $this->step($exam, ExamStep::Questions, [
+            'lock' => $this->lock,
             'subject' => $this->subjectMapper->toArray($exam),
             'mode' => \array_key_exists($mode, ExamFormType::EDITOR_MODES) ? $mode : 'form',
         ]);
@@ -217,6 +243,7 @@ final class ExamController extends AbstractController
             return $this->json(['error' => 'La session a expiré. Rechargez la page pour continuer : vos dernières modifications ne sont pas enregistrées.'], Response::HTTP_FORBIDDEN);
         }
 
+        $before = $this->subjectMapper->toArray($exam);
         try {
             $payload = json_decode($request->getContent(), true, 64, \JSON_THROW_ON_ERROR);
             $this->subjectMapper->replace($exam, \is_array($payload) ? ($payload['items'] ?? null) : null);
@@ -226,10 +253,16 @@ final class ExamController extends AbstractController
             return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
+        // Copies générées : rien n'est enregistré (pas de flush) si le sujet imprimé change
+        $after = $this->subjectMapper->toArray($exam);
+        $violation = $this->lock->subjectViolation($exam, $before, $after, \is_array($payload) && true === ($payload['regrade'] ?? false));
+        if (null !== $violation) {
+            return $this->json(['error' => $violation['message'], 'code' => $violation['code']], Response::HTTP_CONFLICT);
+        }
+
         if ([] !== $exam->getQuestions()) {
             $exam->completeStep(ExamStep::Questions);
         }
-        $this->copies->discard($exam);
         $exam->touch();
         $this->entityManager->flush();
 
@@ -247,7 +280,9 @@ final class ExamController extends AbstractController
         $form = $this->createForm(ImportFormType::class);
         $form->handleRequest($request);
 
-        if ($form->isSubmitted() && $form->isValid()) {
+        if ($form->isSubmitted() && $this->lock->isLocked($exam)) {
+            $form->addError(new FormError(ExamLock::LOCKED_MESSAGE));
+        } elseif ($form->isSubmitted() && $form->isValid()) {
             /** @var array{file: ?UploadedFile, source: string, format: string, placement: string} $data */
             $data = $form->getData();
             $text = null !== $data['file'] ? (string) file_get_contents($data['file']->getPathname()) : $data['source'];
@@ -274,7 +309,6 @@ final class ExamController extends AbstractController
                             $scoring->multipleStrategy = $kept[] = mb_substr($result->scoring['multiple'], 0, 500);
                         }
                         $exam->completeStep(ExamStep::Questions);
-                        $this->copies->discard($exam);
                         $exam->touch();
                         $this->entityManager->flush();
                         $plural = $result->questionCount() > 1 ? 's' : '';
@@ -296,6 +330,7 @@ final class ExamController extends AbstractController
 
         return $this->render('exam/import.html.twig', [
             'exam' => $exam,
+            'lock' => $this->lock,
             'form' => $form,
         ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
     }
@@ -328,14 +363,26 @@ final class ExamController extends AbstractController
     public function layout(Request $request, #[CurrentUser] User $user, string $slug): Response
     {
         $exam = $this->find($user, $slug);
-        $form = $this->createForm(LayoutFormType::class, $exam);
+        $locked = $this->lock->isLocked($exam);
+        $regrade = $locked && $this->lock->hasScans($exam);
+        $printed = ExamLock::printedSettings($exam);
+        $graded = ExamLock::gradingSettings($exam);
+        $form = $this->createForm(LayoutFormType::class, $exam, ['locked' => $locked, 'regrade' => $regrade]);
         $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid() && $locked) {
+            // Copies générées : la mise en page ne bouge plus ; le barème, oui (avec confirmation s'il y a des scans)
+            if (ExamLock::printedSettings($exam) !== $printed) {
+                $form->addError(new FormError(ExamLock::LOCKED_MESSAGE));
+            } elseif ($regrade && ExamLock::gradingSettings($exam) !== $graded && true !== $form->get('regrade')->getData()) {
+                $form->get('regrade')->addError(new FormError(ExamLock::REGRADE_MESSAGE));
+            }
+        }
 
         if ($form->isSubmitted() && $form->isValid()) {
             if ([] !== $exam->getQuestions()) {
                 $exam->completeStep(ExamStep::Layout);
             }
-            $this->copies->discard($exam);
             $this->entityManager->flush();
             $this->addFlash('ok', 'Réglages enregistrés.');
 
@@ -343,6 +390,7 @@ final class ExamController extends AbstractController
         }
 
         return $this->step($exam, ExamStep::Layout, [
+            'lock' => $this->lock,
             'subject' => $this->subjectMapper->toArray($exam),
             'form' => $form,
             'previews' => $this->scoringPreview->of($exam),
