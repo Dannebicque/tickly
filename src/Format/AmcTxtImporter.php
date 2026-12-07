@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace App\Format;
 
+use App\Grading\Amc\AmcQuestion;
+use App\Grading\Amc\AmcScorer;
+use App\Grading\Amc\Directives;
+use App\Grading\Amc\ScoringException;
+
 /**
  * Lit un sujet au format AMC-TXT d'Auto Multiple Choice.
  *
@@ -15,6 +20,10 @@ namespace App\Format;
  *   *[ordered]{b=2}     options et barème après les étoiles
  *   *<lines=4> Énoncé   question ouverte
  *   + juste / - fausse  réponses, éventuellement précédées de [..] et {..}
+ *   DefaultScoringS: …  barèmes par défaut (en-tête), repris comme barèmes de l'épreuve
+ *
+ * Les barèmes (question, réponse, défaut) sont repris tels quels ; les points d'une question sont ceux
+ * d'une copie parfaite d'après son barème, comme dans AMC.
  *
  * Le texte suivant une ligne de question ou de réponse la prolonge.
  */
@@ -30,7 +39,8 @@ final class AmcTxtImporter
         $question = null;
         $inHeader = true;
         $lastAnswer = null;
-        $scoringSeen = false;
+        $defaults = [];
+        $globalScoring = false;
         $dropped = ['images' => 0, 'verbatim' => 0];
         $inVerbatim = false;
 
@@ -46,6 +56,14 @@ final class AmcTxtImporter
                 continue;
             }
             if (str_starts_with($line, '#')) {
+                continue;
+            }
+            if ($inHeader && preg_match('/^DefaultScoring([SM])\s*:\s*(.*)$/', $line, $m)) {
+                $defaults['S' === $m[1] ? 'single' : 'multiple'] = trim($m[2]);
+                continue;
+            }
+            if ($inHeader && preg_match('/^LaTeX-BeginDocument\s*:.*\\scoring\{/', $line)) {
+                $globalScoring = true;
                 continue;
             }
             $dropped['images'] += (int) preg_match_all(self::IMAGE, $line);
@@ -68,25 +86,28 @@ final class AmcTxtImporter
             } elseif (preg_match('/^(\*\*?)(?:<([^>]*)>)?(?:\[([^\]]*)\])?(?:<([^>]*)>)?(?:\{([^}]*)\})?\s*(.*)$/u', $line, $m)) {
                 $inHeader = false;
                 $open = $this->openOptions($m[2].','.$m[4]);
-                $scoring = $this->scoring($m[5]);
-                $scoringSeen = $scoringSeen || '' !== $m[5];
                 $multiple = '**' === $m[1];
                 $items[] = [
                     'k' => 'q',
                     'ty' => null !== $open ? 'o' : ($multiple ? 'm' : 'u'),
-                    'p' => $scoring ?? 1.0,
+                    'p' => $this->scoring($m[5]) ?? 1.0,
                     'e' => $this->inline($m[6]),
                     'g' => false,
                     'a' => [],
                     'l' => $open ?? 5,
+                    's' => trim($m[5]),
                 ];
                 $question = array_key_last($items);
                 $lastAnswer = null;
-            } elseif (null !== $question && preg_match('/^([+-])(?:\[[^\]]*\])?(?:\{[^}]*\})?\s*(.*)$/u', $line, $m)) {
+            } elseif (null !== $question && preg_match('/^([+-])(?:\[[^\]]*\])?(?:\{([^}]*)\})?\s*(.*)$/u', $line, $m)) {
                 if ('o' === $items[$question]['ty']) {
-                    continue; // cases du correcteur d'une question ouverte : Tickly les dessine lui-même
+                    // Cases du correcteur d'une question ouverte : Tickly les dessine lui-même, la plus haute donne les points
+                    if (is_numeric(trim($m[2]))) {
+                        $items[$question]['open'][] = (float) trim($m[2]);
+                    }
+                    continue;
                 }
-                $items[$question]['a'][] = ['t' => $this->inline($m[2]), 'ok' => '+' === $m[1]];
+                $items[$question]['a'][] = ['t' => $this->inline($m[3]), 'ok' => '+' === $m[1]] + ('' !== trim($m[2]) ? ['s' => trim($m[2])] : []);
                 $lastAnswer = array_key_last($items[$question]['a']);
             } elseif ($inHeader && preg_match(self::HEADER, $line)) {
                 continue;
@@ -95,14 +116,43 @@ final class AmcTxtImporter
             }
         }
 
+        $number = 0;
+        $withoutScoring = 0;
         foreach ($items as $i => $item) {
-            if ('q' === $item['k'] && 'u' === $item['ty'] && \count(array_filter($item['a'], static fn (array $a): bool => $a['ok'])) > 1) {
-                $items[$i]['ty'] = 'm';
+            if ('q' !== $item['k']) {
+                continue;
+            }
+            ++$number;
+            if ('u' === $item['ty'] && \count(array_filter($item['a'], static fn (array $a): bool => $a['ok'])) > 1) {
+                $items[$i]['ty'] = $item['ty'] = 'm';
+            }
+            if ('o' === $item['ty']) {
+                $items[$i]['p'] = [] !== ($item['open'] ?? []) ? max($item['open']) : $item['p'];
+                unset($items[$i]['s'], $items[$i]['open']);
+                continue;
+            }
+            if ('' === $item['s']) {
+                unset($items[$i]['s']);
+                $withoutScoring += 'm' === $item['ty'] && !isset($defaults['multiple']) && [] === array_filter($item['a'], static fn (array $a): bool => isset($a['s'])) ? 1 : 0;
+            }
+            $items[$i]['p'] = $this->points($items[$i], $defaults['m' === $item['ty'] ? 'multiple' : 'single'] ?? '') ?? $items[$i]['p'];
+            foreach ([$item['s'], ...array_map(static fn (array $a): string => $a['s'] ?? '', $item['a'])] as $strategy) {
+                foreach (Directives::check($strategy) as $problem) {
+                    $warnings[] = \sprintf('Question %d, barème : %s', $number, $problem);
+                }
             }
         }
 
-        if ($scoringSeen) {
-            $warnings[] = 'Barèmes AMC : seuls les points de la bonne réponse (b, haut ou MAX) sont repris. Vérifiez les points et le barème de l\'épreuve.';
+        foreach ($defaults as $strategy) {
+            foreach (Directives::check($strategy) as $problem) {
+                $warnings[] = 'Barème par défaut : '.$problem;
+            }
+        }
+        if ($withoutScoring > 0) {
+            $warnings[] = \sprintf('%d question(s) à plusieurs réponses sans barème : AMC leur donnerait haut=2, Tickly leur applique la règle de l\'épreuve.', $withoutScoring);
+        }
+        if ($globalScoring) {
+            $warnings[] = 'Le barème global (\\scoring{SUF=…} dans LaTeX-BeginDocument) n\'est pas repris : réglez la note finale à l\'étape Mise en page et barème.';
         }
         if ($dropped['images'] > 0) {
             $warnings[] = \sprintf('%d image(s) non reprise(s) : ajoutez-les dans l\'éditeur.', $dropped['images']);
@@ -111,7 +161,7 @@ final class AmcTxtImporter
             $warnings[] = 'Les blocs [verbatim] sont repris comme du texte ordinaire.';
         }
 
-        return new ImportResult($items, $warnings);
+        return new ImportResult($items, $warnings, $defaults);
     }
 
     /**
@@ -140,7 +190,34 @@ final class AmcTxtImporter
         return max(1, min(40, (int) $m[1]));
     }
 
-    /** Points de la question d'après le barème AMC : MAX, sinon haut, sinon b. */
+    /**
+     * Points d'une copie parfaite d'après le barème AMC de la question, comme AMC ; null sans barème.
+     *
+     * @param array<string, mixed> $item
+     */
+    private function points(array $item, string $default): ?float
+    {
+        $answers = \is_array($item['a'] ?? null) ? $item['a'] : [];
+        $strategy = \is_string($item['s'] ?? null) ? $item['s'] : '';
+        $answerStrategies = array_map(static fn (array $a): string => \is_string($a['s'] ?? null) ? $a['s'] : '', $answers);
+        if ('' === $strategy && '' === $default && [] === array_filter($answerStrategies)) {
+            return null;
+        }
+        try {
+            $max = (new AmcScorer())->max(new AmcQuestion(
+                'm' === $item['ty'],
+                array_map(static fn (array $a): bool => true === ($a['ok'] ?? false), $answers),
+                $answerStrategies,
+                array_values(array_filter([$default, $strategy])),
+            ));
+        } catch (ScoringException) {
+            return null;
+        }
+
+        return $max > 0 ? round($max, 4) : null;
+    }
+
+    /** Points de la question d'après le barème AMC : MAX, sinon haut, sinon b (repli si le calcul échoue). */
     private function scoring(string $scoring): ?float
     {
         foreach (['MAX', 'haut', 'b'] as $key) {

@@ -13,12 +13,14 @@ namespace App\Format;
 final readonly class ImportResult
 {
     /**
-     * @param list<array<string, mixed>> $items
-     * @param list<string>               $warnings
+     * @param list<array<string, mixed>>                $items
+     * @param list<string>                              $warnings
+     * @param array{single?: string, multiple?: string} $scoring  barèmes par défaut de l'épreuve (DefaultScoringS/M d'AMC)
      */
     public function __construct(
         public array $items,
         public array $warnings = [],
+        public array $scoring = [],
     ) {
     }
 

@@ -21,6 +21,7 @@ use App\Form\GenerateCopiesFormType;
 use App\Form\ImportFormType;
 use App\Form\LayoutFormType;
 use App\Form\ScanUploadFormType;
+use App\Format\AmcTxtExporter;
 use App\Format\SubjectFormat;
 use App\Format\SubjectImporter;
 use App\Format\TicklyText;
@@ -262,12 +263,25 @@ final class ExamController extends AbstractController
                 } else {
                     try {
                         $this->subjectMapper->replace($exam, $items);
+                        // Barèmes par défaut d'AMC : ceux de l'épreuve, s'ils sont libres ou si le sujet est remplacé
+                        $kept = [];
+                        $scoring = $exam->getScoring();
+                        $replace = 'replace' === $data['placement'];
+                        if (isset($result->scoring['single']) && ($replace || '' === $scoring->singleStrategy)) {
+                            $scoring->singleStrategy = $kept[] = mb_substr($result->scoring['single'], 0, 500);
+                        }
+                        if (isset($result->scoring['multiple']) && ($replace || '' === $scoring->multipleStrategy)) {
+                            $scoring->multipleStrategy = $kept[] = mb_substr($result->scoring['multiple'], 0, 500);
+                        }
                         $exam->completeStep(ExamStep::Questions);
                         $this->copies->discard($exam);
                         $exam->touch();
                         $this->entityManager->flush();
                         $plural = $result->questionCount() > 1 ? 's' : '';
                         $this->addFlash('ok', \sprintf('%d question%s importée%s.', $result->questionCount(), $plural, $plural));
+                        if ([] !== $kept) {
+                            $this->addFlash('ok', 'Barème par défaut d\'AMC repris dans le barème détaillé de l\'épreuve : '.implode(' ; ', $kept).'.');
+                        }
                         foreach ($result->warnings as $warning) {
                             $this->addFlash('warn', $warning);
                         }
@@ -295,6 +309,18 @@ final class ExamController extends AbstractController
         return new Response($format->serialize($this->subjectMapper->toArray($exam))."\n", Response::HTTP_OK, [
             'Content-Type' => 'text/plain; charset=UTF-8',
             'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $exam->getSlug().'.txt'),
+        ]);
+    }
+
+    /** Le sujet au format AMC-TXT, barèmes compris, pour Auto Multiple Choice. */
+    #[Route('/{slug}/sujet-amc.txt', name: 'app_exam_export_amc', methods: ['GET'])]
+    public function exportAmc(#[CurrentUser] User $user, string $slug, AmcTxtExporter $exporter): Response
+    {
+        $exam = $this->find($user, $slug);
+
+        return new Response($exporter->export($exam), Response::HTTP_OK, [
+            'Content-Type' => 'text/plain; charset=UTF-8',
+            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $exam->getSlug().'-amc.txt'),
         ]);
     }
 

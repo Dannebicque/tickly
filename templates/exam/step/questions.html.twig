@@ -5,6 +5,7 @@
         <div class="row">
             <a class="btn btn--ghost" href="{{ path('app_exam_import', {slug: exam.slug}) }}">Importer des questions</a>
             <a class="btn btn--ghost" href="{{ path('app_exam_export_text', {slug: exam.slug}) }}" download>Télécharger le sujet (texte)</a>
+            <a class="btn btn--ghost" href="{{ path('app_exam_export_amc', {slug: exam.slug}) }}" download><span class="sr-only">Télécharger le sujet au format </span>AMC-TXT</a>
             <a class="btn" href="{{ path('app_exam_mise_en_page', {slug: exam.slug}) }}">Étape suivante : mise en page</a>
         </div>
     </twig:PageHead>

@@ -81,6 +81,12 @@ final class ScoringEnv
         return $env;
     }
 
+    /** @return array<string, string> réglages en vigueur, dans l'ordre */
+    public function directives(): array
+    {
+        return $this->directives;
+    }
+
     public function has(string $key): bool
     {
         return '' !== ($this->directives[$key] ?? '');

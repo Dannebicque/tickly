@@ -56,7 +56,7 @@ final class AmcTxtImporterTest extends TestCase
         self::assertSame([['t' => 'Yaoundé', 'ok' => true], ['t' => 'Douala', 'ok' => false]], $items[1]['a']);
 
         self::assertSame(2.0, $items[2]['p'], 'b=2 donne les points');
-        self::assertSame('New York', $items[2]['a'][1]['t'], 'Barème de réponse retiré');
+        self::assertSame('New York', $items[2]['a'][1]['t'], 'Barème de réponse retiré du texte');
 
         self::assertSame('m', $items[3]['ty']);
         self::assertSame(3.0, $items[3]['p']);
@@ -74,8 +74,32 @@ final class AmcTxtImporterTest extends TestCase
     {
         $warnings = implode("\n", (new AmcTxtImporter())->parse(self::SAMPLE)->warnings);
 
-        self::assertStringContainsString('Barèmes AMC', $warnings);
+        self::assertStringNotContainsString('barème', $warnings, 'Les barèmes sont repris');
         self::assertStringContainsString('1 image(s)', $warnings);
+    }
+
+    public function testScoringIsKept(): void
+    {
+        $result = (new AmcTxtImporter())->parse(self::SAMPLE);
+        $items = $result->items;
+
+        self::assertSame('b=2,m=-1', $items[2]['s']);
+        self::assertSame('-2', $items[2]['a'][1]['s']);
+        self::assertSame('haut=3', $items[3]['s']);
+        self::assertSame(3.0, $items[3]['p']);
+        self::assertSame(2.0, $items[4]['p'], 'Question ouverte : la case du correcteur la plus haute');
+        self::assertArrayNotHasKey('s', $items[1]);
+        self::assertSame([], $result->scoring);
+    }
+
+    public function testDefaultScoringAndProblemsAreReported(): void
+    {
+        $result = (new AmcTxtImporter())->parse("DefaultScoringS: b=3,m=-1\nDefaultScoringM: zz=1\n\n* Q1\n+ a\n- b\n\n**{b=1,P=1} Q2\n+ a\n+ b\n- c\n");
+
+        self::assertSame(['single' => 'b=3,m=-1', 'multiple' => 'zz=1'], $result->scoring);
+        self::assertSame(3.0, $result->items[0]['p'], 'DefaultScoringS : b=3');
+        self::assertSame(1.0, $result->items[1]['p'], 'Plafond P=1');
+        self::assertContains('Barème par défaut : Réglage « zz » inconnu.', $result->warnings);
     }
 
     public function testHeadersAndCommentsAreNotQuestions(): void
