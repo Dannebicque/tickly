@@ -708,7 +708,6 @@ final class ExamController extends AbstractController
             'exam' => $exam,
             'step' => $step,
             'steps' => ExamStep::cases(),
-            // Étapes pas encore branchées sur la base : données d'exemple, signalées à l'écran
             // Pastilles de la ligne d'étapes : points à vérifier qui restent
             'pending' => $this->pending($exam),
         ] + $parameters, new Response(status: $status));

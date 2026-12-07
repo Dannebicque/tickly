@@ -16,7 +16,7 @@ import { chromium } from 'playwright';
 const BASE_URL = process.env.BASE_URL ?? 'http://127.0.0.1:6600';
 const EMAIL = process.env.A11Y_EMAIL ?? 'demo@tickly.test';
 const PASSWORD = process.env.A11Y_PASSWORD ?? 'demonstration-tickly';
-const PUBLIC_PAGES = ['/connexion', '/inscription', '/inscription?erreurs=1'];
+const PUBLIC_PAGES = ['/connexion', '/inscription', '/inscription?erreurs=1', '/mot-de-passe-oublie', '/mot-de-passe-oublie?erreurs=1', '/mot-de-passe/nouveau'];
 const STEPS = ['questions', 'mise-en-page', 'impression', 'scans', 'verification', 'identification', 'notes'];
 const PAGES = [
     '/epreuves',
@@ -34,6 +34,7 @@ const PAGES = [
     '/depots',
     '/depots?erreurs=1',
     '/compte',
+    '/compte?mdp=1',
     '/design-system',
     ...STEPS.map((step) => `/epreuves/derivation/${step}`),
     '/epreuves/thermo/verification',
@@ -49,13 +50,16 @@ let failures = 0;
 
 /**
  * Ouvre la page. « ?erreurs=1 » envoie le formulaire vide pour auditer l'affichage des erreurs ;
- * « ?apercu=1 » colle une liste d'élèves et affiche son aperçu ; « ?premiere=1 » ouvre le premier lien du tableau.
+ * « ?mdp=1 » envoie vide le formulaire du mot de passe (compte) ; « ?apercu=1 » colle une liste d'élèves et affiche son aperçu ; « ?premiere=1 » ouvre le premier lien du tableau.
  */
 async function open(page, path) {
     const [url, query] = path.split('?');
     await page.goto(BASE_URL + url, { waitUntil: 'networkidle' });
     if (query === 'erreurs=1') {
         await page.locator('main form button[type="submit"]').first().click();
+        await page.waitForLoadState('networkidle');
+    } else if (query === 'mdp=1') {
+        await page.getByRole('button', { name: 'Changer le mot de passe' }).click();
         await page.waitForLoadState('networkidle');
     } else if (query === 'apercu=1') {
         await page.getByLabel('Nom de la liste').fill('Terminale, groupe 2');
