@@ -130,7 +130,8 @@
                         </span>
                     </li>
                 </ul>
-                <button ref="addAnswerButton" class="btn btn--sm" type="button" @click="addAnswer">+ Ajouter une réponse</button>
+                <button v-if="item.a.length < LETTERS.length" ref="addAnswerButton" class="btn btn--sm" type="button" @click="addAnswer">+ Ajouter une réponse</button>
+                <p v-else class="hint">{{ LETTERS.length }} réponses au plus, de A à {{ LETTERS.at(-1) }}.</p>
                 <p v-if="!item.a.some((a) => a.ok)" class="field-error" style="margin-top: 8px">Cochez au moins une bonne réponse.</p>
             </fieldset>
 

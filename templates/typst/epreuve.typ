@@ -244,11 +244,12 @@
 })
 
 // --- Feuille réponse séparée -----------------------------------------------------
-#let sheet-row(q) = box(inset: (y: 1.4mm), [
-  #box(width: 9mm * k, align(right, text(weight: "bold")[#q.n]))#h(2mm)
-  #for (i, l) in q.letters.enumerate() [#cb(letter: l, info: (kind: "answer", q: q.n, a: i, ty: q.ty)) #h(1.8mm)]
-  #if q.ty == "m" { text(size: 8pt * k, weight: "bold")[◆] }
-])
+// Numéro à gauche, cases à droite : une question à beaucoup de réponses (jusqu'à Z) passe à la ligne sous ses cases
+#let sheet-row(q) = block(inset: (y: 1.4mm), breakable: false, grid(
+  columns: (9mm * k, auto), column-gutter: 2mm, align: (right + top, left + top),
+  pad(top: 0.6mm, text(weight: "bold")[#q.n]),
+  par(leading: 2.4mm)[#for (i, l) in q.letters.enumerate() [#cb(letter: l, info: (kind: "answer", q: q.n, a: i, ty: q.ty)) #h(1.8mm)]#if q.ty == "m" { text(size: 8pt * k, weight: "bold")[◆] }],
+))
 
 #let answer-sheet(copy) = {
   title-block(copy, [Feuille réponse · Copie n° #copy.no])
@@ -259,7 +260,7 @@
   if closed.len() > 0 {
     text(weight: "bold")[Réponses aux questions à cocher]
     v(1mm)
-    columns(if exam.large { 1 } else { 2 }, gutter: 8mm, closed.map(sheet-row).join(linebreak()))
+    columns(if exam.large { 1 } else { 2 }, gutter: 8mm, closed.map(sheet-row).join())
   }
   for q in copy.items.filter(i => i.k == "q" and i.ty == "o") {
     block(breakable: false, above: 5mm, {

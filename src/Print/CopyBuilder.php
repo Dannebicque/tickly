@@ -40,7 +40,7 @@ final readonly class CopyBuilder
     public const int MAX_COPIES = 2000;
     /** QR codes préparés par copie au premier essai : assez pour la plupart des sujets. */
     public const int QR_PAGES = 8;
-    private const string LETTERS = 'ABCDEFGHIJ';
+    private const string LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
     public function __construct(private FormatExtension $format)
     {

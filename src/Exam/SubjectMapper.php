@@ -31,7 +31,8 @@ use App\Entity\SharedText;
 final class SubjectMapper
 {
     public const MAX_ITEMS = 500;
-    public const MAX_ANSWERS = 10;
+    /** Une lettre par réponse (A à Z) : seule limite, la copie et la lecture des scans tiennent au-delà de 10. */
+    public const MAX_ANSWERS = 26;
     public const MAX_TEXT = 20000;
     public const MAX_POINTS = 100;
     public const MAX_LINES = 40;
@@ -87,6 +88,30 @@ final class SubjectMapper
         foreach ($built as $item) {
             $exam->addItem($item);
         }
+    }
+
+    /**
+     * Tous les éléments refusés d'un sujet, au lieu du premier seulement : pour situer chaque
+     * erreur d'un fichier importé. Message sans le préfixe « Élément N : ».
+     *
+     * @param list<mixed> $items
+     *
+     * @return array<int, string> message par position (à partir de 1)
+     */
+    public function problems(array $items): array
+    {
+        $problems = [];
+        $previous = null;
+        foreach ($items as $i => $raw) {
+            try {
+                $previous = $this->build($raw, $i + 1, $previous);
+            } catch (InvalidSubjectException $e) {
+                $problems[$i + 1] = (string) preg_replace('/^Élément \d+ : /u', '', $e->getMessage());
+                $previous = null;
+            }
+        }
+
+        return $problems;
     }
 
     /** @return SectionData */
@@ -170,8 +195,11 @@ final class SubjectMapper
         }
 
         $answers = $raw['a'] ?? [];
-        if (!\is_array($answers) || !array_is_list($answers) || \count($answers) > self::MAX_ANSWERS) {
-            throw new InvalidSubjectException(\sprintf('Élément %d : une question compte au plus %d réponses.', $position, self::MAX_ANSWERS));
+        if (!\is_array($answers) || !array_is_list($answers)) {
+            throw new InvalidSubjectException(\sprintf('Élément %d : réponses illisibles.', $position));
+        }
+        if (\count($answers) > self::MAX_ANSWERS) {
+            throw new InvalidSubjectException(\sprintf('Élément %d : une question compte au plus %d réponses, de A à Z (%d ici). Retirez des réponses ou partagez la question en deux.', $position, self::MAX_ANSWERS, \count($answers)));
         }
         $correctSeen = false;
         foreach ($answers as $answer) {

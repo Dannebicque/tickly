@@ -13,7 +13,8 @@ use App\Grading\Rules\RuleException;
  *
  *   Title: …            en-têtes « Clé: valeur » avant la première question (ignorés)
  *   # …                 commentaire
- *   *( Titre / *)       groupe de questions → section
+ *   *( Titre / *)       groupe de questions → section ; avec un texte avant la première question
+ *                       (cas pratique), texte commun suivi de questions rattachées
  *   [== Titre ==]       titre → section
  *   * Énoncé            question à une réponse ; ** : plusieurs réponses
  *   *[ordered]{b=2}     options et barème après les étoiles
@@ -24,7 +25,10 @@ use App\Grading\Rules\RuleException;
  * Les barèmes (question, réponse, défaut) sont repris tels quels ; les points d'une question sont ceux
  * d'une copie parfaite d'après son barème, comme dans AMC.
  *
- * Le texte suivant une ligne de question ou de réponse la prolonge.
+ * Le texte suivant une ligne de question ou de réponse la prolonge. L'en-tête est facultatif.
+ *
+ * La ligne du fichier où commence chaque élément est gardée (ImportResult::$lines) pour situer les
+ * erreurs ; ce qui est ignoré ou douteux est signalé avec sa ligne (ImportResult::$notes).
  */
 final class AmcTxtImporter
 {
@@ -42,9 +46,14 @@ final class AmcTxtImporter
         $globalScoring = false;
         $dropped = ['images' => 0, 'verbatim' => 0];
         $inVerbatim = false;
+        $lines = [];
+        $notes = [];
+        $group = null;
+        $n = 0;
 
         foreach (preg_split('/\R/u', $text) ?: [] as $raw) {
             $line = rtrim($raw);
+            ++$n;
 
             if ($inVerbatim) {
                 if (str_starts_with(trim($line), '[/verbatim]')) {
@@ -74,13 +83,16 @@ final class AmcTxtImporter
 
             if (preg_match('/^\*\((?:\[[^\]]*\])?\s*(.*)$/u', $line, $m)) {
                 $items[] = ['k' => 'sec', 't' => $this->inline($m[1])];
+                $lines[] = $n;
+                $group = array_key_last($items);
                 $question = $lastAnswer = null;
                 $inHeader = false;
             } elseif (str_starts_with($line, '*)')) {
-                $question = $lastAnswer = null;
+                $question = $lastAnswer = $group = null;
             } elseif (preg_match('/^\[==\s*(.*?)\s*==\]\s*$/u', $line, $m)) {
                 $items[] = ['k' => 'sec', 't' => $this->inline($m[1])];
-                $question = $lastAnswer = null;
+                $lines[] = $n;
+                $question = $lastAnswer = $group = null;
                 $inHeader = false;
             } elseif (preg_match('/^(\*\*?)(?:<([^>]*)>)?(?:\[([^\]]*)\])?(?:<([^>]*)>)?(?:\{([^}]*)\})?\s*(.*)$/u', $line, $m)) {
                 $inHeader = false;
@@ -91,11 +103,13 @@ final class AmcTxtImporter
                     'ty' => null !== $open ? 'o' : ($multiple ? 'm' : 'u'),
                     'p' => $this->scoring($m[5]) ?? 1.0,
                     'e' => $this->inline($m[6]),
-                    'g' => false,
+                    // Question d'un groupe ouvert par un cas pratique : rattachée à son texte
+                    'g' => null !== $group && 'grp' === $items[$group]['k'],
                     'a' => [],
                     'l' => $open ?? 5,
                     's' => trim($m[5]),
                 ];
+                $lines[] = $n;
                 $question = array_key_last($items);
                 $lastAnswer = null;
             } elseif (null !== $question && preg_match('/^([+-])(?:\[[^\]]*\])?(?:\{([^}]*)\})?\s*(.*)$/u', $line, $m)) {
@@ -106,17 +120,35 @@ final class AmcTxtImporter
                     }
                     continue;
                 }
-                $items[$question]['a'][] = ['t' => $this->inline($m[3]), 'ok' => '+' === $m[1]] + ('' !== trim($m[2]) ? ['s' => trim($m[2])] : []);
+                $answer = $this->inline($m[3]);
+                foreach ($items[$question]['a'] as $previous) {
+                    if (mb_strtolower($previous['t']) === mb_strtolower($answer) && '' !== $answer) {
+                        $notes[] = ['line' => $n, 'message' => \sprintf('la réponse « %s » est écrite deux fois dans la même question.', $this->excerpt($answer))];
+                        break;
+                    }
+                }
+                $items[$question]['a'][] = ['t' => $answer, 'ok' => '+' === $m[1]] + ('' !== trim($m[2]) ? ['s' => trim($m[2])] : []);
                 $lastAnswer = array_key_last($items[$question]['a']);
             } elseif ($inHeader && preg_match(self::HEADER, $line)) {
                 continue;
             } elseif (null !== $question && '' !== trim($line)) {
                 $this->append($items, $question, $lastAnswer, $line);
+            } elseif (null !== $group && '' !== trim($line)) {
+                // Texte d'un groupe avant sa première question (cas pratique) : la section devient un texte commun
+                if ('sec' === $items[$group]['k']) {
+                    $items[$group] = ['k' => 'grp', 't' => $items[$group]['t'], 'x' => ''];
+                }
+                $items[$group]['x'] = ltrim($items[$group]['x']."\n".$this->inline($line));
+            } elseif ('' !== trim($line) && (!$inHeader || preg_match('/^[+-]/', $line))) {
+                $notes[] = ['line' => $n, 'message' => preg_match('/^[+-]/', $line)
+                    ? 'réponse placée avant toute question : elle n\'est pas reprise.'
+                    : \sprintf('texte hors d\'une question, non repris : « %s ».', $this->excerpt(trim($line)))];
             }
         }
 
         $number = 0;
         $withoutScoring = 0;
+        $numbered = 0;
         foreach ($defaults as $type => $strategy) {
             [$defaults[$type], $skipped] = AmcScoring::toTickly($strategy);
             foreach ($skipped as $message) {
@@ -131,6 +163,21 @@ final class AmcTxtImporter
                 continue;
             }
             ++$number;
+            $line = $lines[$i];
+            // Numéro écrit à la main (« Q12 … ») : Tickly numérote lui-même les questions
+            $statement = (string) preg_replace('/^Q\d+\s*[.:)\-–]?\s*/u', '', $item['e'], 1, $count);
+            if (1 === $count && '' !== $statement) {
+                $items[$i]['e'] = $item['e'] = $statement;
+                ++$numbered;
+            }
+            if ('' === $item['e']) {
+                $notes[] = ['line' => $line, 'message' => 'question sans énoncé.'];
+            }
+            if ('o' !== $item['ty'] && [] === $item['a']) {
+                $notes[] = ['line' => $line, 'message' => 'question sans réponse proposée (lignes commençant par + ou -).'];
+            } elseif ('o' !== $item['ty'] && [] === array_filter($item['a'], static fn (array $a): bool => $a['ok'])) {
+                $notes[] = ['line' => $line, 'message' => 'aucune réponse juste (ligne commençant par +).'];
+            }
             if ('u' === $item['ty'] && \count(array_filter($item['a'], static fn (array $a): bool => $a['ok'])) > 1) {
                 $items[$i]['ty'] = $item['ty'] = 'm';
             }
@@ -171,6 +218,9 @@ final class AmcTxtImporter
         if ($withoutScoring > 0) {
             $warnings[] = \sprintf('%d question(s) à plusieurs réponses sans barème : AMC leur applique son barème par défaut, Tickly la règle de l\'épreuve.', $withoutScoring);
         }
+        if ($numbered > 0) {
+            $warnings[] = \sprintf('%d énoncé(s) commençaient par un numéro (Q1, Q2…) : il est retiré, Tickly numérote les questions lui-même.', $numbered);
+        }
         if ($globalScoring) {
             $warnings[] = 'Le barème global (\\scoring{SUF=…} dans LaTeX-BeginDocument) n\'est pas repris : réglez la note finale à l\'étape Mise en page et barème.';
         }
@@ -181,7 +231,9 @@ final class AmcTxtImporter
             $warnings[] = 'Les blocs [verbatim] sont repris comme du texte ordinaire.';
         }
 
-        return new ImportResult($items, $warnings, $defaults);
+        usort($notes, static fn (array $a, array $b): int => $a['line'] <=> $b['line']);
+
+        return new ImportResult($items, $warnings, $defaults, $lines, $notes);
     }
 
     /**
@@ -198,6 +250,11 @@ final class AmcTxtImporter
         } else {
             $items[$question]['e'] = trim($items[$question]['e'].' '.$text);
         }
+    }
+
+    private function excerpt(string $text): string
+    {
+        return mb_strlen($text) > 60 ? rtrim(mb_substr($text, 0, 59)).'…' : $text;
     }
 
     /** Nombre de lignes d'une question ouverte (<lines=4>), ou null si ce n'en est pas une. */

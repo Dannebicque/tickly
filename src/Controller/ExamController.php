@@ -25,6 +25,7 @@ use App\Form\ImportFormType;
 use App\Form\LayoutFormType;
 use App\Form\ScanUploadFormType;
 use App\Format\AmcTxtExporter;
+use App\Format\ImportReport;
 use App\Format\SubjectFormat;
 use App\Format\SubjectImporter;
 use App\Format\TicklyText;
@@ -74,6 +75,9 @@ use Symfony\Component\String\Slugger\AsciiSlugger;
 #[Route('/epreuves')]
 final class ExamController extends AbstractController
 {
+    /** Erreurs ou remarques d'import listées à l'écran ; le fichier annoté les donne toutes. */
+    private const MAX_IMPORT_ERRORS = 15;
+
     public function __construct(
         private readonly ExamRepository $exams,
         private readonly EntityManagerInterface $entityManager,
@@ -291,6 +295,7 @@ final class ExamController extends AbstractController
         $exam = $this->find($user, $slug);
         $form = $this->createForm(ImportFormType::class);
         $form->handleRequest($request);
+        $rejected = null;
 
         if ($form->isSubmitted() && $this->lock->isLocked($exam)) {
             $form->addError(new FormError(ExamLock::LOCKED_MESSAGE));
@@ -298,15 +303,28 @@ final class ExamController extends AbstractController
             /** @var array{file: ?UploadedFile, source: string, format: string, placement: string} $data */
             $data = $form->getData();
             $text = null !== $data['file'] ? (string) file_get_contents($data['file']->getPathname()) : $data['source'];
+            // Les erreurs vont sous le champ qui a servi : le fichier envoyé, ou le texte collé
+            $field = $form->get(null !== $data['file'] ? 'file' : 'source');
 
             if (!mb_check_encoding($text, 'UTF-8')) {
                 $form->get('file')->addError(new FormError('Ce fichier n\'est pas un texte lisible (UTF-8). Enregistrez-le en texte UTF-8, puis réessayez.'));
             } else {
                 $result = $importer->import($text, SubjectFormat::tryFrom($data['format']));
                 $items = 'replace' === $data['placement'] ? $result->items : [...$this->subjectMapper->toArray($exam), ...$result->items];
+                // Tous les éléments refusés d'un coup, chacun situé par sa ligne, plutôt que le premier seul
+                $report = ImportReport::fromProblems($result, $this->subjectMapper->problems($result->items));
 
                 if (0 === $result->questionCount()) {
-                    $form->get('source')->addError(new FormError('Aucune question reconnue. Vérifiez le format choisi.'));
+                    $field->addError(new FormError('Aucune question reconnue. Vérifiez le format choisi.'));
+                } elseif ([] !== $report->errors) {
+                    $count = \count($report->errors);
+                    $rejected = ['count' => $count, 'file' => null !== $data['file'], 'annotated' => $report->isLocated() ? $report->annotate($text) : null];
+                    foreach (\array_slice($report->errors, 0, self::MAX_IMPORT_ERRORS) as $error) {
+                        $field->addError(new FormError(ImportReport::describe($error['line'], $error['message'], $error['position'])));
+                    }
+                    if ($count > self::MAX_IMPORT_ERRORS) {
+                        $field->addError(new FormError(\sprintf('Et %d autres%s.', $count - self::MAX_IMPORT_ERRORS, null !== $rejected['annotated'] ? ' : voyez le texte annoté' : '')));
+                    }
                 } else {
                     try {
                         $this->subjectMapper->replace($exam, $items);
@@ -336,6 +354,12 @@ final class ExamController extends AbstractController
                         foreach ($result->warnings as $warning) {
                             $this->addFlash('warn', $warning);
                         }
+                        foreach (\array_slice($result->notes, 0, self::MAX_IMPORT_ERRORS) as $note) {
+                            $this->addFlash('warn', ImportReport::describe($note['line'], $note['message']));
+                        }
+                        if (\count($result->notes) > self::MAX_IMPORT_ERRORS) {
+                            $this->addFlash('warn', \sprintf('Et %d autres remarques.', \count($result->notes) - self::MAX_IMPORT_ERRORS));
+                        }
 
                         return $this->redirectToRoute('app_exam_questions', ['slug' => $slug], Response::HTTP_SEE_OTHER);
                     } catch (InvalidSubjectException $e) {
@@ -349,6 +373,7 @@ final class ExamController extends AbstractController
             'exam' => $exam,
             'lock' => $this->lock,
             'form' => $form,
+            'rejected' => $rejected,
         ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
     }
 

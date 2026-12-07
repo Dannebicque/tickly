@@ -1,0 +1,53 @@
+**[columns=3] Q1 Qu'est-ce qu'une personne morale ? 
+
+- un objet
++ une société
+- un bien meuble
+	
+**[columns=4] Q2 Le droit objectif a un caractère contraignant ? 
++ Vrai
+- Faux
+- Parfois
+
+**[columns=4] Q4 L'énoncé continue
+sur une deuxième ligne, avec « guillemets » et apostrophe’typographique.  
+- Vrai
++ Faux
+
+*[columns=2] Q5 Le tribunal des conflits est :
+
++ chargé de régler les conflits de compétence.
+- la juridiction de premier degré.
+
+*( Cas pratique 
+Louis et sa « boîte informatique »
+
+Louis vient de s’installer à son compte.
+Il n'a aucun associé.
+
+**[columns=4] Q6 Quelle structure Louis a-t-il créée ?
+
+- une SA
++ une entreprise individuelle
++ une EURL
+
+**[columns=3] Q7
+Quels biens sont des immeubles ?
+
++ son local de 40 m²
+- son vélo
+*)
+
+**[columns=5] Q9 Vous allez donc créer une :
+- SARL
+- SA
+- EURL
+- SCOOP
+- Entreprise individuelle
+- SCP
+- SCI
+- SAOS
+- SCOOP
+- SCM
+- association de loi 1901
++ auto-entreprise 
