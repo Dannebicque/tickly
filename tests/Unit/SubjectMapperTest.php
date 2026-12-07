@@ -79,18 +79,18 @@ final class SubjectMapperTest extends TestCase
         yield 'élément inconnu' => [[['k' => 'img']], 'type inconnu'];
         yield 'type de question' => [[['k' => 'q', 'ty' => 'x']], 'type de question inconnu'];
         yield 'points négatifs' => [[['k' => 'q', 'ty' => 'u', 'p' => -1]], 'points'];
-        yield 'trop de réponses' => [[['k' => 'q', 'ty' => 'm', 'p' => 1, 'a' => array_fill(0, 11, ['t' => 'x', 'ok' => false])]], 'au plus 10 réponses'];
+        yield 'trop de réponses' => [[['k' => 'q', 'ty' => 'm', 'p' => 1, 'a' => array_fill(0, 27, ['t' => 'x', 'ok' => false])]], 'au plus 26 réponses'];
         yield 'lignes' => [[['k' => 'q', 'ty' => 'o', 'p' => 1, 'l' => 0]], 'lignes'];
         yield 'texte non chaîne' => [[['k' => 'sec', 't' => ['x']]], 'texte illisible'];
     }
 
     public function testProblemsListsEveryRefusedElement(): void
     {
-        $tooMany = ['k' => 'q', 'ty' => 'm', 'p' => 1, 'e' => 'Q', 'a' => array_fill(0, 12, ['t' => 'x', 'ok' => false])];
+        $tooMany = ['k' => 'q', 'ty' => 'm', 'p' => 1, 'e' => 'Q', 'a' => array_fill(0, 27, ['t' => 'x', 'ok' => false])];
         $problems = (new SubjectMapper())->problems([['k' => 'sec', 't' => 'Partie'], $tooMany, ['k' => 'q', 'ty' => 'u', 'p' => 1, 'e' => 'Ok', 'a' => []], $tooMany]);
 
         self::assertSame([2, 4], array_keys($problems));
-        self::assertSame('une question compte au plus 10 réponses (12 ici). Retirez des réponses ou partagez la question en deux.', $problems[2]);
+        self::assertSame('une question compte au plus 26 réponses, de A à Z (27 ici). Retirez des réponses ou partagez la question en deux.', $problems[2]);
     }
 
     #[DataProvider('invalidSubjects')]

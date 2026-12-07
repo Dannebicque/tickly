@@ -31,7 +31,8 @@ use App\Entity\SharedText;
 final class SubjectMapper
 {
     public const MAX_ITEMS = 500;
-    public const MAX_ANSWERS = 10;
+    /** Une lettre par réponse (A à Z) : seule limite, la copie et la lecture des scans tiennent au-delà de 10. */
+    public const MAX_ANSWERS = 26;
     public const MAX_TEXT = 20000;
     public const MAX_POINTS = 100;
     public const MAX_LINES = 40;
@@ -198,7 +199,7 @@ final class SubjectMapper
             throw new InvalidSubjectException(\sprintf('Élément %d : réponses illisibles.', $position));
         }
         if (\count($answers) > self::MAX_ANSWERS) {
-            throw new InvalidSubjectException(\sprintf('Élément %d : une question compte au plus %d réponses (%d ici). Retirez des réponses ou partagez la question en deux.', $position, self::MAX_ANSWERS, \count($answers)));
+            throw new InvalidSubjectException(\sprintf('Élément %d : une question compte au plus %d réponses, de A à Z (%d ici). Retirez des réponses ou partagez la question en deux.', $position, self::MAX_ANSWERS, \count($answers)));
         }
         $correctSeen = false;
         foreach ($answers as $answer) {

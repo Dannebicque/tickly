@@ -18,7 +18,7 @@ use App\Typst\LatexToTypst;
  */
 final readonly class AnswerKeyBuilder
 {
-    private const string LETTERS = 'ABCDEFGHIJ';
+    private const string LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
     public function __construct(private FormatExtension $format)
     {
