@@ -39,7 +39,7 @@ PW_IMAGE   = mcr.microsoft.com/playwright:v$(PW_VERSION)-noble
 # Arguments libres : make console c="debug:router", make test c="--filter=PagesTest"
 c ?=
 
-.PHONY: help install doctor build up down restart ps logs logs-php logs-scans worker-restart vite sh sh-node \
+.PHONY: help install image-prod image-prod-check doctor build up down restart ps logs logs-php logs-scans worker-restart vite sh sh-node \
 	console composer npm vendor node_modules assets watch db db-reset \
 	test test-php test-js test-scanner cs cs-fix lint stan qa a11y a11y-host copie ci reset
 
@@ -61,6 +61,14 @@ install: .env.local ## Première mise en route : image, conteneurs, dépendances
 .env.local:
 	cp .env.local.dist .env.local
 	@echo "→ .env.local créé depuis .env.local.dist (à adapter si besoin)."
+
+image-prod: ## Construit et vérifie l'image de production (avant un déploiement, voir docs/deploiement.md)
+	docker build --target prod -t tickly:latest .
+	$(MAKE) image-prod-check
+
+image-prod-check: ## Vérifie l'image de production déjà construite : Symfony en prod, assets, Typst
+	docker run --rm --entrypoint sh -e APP_SECRET=verification tickly:latest -c \
+		'php bin/console about | grep -E "Environment +prod" && test -f public/build/entrypoints.json && typst --version'
 
 doctor: ## Diagnostique l'environnement (Docker, horloge, disque, réseau, ports)
 	@HTTP_PORT=$(HTTP_PORT) VITE_PORT=$(VITE_PORT) DB_PORT=$(DB_PORT) MAILPIT_PORT=$(MAILPIT_PORT) sh docker/doctor.sh

@@ -6,7 +6,8 @@
         <title>{% block title %}{% endblock %} · Tickly</title>
         <meta name="description" content="Tickly : créer, imprimer et corriger des QCM papier depuis le navigateur.">
         <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
-        {# Applique le thème choisi avant l'affichage, pour éviter un flash clair en mode sombre #}
+        {# Applique le thème choisi avant l'affichage, pour éviter un flash clair en mode sombre.
+           Script autorisé par son empreinte dans la CSP de deploy/docker-compose.yaml : à recalculer s'il change. #}
         <script>try{var t=localStorage.getItem('tickly-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
         {% block stylesheets %}
             {{ reprise_entry_link_tags('app') }}

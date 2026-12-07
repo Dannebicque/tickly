@@ -50,15 +50,39 @@ ENV APP_ENV=dev XDEBUG_MODE=off
 RUN mv "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini" \
     && install-php-extensions xdebug
 
-# --- Production : à finaliser avec l'hébergement -------------------------------
-FROM base AS prod
+# --- Dépendances PHP de production (partagées avec la construction des assets) -
+FROM base AS vendor
 
-ENV APP_ENV=prod
-RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 COPY --link composer.* symfony.* ./
 RUN composer install --no-cache --prefer-dist --no-dev --no-autoloader --no-scripts --no-progress
+
+# --- Assets : Vite compile public/build --------------------------------------
+# Les paquets @symfony/ux-* sont livrés par Composer (file:vendor/…), d'où vendor/.
+FROM node:22-alpine AS assets
+
+WORKDIR /app
+COPY --link package.json package-lock.json .npmrc ./
+COPY --link --from=vendor /app/vendor ./vendor
+RUN npm ci --no-audit --no-fund
 COPY --link . ./
+RUN npm run build
+
+# --- Production : image autonome, derrière Traefik (voir docs/deploiement.md) ---
+FROM base AS prod
+
+ENV APP_ENV=prod APP_DEBUG=0
+RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+COPY --link docker/frankenphp/conf.d/prod.ini $PHP_INI_DIR/conf.d/zz-prod.ini
+COPY --link --from=vendor /app/vendor ./vendor
+COPY --link . ./
+COPY --link --from=assets /app/public/build ./public/build
 RUN composer dump-autoload --classmap-authoritative --no-dev \
     && composer dump-env prod \
     && composer run-script --no-dev post-install-cmd \
-    && chmod +x bin/console && sync
+    && chmod +x bin/console \
+    && mkdir -p var/copies var/scans var/images var/sessions \
+    && sync
+
+# Traefik ne route que vers un conteneur « healthy »
+HEALTHCHECK --interval=5s --timeout=3s --start-period=30s --retries=5 \
+    CMD curl -fsS -o /dev/null http://127.0.0.1/connexion || exit 1

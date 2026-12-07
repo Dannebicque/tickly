@@ -37,6 +37,10 @@ make install
 | `scanner`  | Lecteur des scans (Python, OpenCV), service interne |
 | `mailpit`  | Reçoit les e-mails envoyés en développement, port 6603 |
 
+## Mise en ligne
+
+Serveur Docker avec Traefik, base PostgreSQL commune, sauvegardes : voir [docs/deploiement.md](docs/deploiement.md) et les fichiers de [`deploy/`](deploy/).
+
 ## Développement
 
 `make` liste toutes les commandes, rangées par thème. Les plus courantes :

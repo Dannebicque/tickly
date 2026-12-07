@@ -1,0 +1,90 @@
+# Tickly derrière Traefik (mise en ligne de test). Disposition attendue sur le VPS :
+#   tickly/                     dossier du projet
+#     docker-compose.yaml       ce fichier (copié depuis tickly-src/deploy/)
+#     .env                      réglages et secrets (modèle : deploy/.env.example), jamais versionné
+#     deploy.sh  sauvegarde.sh  copiés depuis tickly-src/deploy/
+#     tickly-src/               dépôt git cloné
+# Guide complet : tickly-src/docs/deploiement.md
+name: tickly
+
+services:
+  # Application web : FrankenPHP (Caddy + PHP 8.4) et Typst, en HTTP derrière Traefik
+  php:
+    image: tickly:latest
+    build:
+      context: ./tickly-src
+      target: prod
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SCANNER_URL: http://scanner:8000
+      # Ce conteneur seul joue les migrations au démarrage
+      RUN_MIGRATIONS: "1"
+    volumes: &data
+      # Données à sauvegarder : copies générées, scans des élèves, images des sujets
+      - copies:/app/var/copies
+      - scans:/app/var/scans
+      - images:/app/var/images
+    depends_on:
+      scanner:
+        condition: service_healthy
+    networks:
+      - default
+      - web
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=web"
+      - "traefik.http.routers.tickly.rule=Host(`${TICKLY_DOMAIN:?définir TICKLY_DOMAIN dans .env}`)"
+      - "traefik.http.routers.tickly.entrypoints=websecure"
+      - "traefik.http.routers.tickly.tls.certresolver=le"
+      - "traefik.http.routers.tickly.middlewares=tickly-headers"
+      - "traefik.http.services.tickly.loadbalancer.server.port=80"
+      # En-têtes de sécurité. Le hash autorise le seul script en ligne (thème clair/sombre de
+      # templates/base.html.twig) : à recalculer s'il change.
+      - "traefik.http.middlewares.tickly-headers.headers.stsSeconds=31536000"
+      - "traefik.http.middlewares.tickly-headers.headers.contentTypeNosniff=true"
+      - "traefik.http.middlewares.tickly-headers.headers.referrerPolicy=same-origin"
+      - "traefik.http.middlewares.tickly-headers.headers.frameDeny=true"
+      - "traefik.http.middlewares.tickly-headers.headers.contentSecurityPolicy=default-src 'self'; script-src 'self' 'sha256-CZBUdkHLPbg1Mies1VxR9mP9fe9ZGPIizCZoepD0hto='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+
+  # Tâches de fond : lecture des scans (Messenger) et conservation des scans chaque nuit
+  worker:
+    image: tickly:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SCANNER_URL: http://scanner:8000
+    command: ["php", "bin/console", "messenger:consume", "async", "scheduler_retention", "--time-limit=3600", "--memory-limit=256M"]
+    healthcheck:
+      disable: true
+    volumes: *data
+    depends_on:
+      # Attend que php ait joué les migrations (healthy = migrations faites, site prêt)
+      php:
+        condition: service_healthy
+    networks:
+      - default
+      - web
+
+  # Lecture des scans (Python + OpenCV) : service interne, jamais exposé à Traefik
+  scanner:
+    image: tickly-scanner:latest
+    build:
+      context: ./tickly-src/scanner
+    restart: unless-stopped
+    environment:
+      TICKLY_ROOT: /app/var
+    volumes: *data
+    networks:
+      - default
+
+volumes:
+  copies:
+  scans:
+  images:
+
+networks:
+  # Réseau de Traefik, partagé avec les autres projets du VPS. PostgreSQL commun doit y être
+  # joignable (sinon ajoutez son réseau ici et sur php et worker, voir le guide).
+  web:
+    external: true

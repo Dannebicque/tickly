@@ -198,3 +198,19 @@ jobs:
           docker logs scanner; exit 1
       - name: Valider compose.yaml
         run: docker compose config --quiet
+      - name: Construire l'image de production (assets Vite compris)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: prod
+          load: true
+          tags: tickly:latest
+          cache-from: type=gha,scope=prod
+          cache-to: type=gha,mode=max,scope=prod
+      - name: Image de production (démarrage de Symfony, assets, Typst)
+        run: make image-prod-check
+      - name: Valider le compose de production (deploy/)
+        run: |
+          mkdir -p "$RUNNER_TEMP/vps" && cp deploy/docker-compose.yaml "$RUNNER_TEMP/vps/"
+          cp deploy/.env.example "$RUNNER_TEMP/vps/.env" && ln -s "$PWD" "$RUNNER_TEMP/vps/tickly-src"
+          docker compose --project-directory "$RUNNER_TEMP/vps" config --quiet

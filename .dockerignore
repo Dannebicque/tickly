@@ -13,3 +13,4 @@
 /vendor/
 /tests/
 /compose*.yaml
+/deploy/
