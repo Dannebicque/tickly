@@ -1,0 +1,141 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}QCM papier corrigés depuis le navigateur{% endblock %}
+
+{% block body %}
+    <section class="hero" aria-labelledby="hero-titre">
+        <div class="hero__text">
+            <p class="hero__kicker">Pour les enseignants du lycée et du supérieur</p>
+            <h1 id="hero-titre" tabindex="-1">Vos QCM sur papier, corrigés sans y passer la soirée.</h1>
+            <p class="hero__lead">Écrivez le sujet, imprimez des copies mélangées, scannez-les après l'épreuve : Tickly lit les cases, vous montre seulement ce qui est douteux et calcule les notes. Tout se passe dans le navigateur, sans rien installer.</p>
+            <div class="row hero__actions">
+                <a class="btn btn--primary" href="{{ path('app_register') }}">Créer un compte gratuit</a>
+                <a class="btn" href="{{ path('app_login') }}">Se connecter</a>
+            </div>
+            <p class="note">Gratuit pour commencer. Une alternative web à Auto Multiple Choice, au code source ouvert.</p>
+        </div>
+
+        {# Illustration dessinée en HTML (pas une capture) : une copie lue et annotée #}
+        <div class="hero__art" role="img" aria-label="Illustration : une copie de QCM corrigée, avec ses repères d'angle, des cases cochées et la note en rouge.">
+            <div class="paper hero__paper" aria-hidden="true">
+                <span class="paper__corner paper__corner--a"></span><span class="paper__corner paper__corner--b"></span>
+                <span class="paper__corner paper__corner--c"></span><span class="paper__corner paper__corner--d"></span>
+                <div class="paper__head"><span>Dérivation, contrôle 2</span><span>Copie 0012</span></div>
+                <p class="paper__total">16,5 <small>/ 20</small></p>
+                <div class="paper__q">
+                    <div class="paper__q-head"><b>1.</b> Quelle est la dérivée de x² ?</div>
+                    <ul class="paper__answers">
+                        <li><span class="paper__box"></span> x</li>
+                        <li><span class="paper__box is-filled"></span> 2x <span class="hero__tick">✓</span></li>
+                        <li><span class="paper__box"></span> x²/2</li>
+                    </ul>
+                </div>
+                <div class="paper__q">
+                    <div class="paper__q-head"><b>2.</b> La tangente en un point où f′(a) = 0 est…</div>
+                    <ul class="paper__answers">
+                        <li><span class="paper__box is-filled"></span> horizontale <span class="hero__tick">✓</span></li>
+                        <li><span class="paper__box"></span> verticale</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="home-section" aria-labelledby="parcours-titre">
+        <h2 id="parcours-titre">Comment ça marche</h2>
+        <ol class="home-steps">
+            <li>
+                <span class="home-steps__num" aria-hidden="true">1</span>
+                <h3>Écrire le sujet</h3>
+                <p>Formulaire guidé, texte rapide ou LaTeX. Import des sujets AMC-TXT et GIFT (Moodle). Formules mathématiques comprises.</p>
+            </li>
+            <li>
+                <span class="home-steps__num" aria-hidden="true">2</span>
+                <h3>Imprimer les copies</h3>
+                <p>Un PDF prêt à imprimer : questions et réponses mélangées sur chaque copie, un QR code par page, et le corrigé.</p>
+            </li>
+            <li>
+                <span class="home-steps__num" aria-hidden="true">3</span>
+                <h3>Scanner et vérifier</h3>
+                <p>Déposez le scan : chaque page retrouve sa copie, les cases sont lues, et vous ne tranchez que les cases douteuses.</p>
+            </li>
+            <li>
+                <span class="home-steps__num" aria-hidden="true">4</span>
+                <h3>Récupérer les notes</h3>
+                <p>Chaque copie est rattachée à son élève par le numéro coché. Notes en CSV et copies annotées en PDF.</p>
+            </li>
+        </ol>
+    </section>
+
+    <section class="home-section" aria-labelledby="atouts-titre">
+        <h2 id="atouts-titre">Ce que Tickly fait pour vous</h2>
+        <ul class="home-features">
+            <li class="card">
+                <h3>Des copies qui découragent la triche</h3>
+                <p>Chaque copie a son propre ordre des questions et des réponses. Les textes communs et leurs questions restent groupés.</p>
+            </li>
+            <li class="card">
+                <h3>Une lecture qui ne vous fait pas confiance aveuglément</h3>
+                <p>Pages de travers, à l'envers ou en paysage sont redressées. Une coche légère ou une case à moitié remplie vous est montrée, avec l'extrait de la copie.</p>
+            </li>
+            <li class="card">
+                <h3>Un barème comme vous l'entendez</h3>
+                <p>Pénalité pour une mauvaise réponse, tout ou rien ou prorata pour les questions à plusieurs réponses, questions rédigées notées sur la copie, note sur 20 arrondie.</p>
+            </li>
+            <li class="card">
+                <h3>Des copies annotées à rendre</h3>
+                <p>Bonnes réponses, erreurs et oublis marqués en rouge, points dans la marge et note en tête : chaque élève voit où il s'est trompé.</p>
+            </li>
+            <li class="card">
+                <h3>Accessible et lisible</h3>
+                <p>Interface conçue pour le RGAA et les WCAG 2.2 AA, au clavier comme au lecteur d'écran, en clair et en sombre.</p>
+            </li>
+            <li class="card">
+                <h3>Des données d'élèves protégées</h3>
+                <p>Les scans, qui montrent l'écriture des élèves, sont effacés {{ retentionMonths }} mois après leur dépôt ; les notes restent. Vous pouvez tout supprimer à tout moment.</p>
+            </li>
+        </ul>
+    </section>
+
+    <section class="home-section" aria-labelledby="formules-titre">
+        <h2 id="formules-titre">Formules</h2>
+        <p class="note">Offre en préparation : les formules et leur contenu peuvent encore changer, les prix seront fixés après la mesure des coûts d'hébergement.</p>
+        <ul class="home-plans">
+            <li class="card">
+                <h3>Gratuit</h3>
+                <p class="home-plans__price">0 €</p>
+                <ul>
+                    <li>3 générations d'épreuve par mois</li>
+                    <li>Copies corrigées sans limite</li>
+                    <li>Notes en CSV</li>
+                </ul>
+                <a class="btn btn--primary" href="{{ path('app_register') }}">Créer un compte<span class="sr-only"> gratuit</span></a>
+            </li>
+            <li class="card">
+                <h3>Abonnement personnel</h3>
+                <p class="home-plans__price">Prix à venir</p>
+                <ul>
+                    <li>Générations illimitées</li>
+                    <li>Export tableur et copies annotées en PDF</li>
+                </ul>
+            </li>
+            <li class="card">
+                <h3>Établissement</h3>
+                <p class="home-plans__price">Après la v1</p>
+                <ul>
+                    <li>Comptes pour toute l'équipe</li>
+                    <li>Connexion par l'ENT</li>
+                </ul>
+            </li>
+        </ul>
+    </section>
+
+    <section class="home-section home-open" aria-labelledby="ouvert-titre">
+        <h2 id="ouvert-titre">Un logiciel ouvert</h2>
+        <p>Le cœur de Tickly est publié sous licence libre AGPL-3.0 : vous pouvez lire le code, l'installer sur votre serveur ou contribuer. L'offre hébergée finance son développement.</p>
+        <p class="row">
+            <a class="btn" href="https://github.com/Dannebicque/tickly">Voir le code source<span class="sr-only"> sur GitHub</span></a>
+            <a class="btn btn--ghost" href="{{ path('app_help') }}">Lire l'aide</a>
+        </p>
+    </section>
+{% endblock %}
