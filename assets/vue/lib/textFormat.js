@@ -6,6 +6,7 @@
  *   <<<                          ferme le texte commun
  *   # Énoncé {options}           ouvre une question ; options : multiple | rédigée, 6 lignes | 2 pts
  *   + réponse juste / - réponse fausse
+ *   === Titre {clé}              ouvre une annexe, suivie de son texte ; [annexe:clé] y renvoie
  *
  * Code (richText.js) : un bloc ``` … ``` se recopie tel quel, lignes et retraits compris,
  * dans l'énoncé ou le texte commun en cours ; ses lignes ne sont jamais lues comme des commandes.
@@ -16,7 +17,7 @@
  *   ## Titre {barème unique: juste=2, faux=-1; barème plusieurs: toutourien=3}
  */
 import { isFence } from './richText.js';
-import { pointsLabel } from './subject.js';
+import { appendixKey, freeAppendixKey, pointsLabel } from './subject.js';
 
 const SECTION_SCORING = /\s*\{\s*(barème\s+(?:unique|plusieurs)\s*:[^}]*)\}\s*$/u;
 const ANSWER_SCORING = /\s*\{\s*barème\s*:\s*([^}]*)\}\s*$/u;
@@ -52,6 +53,8 @@ export function toText(items) {
         } else if (x.k === 'grp') {
             out.push(`>>> ${x.t}${x.x ? `\n${x.x}` : ''}`);
             inGroup = true;
+        } else if (x.k === 'ann') {
+            out.push(`=== ${x.t ? `${x.t} ` : ''}{${x.id}}${x.x ? `\n${x.x}` : ''}`);
         } else {
             const opts = (x.ty === 'm' ? 'multiple, ' : x.ty === 'o' ? `rédigée, ${x.l || 5} lignes, ` : '') + pointsLabel(x.p)
                 + (x.ty !== 'o' && x.s ? `, barème: ${x.s}` : '');
@@ -103,6 +106,14 @@ export function parseText(text) {
             group = { k: 'grp', t: line.slice(3).trim(), x: '' };
             out.push(group);
             inGroup = true;
+            question = null;
+        } else if (line.startsWith('===')) {
+            let title = line.slice(3).trim();
+            const m = /\{\s*([^}]*?)\s*\}\s*$/.exec(title);
+            if (m) title = title.slice(0, m.index).trim();
+            group = { k: 'ann', id: freeAppendixKey(out, m ? appendixKey(m[1]) : title), t: title, x: '' };
+            out.push(group);
+            inGroup = false;
             question = null;
         } else if (line.startsWith('<<<')) {
             inGroup = false;

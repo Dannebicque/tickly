@@ -75,4 +75,12 @@ final class LatexToTypstTest extends TestCase
             (new LatexToTypst())->segments('Soit $f$ :![Courbe de $f$](0123456789abcdef.png)'),
         );
     }
+
+    public function testReferencesBecomeAppendixLetters(): void
+    {
+        self::assertSame(
+            [['t' => 'Voir '], ['t' => 'annexe B'], ['t' => ' et '], ['t' => 'annexe ?']],
+            (new LatexToTypst(['a' => 'A', 'b' => 'B']))->segments('Voir [annexe:b] et [annexe:x]'),
+        );
+    }
 }

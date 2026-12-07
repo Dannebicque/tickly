@@ -8,7 +8,7 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * Un élément du sujet, à sa place dans l'ordre : section, texte commun ou question.
+ * Un élément du sujet, à sa place dans l'ordre : section, texte commun, question ou annexe.
  *
  * Héritage en une seule table : le sujet se lit d'une requête, dans l'ordre.
  * Le discriminant reprend les codes du modèle JSON (assets/vue/lib/subject.js).
@@ -18,7 +18,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'subject_item_order', columns: ['exam_id', 'position'])]
 #[ORM\InheritanceType('SINGLE_TABLE')]
 #[ORM\DiscriminatorColumn(name: 'kind', type: 'string', length: 3)]
-#[ORM\DiscriminatorMap(['sec' => Section::class, 'grp' => SharedText::class, 'q' => Question::class])]
+#[ORM\DiscriminatorMap(['sec' => Section::class, 'grp' => SharedText::class, 'q' => Question::class, 'ann' => Appendix::class])]
 abstract class SubjectItem
 {
     #[ORM\Id]

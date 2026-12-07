@@ -39,7 +39,7 @@
                 <div v-html="html(item.x)"></div>
             </div>
 
-            <div v-else class="paper__q" :class="{ 'paper__q--grouped': item.g, 'is-selected': i === selected }">
+            <div v-else-if="item.k === 'q'" class="paper__q" :class="{ 'paper__q--grouped': item.g, 'is-selected': i === selected }">
                 <div class="paper__q-head">
                     <b>Question {{ questionNumber(items, i) }}</b>
                     <span v-if="layout.showPoints" class="paper__points">{{ pointsLabel(item.p) }}</span>
@@ -80,6 +80,15 @@
                 </ul>
             </div>
         </template>
+
+        <template v-if="appendices.length">
+            <div class="paper__pagebreak">Page suivante</div>
+            <div class="paper__section">Annexes</div>
+            <div v-for="a in appendices" :key="a.i" class="paper__appendix" :class="{ 'is-selected': a.i === selected }">
+                <div class="paper__appendix-head">Annexe {{ letters[a.item.id] }}<template v-if="a.item.t"> · <span v-html="html(a.item.t)"></span></template></div>
+                <div v-html="html(a.item.x)"></div>
+            </div>
+        </template>
     </div>
 </template>
 
@@ -90,7 +99,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, reactive } from 'vue';
 import { richToHtml } from '../lib/richText.js';
-import { LETTERS, frNumber, gradingSteps, groupRange, pointsLabel, questionNumber } from '../lib/subject.js';
+import { LETTERS, appendixLetters, frNumber, gradingSteps, groupRange, pointsLabel, questionNumber } from '../lib/subject.js';
 
 const props = defineProps({
     items: { type: Array, required: true },
@@ -105,7 +114,9 @@ const props = defineProps({
     imageBase: { type: String, default: '' },
 });
 
-const html = (text, inline = false) => richToHtml(text, { inline, imageUrl: props.imageBase ? (name) => `${props.imageBase}/${name}` : null });
+const letters = computed(() => appendixLetters(props.items));
+const appendices = computed(() => props.items.map((item, i) => ({ item, i })).filter((a) => a.item.k === 'ann'));
+const html = (text, inline = false) => richToHtml(text, { inline, letters: letters.value, imageUrl: props.imageBase ? (name) => `${props.imageBase}/${name}` : null });
 
 const layout = reactive({ big: false, showPoints: true });
 

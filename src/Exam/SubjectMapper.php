@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Exam;
 
 use App\Entity\Answer;
+use App\Entity\Appendix;
 use App\Entity\Exam;
 use App\Entity\Question;
 use App\Entity\Section;
@@ -16,6 +17,7 @@ use App\Entity\SharedText;
  *   { k: 'sec', t, ss?, sm? }             section ; ss, sm : barèmes détaillés (réponse unique, plusieurs réponses)
  *   { k: 'grp', t, x }                    texte commun
  *   { k: 'q', ty, p, e, a, g, l, s? }     question ; a = [{ t, ok, s? }] ; s : barème détaillé
+ *   { k: 'ann', id, t, x }                annexe, imprimée à la fin de la copie ; id : clé des renvois [annexe:id]
  *
  * Le sujet reçu remplace le sujet en base en entier : c'est ce que fait l'éditeur à chaque enregistrement.
  *
@@ -24,7 +26,7 @@ use App\Entity\SharedText;
  * @phpstan-type AnswerData array{t: string, ok: bool, s?: string}
  * @phpstan-type QuestionData array{k: 'q', ty: 'u'|'m'|'o', p: float, e: string, g: bool, a: list<AnswerData>, l?: int, s?: string}
  * @phpstan-type SectionData array{k: 'sec', t: string, ss?: string, sm?: string}
- * @phpstan-type ItemData SectionData|array{k: 'grp', t: string, x: string}|QuestionData
+ * @phpstan-type ItemData SectionData|array{k: 'grp', t: string, x: string}|QuestionData|array{k: 'ann', id: string, t: string, x: string}
  */
 final class SubjectMapper
 {
@@ -44,6 +46,7 @@ final class SubjectMapper
                 $item instanceof Section => $this->sectionToArray($item),
                 $item instanceof SharedText => ['k' => 'grp', 't' => $item->getHeading(), 'x' => $item->getBody()],
                 $item instanceof Question => $this->questionToArray($item),
+                $item instanceof Appendix => ['k' => 'ann', 'id' => $item->getKey(), 't' => $item->getTitle(), 'x' => $item->getBody()],
                 default => throw new \LogicException(\sprintf('Élément de sujet inconnu : %s', $item::class)),
             };
         }
@@ -69,8 +72,15 @@ final class SubjectMapper
 
         $built = [];
         $previous = null;
+        $keys = [];
         foreach ($items as $i => $raw) {
             $built[] = $previous = $this->build($raw, $i + 1, $previous);
+            if ($previous instanceof Appendix) {
+                if (isset($keys[$previous->getKey()])) {
+                    throw new InvalidSubjectException(\sprintf('Deux annexes ont la même clé « %s » : changez l\'une d\'elles.', $previous->getKey()));
+                }
+                $keys[$previous->getKey()] = true;
+            }
         }
 
         $exam->clearItems();
@@ -114,7 +124,7 @@ final class SubjectMapper
         return $data;
     }
 
-    private function build(mixed $raw, int $position, Section|SharedText|Question|null $previous): Section|SharedText|Question
+    private function build(mixed $raw, int $position, Section|SharedText|Question|Appendix|null $previous): Section|SharedText|Question|Appendix
     {
         if (!\is_array($raw)) {
             throw new InvalidSubjectException(\sprintf('Élément %d illisible.', $position));
@@ -124,12 +134,13 @@ final class SubjectMapper
             'sec' => (new Section($this->text($raw, 't', $position)))->setScoring($this->scoring($raw, 'ss', $position), $this->scoring($raw, 'sm', $position)),
             'grp' => new SharedText($this->text($raw, 't', $position), $this->text($raw, 'x', $position)),
             'q' => $this->buildQuestion($raw, $position, $previous),
+            'ann' => new Appendix($this->appendixKey($raw, $position), $this->text($raw, 't', $position), $this->text($raw, 'x', $position)),
             default => throw new InvalidSubjectException(\sprintf('Élément %d : type inconnu.', $position)),
         };
     }
 
     /** @param array<mixed> $raw */
-    private function buildQuestion(array $raw, int $position, Section|SharedText|Question|null $previous): Question
+    private function buildQuestion(array $raw, int $position, Section|SharedText|Question|Appendix|null $previous): Question
     {
         $type = QuestionType::tryFrom(\is_string($raw['ty'] ?? null) ? $raw['ty'] : '')
             ?? throw new InvalidSubjectException(\sprintf('Élément %d : type de question inconnu.', $position));
@@ -193,6 +204,17 @@ final class SubjectMapper
         }
 
         return trim($value);
+    }
+
+    /** @param array<mixed> $raw */
+    private function appendixKey(array $raw, int $position): string
+    {
+        $key = $raw['id'] ?? '';
+        if (!\is_string($key) || 1 !== preg_match(Appendices::KEY_PATTERN, $key)) {
+            throw new InvalidSubjectException(\sprintf('Élément %d : la clé d\'une annexe s\'écrit en minuscules, chiffres et tirets, %d caractères au plus.', $position, Appendix::MAX_KEY));
+        }
+
+        return $key;
     }
 
     /** @param array<mixed> $raw */

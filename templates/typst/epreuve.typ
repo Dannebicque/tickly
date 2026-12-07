@@ -237,6 +237,12 @@
   #text(size: 10pt * k, fill: soft)[#subtitle]
 ]
 
+// --- Annexes ------------------------------------------------------------------------
+#let appendix(a) = block(above: 6mm, width: 100%, {
+  block(below: 2.5mm, sticky: true, text(weight: "bold")[Annexe #a.letter#if a.t.len() > 0 [ · #rich(a.t)]])
+  rich(a.x)
+})
+
 // --- Feuille réponse séparée -----------------------------------------------------
 #let sheet-row(q) = box(inset: (y: 1.4mm), [
   #box(width: 9mm * k, align(right, text(weight: "bold")[#q.n]))#h(2mm)
@@ -282,6 +288,13 @@
   }
   for item in copy.items {
     if item.k == "sec" { section(item) } else if item.k == "grp" { shared(item) } else { question(item) }
+  }
+  // Annexes : les mêmes pour toutes les copies, sur une page à part après les questions
+  let appendices = data.at("appendices", default: ())
+  if appendices.len() > 0 {
+    pagebreak()
+    text(size: 12.5pt * k, weight: "bold")[Annexes]
+    for a in appendices { appendix(a) }
   }
   v(6mm)
   align(center, text(size: 9pt, fill: soft)[— Fin du sujet. #if not exam.separate [Vérifiez votre numéro étudiant avant de rendre la copie.] —])

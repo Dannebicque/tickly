@@ -3,7 +3,7 @@
  * Partagé entre les composants de l'îlot par provide / inject.
  */
 import { reactive } from 'vue';
-import { LETTERS, inGroup, newQuestion, normalize } from './subject.js';
+import { LETTERS, appendixKey, freeAppendixKey, inGroup, newQuestion, normalize } from './subject.js';
 
 export const EDITOR_KEY = Symbol('tickly-editor');
 
@@ -70,6 +70,31 @@ export function createEditorStore(initialItems, { onChange = () => {} } = {}) {
             skipGroup();
             insertAfterSelected({ k: 'sec', t: '' });
         },
+        /* Les annexes s'impriment à la fin de la copie : elles vont en fin de liste */
+        addAppendix() {
+            state.items.push({ k: 'ann', id: freeAppendixKey(state.items), t: '', x: '' });
+            state.selected = state.items.length - 1;
+            touch();
+        },
+        /* Nouvelle clé d'annexe : les renvois [annexe:ancienne] du sujet suivent */
+        renameAppendix(item, wanted) {
+            const before = item.id;
+            const key = freeAppendixKey(state.items, appendixKey(wanted) || before, item);
+            if (key === before) return before;
+            const from = `[annexe:${before}]`;
+            const to = `[annexe:${key}]`;
+            const swap = (text) => (typeof text === 'string' ? text.split(from).join(to) : text);
+            state.items.forEach((x) => {
+                ['t', 'x', 'e'].forEach((field) => {
+                    if (field in x) x[field] = swap(x[field]);
+                });
+                (x.a || []).forEach((a) => (a.t = swap(a.t)));
+            });
+            item.id = key;
+            touch();
+            announce(`Clé de l'annexe changée en « ${key} » ; les renvois suivent`);
+            return key;
+        },
         addGroupQuestion() {
             skipGroup();
             state.items.splice(state.selected + 1, 0, newQuestion(true));
@@ -88,7 +113,10 @@ export function createEditorStore(initialItems, { onChange = () => {} } = {}) {
             announce('Élément déplacé');
         },
         duplicate() {
-            state.items.splice(state.selected + 1, 0, JSON.parse(JSON.stringify(current())));
+            const copy = JSON.parse(JSON.stringify(current()));
+            // Deux annexes ne partagent jamais leur clé
+            if (copy.k === 'ann') copy.id = freeAppendixKey(state.items, copy.id);
+            state.items.splice(state.selected + 1, 0, copy);
             state.selected++;
             touch();
             announce('Élément dupliqué');
@@ -98,7 +126,7 @@ export function createEditorStore(initialItems, { onChange = () => {} } = {}) {
             state.items.splice(state.selected, 1);
             state.selected = Math.max(0, Math.min(state.selected, state.items.length - 1));
             touch();
-            announce(removed.k === 'sec' ? 'Section supprimée' : removed.k === 'grp' ? 'Texte commun supprimé ; ses questions restent' : 'Question supprimée');
+            announce({ sec: 'Section supprimée', grp: 'Texte commun supprimé ; ses questions restent', ann: 'Annexe supprimée' }[removed.k] ?? 'Question supprimée');
         },
         setType(type) {
             const q = current();

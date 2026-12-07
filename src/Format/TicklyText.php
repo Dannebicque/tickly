@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Format;
 
+use App\Exam\Appendices;
 use App\Exam\RichText;
 
 /**
@@ -14,6 +15,7 @@ use App\Exam\RichText;
  *   <<<                          ferme le texte commun
  *   # Énoncé {options}           ouvre une question ; options : multiple | rédigée, 6 lignes | 2 pts
  *   + réponse juste / - réponse fausse
+ *   === Titre {clé}              ouvre une annexe, suivie de son texte ; [annexe:clé] y renvoie
  *
  * Code (App\Exam\RichText) : un bloc ``` … ``` se recopie tel quel, lignes et retraits compris,
  * dans l'énoncé ou le texte commun en cours ; ses lignes ne sont jamais lues comme des commandes.
@@ -78,6 +80,17 @@ final class TicklyText
                 $items[] = ['k' => 'grp', 't' => trim(mb_substr($line, 3)), 'x' => ''];
                 $group = array_key_last($items);
                 $inGroup = true;
+                $question = null;
+            } elseif (str_starts_with($line, '===')) {
+                $title = trim(mb_substr($line, 3));
+                $key = $title;
+                if (preg_match('/\{\s*([^}]*?)\s*\}\s*$/u', $title, $m, \PREG_OFFSET_CAPTURE)) {
+                    $key = $m[1][0];
+                    $title = trim(substr($title, 0, $m[0][1]));
+                }
+                $items[] = ['k' => 'ann', 'id' => Appendices::freeKey($items, $key), 't' => $title, 'x' => ''];
+                $group = array_key_last($items);
+                $inGroup = false;
                 $question = null;
             } elseif (str_starts_with($line, '<<<')) {
                 $inGroup = false;
@@ -159,6 +172,10 @@ final class TicklyText
                 $body = self::string($item['x'] ?? '');
                 $out[] = '>>> '.self::string($item['t'] ?? '').('' !== $body ? "\n".$body : '');
                 $inGroup = true;
+            } elseif ('ann' === $item['k']) {
+                $title = self::string($item['t'] ?? '');
+                $body = self::string($item['x'] ?? '');
+                $out[] = '=== '.('' !== $title ? $title.' ' : '').'{'.self::string($item['id'] ?? '').'}'.('' !== $body ? "\n".$body : '');
             } else {
                 $type = $item['ty'] ?? 'u';
                 $points = is_numeric($item['p'] ?? null) ? (float) $item['p'] : 1.0;

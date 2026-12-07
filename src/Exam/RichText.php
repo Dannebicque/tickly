@@ -13,16 +13,17 @@ namespace App\Exam;
  *   ```
  *   `x = 1`          code dans la phrase
  *   ![description](0123456789abcdef.png)   image envoyée avec l'épreuve (ExamImages), texte alternatif obligatoire
+ *   [annexe:programme]                     renvoi à une annexe du sujet, imprimé « annexe A » (Appendices)
  *
  * Le reste est du texte, avec ses formules $…$. Le code n'est jamais lu comme une formule.
  */
 final class RichText
 {
     private const string IMAGE_NAME = '[a-f0-9]{16}\.(?:png|jpg)';
-    private const string PATTERN = '/```([A-Za-z0-9+#._-]*)[ \t]*\R(.*?)\R?[ \t]*```|`([^`\n]+)`|!\[([^\]\n]*)\]\(('.self::IMAGE_NAME.')\)/su';
+    private const string PATTERN = '/```([A-Za-z0-9+#._-]*)[ \t]*\R(.*?)\R?[ \t]*```|`([^`\n]+)`|!\[([^\]\n]*)\]\(('.self::IMAGE_NAME.')\)|\[annexe:([a-z0-9][a-z0-9-]{0,39})\]/su';
 
     /**
-     * @return list<array{t: string}|array{c: string, lang: string, b: bool}|array{img: string, alt: string}>
+     * @return list<array{t: string}|array{c: string, lang: string, b: bool}|array{img: string, alt: string}|array{ref: string}>
      */
     public static function tokens(string $text): array
     {
@@ -47,7 +48,8 @@ final class RichText
             $tokens[] = match (true) {
                 $block => ['c' => (string) $m[2][0], 'lang' => strtolower((string) $m[1][0]), 'b' => true],
                 null !== $m[3][0] => ['c' => $m[3][0], 'lang' => '', 'b' => false],
-                default => ['img' => (string) $m[5][0], 'alt' => (string) $m[4][0]],
+                null !== $m[5][0] => ['img' => $m[5][0], 'alt' => (string) $m[4][0]],
+                default => ['ref' => (string) $m[6][0]],
             };
             $offset = $start + \strlen((string) $m[0][0]);
             $afterBlock = $block;

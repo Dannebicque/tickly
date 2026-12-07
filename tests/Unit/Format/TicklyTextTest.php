@@ -104,4 +104,17 @@ final class TicklyTextTest extends TestCase
         self::assertCount(2, $back[1]['a']);
         self::assertSame($items[2]['x'], $back[2]['x']);
     }
+
+    public function testAppendicesRoundTrip(): void
+    {
+        $text = "# Voir [annexe:programme]. {1 pt}\n+ a\n- b\n\n=== Programme officiel {programme}\nPremière ligne\n```\ncode\n```\n\n=== {carte}";
+        $format = new TicklyText();
+        $items = $format->parse($text)->items;
+
+        self::assertSame(['k' => 'ann', 'id' => 'programme', 't' => 'Programme officiel', 'x' => "Première ligne\n```\ncode\n```"], $items[1]);
+        self::assertSame(['k' => 'ann', 'id' => 'carte', 't' => '', 'x' => ''], $items[2]);
+        self::assertSame($text, $format->serialize($items));
+        // Sans clé : tirée du titre
+        self::assertSame('cartes-du-monde', $format->parse('=== Cartes du monde')->items[0]['id']);
+    }
 }

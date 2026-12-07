@@ -202,6 +202,7 @@ const pick = async (i) => {
 const add = async (kind) => {
     if (kind === 'question') editor.addQuestion();
     else if (kind === 'group') editor.addGroup();
+    else if (kind === 'appendix') editor.addAppendix();
     else editor.addSection();
     setMode('form');
     await nextTick();

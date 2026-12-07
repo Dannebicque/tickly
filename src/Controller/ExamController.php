@@ -9,6 +9,7 @@ use App\Entity\Question;
 use App\Entity\ScanFile;
 use App\Entity\ScanPage;
 use App\Entity\User;
+use App\Exam\Appendices;
 use App\Exam\ExamDuplicator;
 use App\Exam\ExamImages;
 use App\Exam\ExamLock;
@@ -504,6 +505,11 @@ final class ExamController extends AbstractController
 
                 return $this->redirectToRoute('app_exam_impression', ['slug' => $slug], Response::HTTP_SEE_OTHER);
             }
+            if ([] !== Appendices::problems($exam)) {
+                $this->addFlash('warn', 'Un renvoi vise une annexe qui n\'existe pas : corrigez-le à l\'étape Questions avant de générer les copies.');
+
+                return $this->redirectToRoute('app_exam_impression', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+            }
             if (!$this->copies->isAvailable()) {
                 // Le nombre choisi est gardé pour la prochaine fois
                 $this->entityManager->flush();
@@ -536,6 +542,7 @@ final class ExamController extends AbstractController
             'questionCount' => \count($questions),
             'openCount' => \count(array_filter($questions, static fn (Question $q): bool => QuestionType::Open === $q->getType())),
             'withoutAnswer' => $withoutAnswer,
+            'appendixProblems' => Appendices::problems($exam),
             'regenerate' => $regenerate,
             'scanFileCount' => $regenerate ? \count($this->scanFiles->findByExam($exam)) : 0,
         ], $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK);
