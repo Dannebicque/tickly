@@ -239,6 +239,15 @@ class Exam
         return (float) array_sum(array_map(static fn (Question $q): float => $q->getPoints(), $this->getQuestions()));
     }
 
+    /** Reprend la mise en page et le barème d'une autre épreuve (copie indépendante). */
+    public function copySettingsFrom(self $source): static
+    {
+        $this->settings = clone $source->settings;
+        $this->scoring = clone $source->scoring;
+
+        return $this;
+    }
+
     public function getSettings(): ExamSettings
     {
         return $this->settings;
