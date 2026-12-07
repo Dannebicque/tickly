@@ -83,6 +83,13 @@ class StudentList
         return $student;
     }
 
+    public function removeStudent(Student $student): static
+    {
+        $this->students->removeElement($student);
+
+        return $this;
+    }
+
     /** Remplace tous les élèves de la liste. */
     public function clearStudents(): static
     {

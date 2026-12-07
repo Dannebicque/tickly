@@ -1,0 +1,98 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ form.vars.submitted and not form.vars.valid ? 'Erreur : ' }}Modifier – {{ list.name }}{% endblock %}
+
+{% block body %}
+    <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+        <ol>
+            <li><a href="{{ path('app_student_list_index') }}">Listes d'élèves</a></li>
+            <li><a href="{{ path('app_student_list_show', {id: list.id}) }}">{{ list.name }}</a></li>
+            <li aria-current="page">Modifier</li>
+        </ol>
+    </nav>
+    <twig:PageHead title="Modifier la liste" lead="Corrigez un nom ou un numéro, retirez un élève parti, ajoutez un nouvel arrivant." />
+
+    {# Récapitulatif des erreurs, champs des lignes compris : chaque erreur mène à son champ #}
+    {% set errors = [] %}
+    {% for error in form.vars.errors %}{% set errors = errors|merge([{message: error.message, id: null}]) %}{% endfor %}
+    {% for error in form.name.vars.errors %}{% set errors = errors|merge([{message: error.message, id: form.name.vars.id}]) %}{% endfor %}
+    {% for group in [form.students, form.newStudents] %}
+        {% for row in group %}
+            {% for field in row %}
+                {% for error in field.vars.errors %}{% set errors = errors|merge([{message: error.message, id: field.vars.id}]) %}{% endfor %}
+            {% endfor %}
+        {% endfor %}
+    {% endfor %}
+    {% if errors is not empty %}
+        <twig:Alert type="error" role="alert" class="form-summary">
+            <p><b>{{ errors|length > 1 ? 'Le formulaire contient ' ~ errors|length ~ ' erreurs.' : 'Le formulaire contient 1 erreur.' }}</b></p>
+            <ul>
+                {% for error in errors %}
+                    <li>{% if error.id %}<a href="#{{ error.id }}">{{ error.message }}</a>{% else %}{{ error.message }}{% endif %}</li>
+                {% endfor %}
+            </ul>
+        </twig:Alert>
+    {% endif %}
+
+    {{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}
+        <div style="max-width: 480px">{{ form_row(form.name) }}</div>
+
+        <h2 id="eleves-titre" style="margin-top: var(--space-5)">Élèves inscrits</h2>
+        {% if form.students|length == 0 %}
+            <p class="note">La liste est vide : ajoutez des élèves ci-dessous.</p>
+        {% else %}
+            <div class="scroll-x">
+                <table class="table-form" aria-labelledby="eleves-titre">
+                    <thead><tr><th scope="col">Nom</th><th scope="col">Prénom</th><th scope="col">Numéro</th><th scope="col">Retirer</th></tr></thead>
+                    <tbody>
+                        {% for row in form.students %}
+                            {% set who = row.lastName.vars.value ~ ' ' ~ row.firstName.vars.value %}
+                            <tr>
+                                <td>{{ form_row(row.lastName, {label: 'Nom de ' ~ who, label_attr: {class: 'sr-only'}}) }}</td>
+                                <td>{{ form_row(row.firstName, {label: 'Prénom de ' ~ who, label_attr: {class: 'sr-only'}}) }}</td>
+                                <td>{{ form_row(row.number, {label: 'Numéro de ' ~ who, label_attr: {class: 'sr-only'}}) }}</td>
+                                <td>
+                                    <label class="option option--inline">
+                                        {{ form_widget(row.remove) }}
+                                        <span>Retirer<span class="sr-only"> {{ who }}</span></span>
+                                    </label>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+
+        <h2 id="ajout-titre" style="margin-top: var(--space-5)">Ajouter des élèves</h2>
+        <p class="note">Les lignes laissées vides sont ignorées. Pour en ajouter davantage, enregistrez puis recommencez, ou importez une nouvelle liste.</p>
+        <div class="scroll-x">
+            <table class="table-form" aria-labelledby="ajout-titre">
+                <thead><tr><th scope="col">Nom</th><th scope="col">Prénom</th><th scope="col">Numéro</th></tr></thead>
+                <tbody>
+                    {% for row in form.newStudents %}
+                        <tr>
+                            <td>{{ form_row(row.lastName, {label: 'Nom du nouvel élève ' ~ loop.index, label_attr: {class: 'sr-only'}}) }}</td>
+                            <td>{{ form_row(row.firstName, {label: 'Prénom du nouvel élève ' ~ loop.index, label_attr: {class: 'sr-only'}}) }}</td>
+                            <td>{{ form_row(row.number, {label: 'Numéro du nouvel élève ' ~ loop.index, label_attr: {class: 'sr-only'}}) }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if exams is not empty %}
+            <twig:Alert type="info" style="margin-top: 16px"><p>Les copies déjà identifiées gardent leur élève. Un élève retiré libère sa copie, à rattacher de nouveau à l'étape Identification de {{ exams|map(e => '« ' ~ e.title ~ ' »')|join(', ') }}.</p></twig:Alert>
+        {% endif %}
+
+        <div class="row" style="margin-top: var(--space-4)">
+            <button class="btn btn--primary" type="submit">Enregistrer la liste</button>
+            <a class="btn" href="{{ path('app_student_list_show', {id: list.id}) }}">Annuler</a>
+        </div>
+    {{ form_end(form) }}
+
+    <twig:DesignNotes>
+        <li>Formulaire sans JavaScript : chaque élève a ses champs, avec un libellé caché qui nomme l'élève (« Numéro de Rose Martin »), et trois lignes d'ajout.</li>
+        <li>Mêmes règles qu'à l'import : nom obligatoire, numéro de 4 à 12 chiffres, deux élèves gardés ne partagent pas un numéro.</li>
+    </twig:DesignNotes>
+{% endblock %}

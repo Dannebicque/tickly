@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Entity\Student;
 use App\Entity\StudentList;
 use App\Entity\User;
+use App\Form\StudentListEditFormType;
 use App\Form\StudentListImportFormType;
 use App\Repository\ExamRepository;
 use App\Repository\StudentListRepository;
@@ -81,6 +83,60 @@ final class StudentListController extends AbstractController
             'list' => $list,
             'exams' => $this->exams->findBy(['owner' => $user, 'studentList' => $list], ['title' => 'ASC']),
         ]);
+    }
+
+    #[Route('/{id<\d+>}/modifier', name: 'app_student_list_edit', methods: ['GET', 'POST'])]
+    public function edit(Request $request, #[CurrentUser] User $user, int $id): Response
+    {
+        $list = $this->find($user, $id);
+        $students = array_values($list->getStudents()->toArray());
+        $form = $this->createForm(StudentListEditFormType::class, [
+            'name' => $list->getName(),
+            'students' => array_map(static fn (Student $s): array => ['lastName' => $s->getLastName(), 'firstName' => $s->getFirstName(), 'number' => $s->getNumber() ?? '', 'remove' => false], $students),
+            'newStudents' => array_fill(0, StudentListEditFormType::NEW_ROWS, ['lastName' => '', 'firstName' => '', 'number' => '']),
+        ]);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            /** @var array{name: string, students: array<int, array{lastName: string, firstName: string, number: string, remove: bool}>, newStudents: list<array{lastName: string, firstName: string, number: string}>} $data */
+            $data = $form->getData();
+            $list->setName($data['name']);
+            $removed = 0;
+            foreach ($students as $i => $student) {
+                $row = $data['students'][$i] ?? null;
+                if (null === $row) {
+                    continue;
+                }
+                if ($row['remove']) {
+                    $list->removeStudent($student);
+                    ++$removed;
+                    continue;
+                }
+                $student->update(trim($row['lastName']), trim($row['firstName']), trim($row['number']));
+            }
+            $added = 0;
+            foreach ($data['newStudents'] as $row) {
+                if ('' !== trim($row['lastName'])) {
+                    $list->addStudent(trim($row['lastName']), trim($row['firstName']), trim($row['number']));
+                    ++$added;
+                }
+            }
+            $this->entityManager->flush();
+
+            $changes = array_filter([
+                $added > 0 ? \sprintf('%d élève%s ajouté%2$s', $added, $added > 1 ? 's' : '') : null,
+                $removed > 0 ? \sprintf('%d élève%s retiré%2$s', $removed, $removed > 1 ? 's' : '') : null,
+            ]);
+            $this->addFlash('ok', \sprintf('Liste « %s » enregistrée%s.', $list->getName(), [] === $changes ? '' : ' : '.implode(', ', $changes)));
+
+            return $this->redirectToRoute('app_student_list_show', ['id' => $id], Response::HTTP_SEE_OTHER);
+        }
+
+        return $this->render('student_list/edit.html.twig', [
+            'list' => $list,
+            'form' => $form,
+            'exams' => $this->exams->findBy(['owner' => $user, 'studentList' => $list], ['title' => 'ASC']),
+        ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
     }
 
     #[Route('/{id<\d+>}/supprimer', name: 'app_student_list_delete', methods: ['GET', 'POST'])]
