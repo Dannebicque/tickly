@@ -20,7 +20,10 @@
                             <span><span class="name">Copies à imprimer</span><br><span class="note">PDF, {{ copyCount }} copies, recto verso conseillé</span></span>
                             <a class="btn btn--sm btn--primary" href="{{ path('app_exam_copies_pdf', {slug: exam.slug}) }}" download>Télécharger<span class="sr-only"> les copies (PDF)</span></a>
                         </li>
-                        <li><span><span class="name">Corrigé</span><br><span class="note">Réponses attendues de chaque copie : bientôt</span></span><button class="btn btn--sm" type="button" disabled>Télécharger<span class="sr-only"> le corrigé</span></button></li>
+                        <li>
+                            <span><span class="name">Corrigé</span><br><span class="note">PDF, bonnes réponses du sujet et lettres à cocher sur chaque copie</span></span>
+                            <a class="btn btn--sm" href="{{ path('app_exam_answer_key_pdf', {slug: exam.slug}) }}" download>Télécharger<span class="sr-only"> le corrigé (PDF)</span></a>
+                        </li>
                     </ul>
                 {% elseif exam.isDone(step) %}
                     <twig:Alert><p><b>Les copies ne sont plus à jour</b> : le sujet ou la mise en page a changé depuis la dernière génération. Générez-les à nouveau avant d'imprimer ; l'ordre des questions inchangées est conservé.</p></twig:Alert>
@@ -80,5 +83,6 @@
         <li>Le mélange dépend seulement d'une graine propre à l'épreuve et du numéro de copie : chaque copie se reconstruit à l'identique pour la correction.</li>
         <li>Génération synchrone pour l'instant ; passage par Messenger prévu pour les gros volumes, avec la progression dans une zone <code>role="status"</code>.</li>
         <li>Chaque page porte un QR code propre (épreuve, copie, page, clé de contrôle) et la position de chaque case est enregistrée pour la lecture des scans.</li>
+        <li>Corrigé (Typst, <code>corrige.typ</code>) : bonnes réponses dans l'ordre du sujet, puis un tableau des lettres à cocher par copie, reconstruit à partir de la graine comme la correction.</li>
     </twig:DesignNotes>
 {% endblock %}

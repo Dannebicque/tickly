@@ -76,6 +76,7 @@ Chaque import renvoie des remarques en français sur ce qui n'a pas été repris
 - **Nombre de copies** : choisi librement au moment de générer (1 à 2000, 30 par défaut), sans liste d'élèves. Les copies nominatives viendront en option avec les listes d'élèves.
 - **Numéro d'élève** : de 4 à 12 chiffres, réglé par épreuve (`ExamSettings::idDigits`, 8 par défaut), décision de David. La grille de la copie et la lecture suivent ; la vérification compte les chiffres de la grille imprimée, pour que les copies déjà imprimées restent valables.
 - Génération synchrone pour l'instant ; Messenger quand les volumes l'exigeront.
+- **Corrigé** (`App\Print\AnswerKeyBuilder`, `templates/typst/corrige.typ`) : bonnes réponses dans l'ordre du sujet, puis les lettres à cocher sur chaque copie avec le numéro de la question dans le sujet, reconstruits à partir de la graine. Compilé à la demande, disponible tant que les copies sont à jour.
 
 ## Lecture des scans
 

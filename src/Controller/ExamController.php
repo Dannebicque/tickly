@@ -363,6 +363,24 @@ final class ExamController extends AbstractController
             ->setContentDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, \sprintf('copies-%s.pdf', $exam->getSlug()));
     }
 
+    /** Le corrigé des copies générées : bonnes réponses du sujet et lettres attendues sur chaque copie. */
+    #[Route('/{slug}/impression/corrige.pdf', name: 'app_exam_answer_key_pdf', methods: ['GET'])]
+    public function answerKeyPdf(#[CurrentUser] User $user, string $slug): Response
+    {
+        $exam = $this->find($user, $slug);
+        if (null === $this->copies->storedPdf($exam)) {
+            throw $this->createNotFoundException('Les copies ne sont pas générées, ou le sujet a changé depuis : générez-les à nouveau.');
+        }
+        if (!$this->copies->isAvailable()) {
+            throw new ServiceUnavailableHttpException(null, 'Typst n\'est pas installé sur ce serveur : lancez Tickly avec Docker Compose.');
+        }
+
+        return new Response($this->copies->answerKey($exam), Response::HTTP_OK, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, \sprintf('corrige-%s.pdf', $exam->getSlug())),
+        ]);
+    }
+
     /** La copie n° 1 telle qu'elle sera imprimée : pour vérifier avant de tout générer. */
     #[Route('/{slug}/impression/copie-exemple.pdf', name: 'app_exam_sample_copy', methods: ['GET'])]
     public function sampleCopy(#[CurrentUser] User $user, string $slug): Response
