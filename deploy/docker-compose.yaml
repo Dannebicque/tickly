@@ -26,6 +26,8 @@ services:
       - scans:/app/var/scans
       - images:/app/var/images
     depends_on:
+      database:
+        condition: service_healthy
       scanner:
         condition: service_healthy
     networks:
@@ -64,7 +66,6 @@ services:
         condition: service_healthy
     networks:
       - default
-      - web
 
   # Lecture des scans (Python + OpenCV) : service interne, jamais exposé à Traefik
   scanner:
@@ -78,13 +79,32 @@ services:
     networks:
       - default
 
+  # PostgreSQL propre à Tickly, sur le réseau interne du projet seulement
+  database:
+    image: postgres:${POSTGRES_VERSION:-17}-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tickly
+      POSTGRES_USER: tickly
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-d", "tickly", "-U", "tickly"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    volumes:
+      - database:/var/lib/postgresql/data
+    networks:
+      - default
+
 volumes:
+  database:
   copies:
   scans:
   images:
 
 networks:
-  # Réseau de Traefik, partagé avec les autres projets du VPS. PostgreSQL commun doit y être
-  # joignable (sinon ajoutez son réseau ici et sur php et worker, voir le guide).
+  # Réseau de Traefik, partagé avec les autres projets du VPS (php seul y est branché)
   web:
     external: true

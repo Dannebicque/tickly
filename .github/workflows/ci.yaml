@@ -212,5 +212,6 @@ jobs:
       - name: Valider le compose de production (deploy/)
         run: |
           mkdir -p "$RUNNER_TEMP/vps" && cp deploy/docker-compose.yaml "$RUNNER_TEMP/vps/"
-          cp deploy/.env.example "$RUNNER_TEMP/vps/.env" && ln -s "$PWD" "$RUNNER_TEMP/vps/tickly-src"
+          cp deploy/.env.example "$RUNNER_TEMP/vps/.env" && echo POSTGRES_PASSWORD=ci >> "$RUNNER_TEMP/vps/.env"
+          ln -s "$PWD" "$RUNNER_TEMP/vps/tickly-src"
           docker compose --project-directory "$RUNNER_TEMP/vps" config --quiet

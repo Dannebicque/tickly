@@ -7,20 +7,15 @@ cd "$(dirname "$0")"
 
 setting() { sed -n "s/^$1=//p" .env | tail -n 1 | sed 's/^"\(.*\)"$/\1/'; }
 
-DATABASE_URL=$(setting DATABASE_URL)
 DIR=$(setting BACKUP_DIR); DIR=${DIR:-/srv/sauvegardes/tickly}
 DAYS=$(setting BACKUP_DAYS); DAYS=${DAYS:-14}
-PG_IMAGE=$(setting BACKUP_PG_IMAGE); PG_IMAGE=${PG_IMAGE:-postgres:17-alpine}
-DB_NETWORK=$(setting BACKUP_DB_NETWORK); DB_NETWORK=${DB_NETWORK:-web}
 DATE=$(date +%Y-%m-%d_%H%M)
 
 mkdir -p "$DIR"
 chmod 700 "$DIR"
 
-# pg_dump ne connaît pas les paramètres Doctrine (?serverVersion=…) : on les retire
 echo "→ Base de données"
-docker run --rm --network "$DB_NETWORK" "$PG_IMAGE" \
-    pg_dump --format=custom --no-owner "${DATABASE_URL%%\?*}" > "$DIR/base-$DATE.dump"
+docker compose exec -T database pg_dump --format=custom --no-owner -U tickly tickly > "$DIR/base-$DATE.dump"
 
 echo "→ Fichiers (copies, scans, images)"
 docker run --rm \
