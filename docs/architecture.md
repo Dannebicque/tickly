@@ -118,6 +118,8 @@ Ce que la simulation ne couvre pas, à valider avec de vrais scans : la réactio
 
 ## Notes
 
+Barème détaillé (réglages par épreuve, section, question et réponse, note finale) : spécification fonctionnelle dans [specs/bareme.md](specs/bareme.md), seule référence du moteur `App\Grading\Rules`.
+
 `ExamGrades` calcule les notes à chaque affichage : pas de note enregistrée, donc un changement de barème ou une décision de vérification se répercute aussitôt. Pour chaque élève rapproché d'une copie :
 
 1. `CopyBuilder::answerKey` reconstruit la copie à partir de la graine : numéro de chaque question sur la copie et ordre des réponses affichées. Les notes supposent que le sujet n'a pas changé depuis l'impression (le sujet modifié rend les copies obsolètes à l'écran Impression).
