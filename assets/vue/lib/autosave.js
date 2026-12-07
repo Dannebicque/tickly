@@ -4,18 +4,20 @@
  * elle a changé pendant l'envoi.
  *
  * États : 'saved' (rien en attente), 'pending' (modifié, envoi à venir),
- * 'saving' (envoi en cours), 'error' (échec : message dans error).
+ * 'saving' (envoi en cours), 'error' (échec : message dans error, code renvoyé par
+ * le serveur dans code, par exemple 'locked' ou 'regrade' pour une épreuve aux copies générées).
  */
 export function createAutosave({ save, delay = 800, onChange = () => {} }) {
     let timer = null;
     let inFlight = false;
     let dirty = false;
     let latest = null;
-    const status = { state: 'saved', error: '' };
+    const status = { state: 'saved', error: '', code: '' };
 
-    const set = (state, error = '') => {
+    const set = (state, error = '', code = '') => {
         status.state = state;
         status.error = error;
+        status.code = code;
         onChange({ ...status });
     };
 
@@ -38,7 +40,7 @@ export function createAutosave({ save, delay = 800, onChange = () => {} }) {
         } catch (error) {
             inFlight = false;
             dirty = true;
-            set('error', error?.message || "L'enregistrement a échoué.");
+            set('error', error?.message || "L'enregistrement a échoué.", error?.code || '');
         }
     }
 
@@ -58,14 +60,17 @@ export function createAutosave({ save, delay = 800, onChange = () => {} }) {
     };
 }
 
-/** Envoie le sujet au serveur ; rejette avec le message d'erreur lisible renvoyé par Tickly. */
-export async function putSubject(url, csrfToken, items, fetchImpl = fetch) {
+/**
+ * Envoie le sujet au serveur ; rejette avec le message d'erreur lisible renvoyé par Tickly (et son code).
+ * regrade : l'enseignant accepte que les notes déjà calculées changent (copies générées, scans déposés).
+ */
+export async function putSubject(url, csrfToken, items, fetchImpl = fetch, { regrade = false } = {}) {
     let response;
     try {
         response = await fetchImpl(url, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
-            body: JSON.stringify({ items }),
+            body: JSON.stringify(regrade ? { items, regrade: true } : { items }),
             credentials: 'same-origin',
         });
     } catch {
@@ -73,11 +78,14 @@ export async function putSubject(url, csrfToken, items, fetchImpl = fetch) {
     }
     if (response.ok) return response.json();
     let message = "L'enregistrement a échoué.";
+    let code = '';
     try {
-        message = (await response.json()).error || message;
+        const data = await response.json();
+        message = data.error || message;
+        code = data.code || '';
     } catch {
         // réponse non JSON (page de connexion après expiration de la session…)
         if (response.status === 401 || response.redirected) message = 'Votre session a expiré : reconnectez-vous dans un autre onglet, puis réessayez.';
     }
-    throw new Error(message);
+    throw Object.assign(new Error(message), { code });
 }

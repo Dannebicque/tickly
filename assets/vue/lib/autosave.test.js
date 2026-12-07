@@ -80,3 +80,21 @@ test('putSubject envoie le jeton et relaie le message d’erreur du serveur', as
     );
     await assert.rejects(putSubject('/s', 'jeton', [], async () => { throw new TypeError('Failed to fetch'); }), /Connexion perdue/);
 });
+
+test('copies générées : le code du serveur est relayé, la confirmation des notes est envoyée', async () => {
+    const conflict = async () => ({ ok: false, status: 409, json: async () => ({ error: 'Confirmez.', code: 'regrade' }) });
+    await assert.rejects(putSubject('/s', 'jeton', [], conflict), { message: 'Confirmez.', code: 'regrade' });
+
+    let body;
+    await putSubject('/s', 'jeton', [], async (url, init) => {
+        body = JSON.parse(init.body);
+        return { ok: true, json: async () => ({}) };
+    }, { regrade: true });
+    assert.deepEqual(body, { items: [], regrade: true });
+
+    const autosave = createAutosave({ save: () => conflict().then(async (r) => { throw Object.assign(new Error((await r.json()).error), { code: 'locked' }); }) });
+    autosave.schedule([]);
+    await autosave.flush();
+    assert.equal(autosave.status.state, 'error');
+    assert.equal(autosave.status.code, 'locked');
+});
