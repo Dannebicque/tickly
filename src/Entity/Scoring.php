@@ -7,14 +7,15 @@ namespace App\Entity;
 use App\Exam\FinalGrade;
 use App\Exam\MarkRounding;
 use App\Exam\MultipleChoiceRule;
-use App\Validator\AmcStrategy;
+use App\Validator\ScoringRule;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Barème d'une épreuve, d'après la logique d'Auto Multiple Choice : des règles en phrases
- * (traduites en barème AMC par App\Grading\ScoringStrategies), complétées au besoin par la syntaxe d'AMC.
+ * (traduites en barème par App\Grading\ScoringStrategies), complétées au besoin par un barème détaillé
+ * (docs/specs/bareme.md).
  */
 #[ORM\Embeddable]
 class Scoring
@@ -28,24 +29,24 @@ class Scoring
     public float $singleWrongPenalty = 0.0;
 
     /**
-     * Barème AMC ajouté pour toutes les questions à réponse unique (DefaultScoringS d'AMC) : il complète
-     * ou remplace la règle ci-dessus (« m=-1,e=-1,v=0 »). Vide : la règle seule.
+     * Barème détaillé ajouté pour toutes les questions à réponse unique : il complète
+     * ou remplace la règle ci-dessus (« faux=-1, incoherent=-1 »). Vide : la règle seule.
      */
     #[ORM\Column(type: Types::TEXT, options: ['default' => ''])]
-    #[AmcStrategy]
+    #[ScoringRule]
     #[Assert\Length(max: 500, maxMessage: 'Un barème compte au plus {{ limit }} caractères.')]
     public string $singleStrategy = '';
 
-    /** Barème AMC ajouté pour toutes les questions à plusieurs réponses (DefaultScoringM d'AMC). */
+    /** Barème détaillé ajouté pour toutes les questions à plusieurs réponses. */
     #[ORM\Column(type: Types::TEXT, options: ['default' => ''])]
-    #[AmcStrategy]
+    #[ScoringRule]
     #[Assert\Length(max: 500, maxMessage: 'Un barème compte au plus {{ limit }} caractères.')]
     public string $multipleStrategy = '';
 
     #[ORM\Column(length: 20, enumType: FinalGrade::class, options: ['default' => '20-quarter'])]
     public FinalGrade $finalGrade = FinalGrade::OutOf20Quarter;
 
-    // Note finale réglée en détail (FinalGrade::Detailed), avec les réglages d'AMC-note
+    // Note finale réglée en détail (FinalGrade::Detailed, docs/specs/bareme.md § 10)
 
     /** Note maximale (note_max) ; 0 : la note est le total des points. */
     #[ORM\Column(options: ['default' => 20])]

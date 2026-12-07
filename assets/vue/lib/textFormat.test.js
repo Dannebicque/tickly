@@ -79,22 +79,22 @@ test('le premier élément ajouté à un sujet vide est sélectionné', async ()
     assert.equal(changes.length, 1);
 });
 
-test('les barèmes détaillés (syntaxe AMC) passent par le format texte', () => {
-    const text = `## Partie B {barème unique: b=2,m=-1; barème plusieurs: mz=3}
+test('les barèmes détaillés passent par le format texte', () => {
+    const text = `## Partie B {barème unique: juste=2, faux=-1; barème plusieurs: toutourien=3}
 
-# Intervalles ? {multiple, 2 pts, barème: formula="max(0,NBC-NMC)"}
-+ A {barème: b=1}
+# Intervalles ? {multiple, 2 pts, barème: formule=max(0, BONNES-MAUVAISES)}
++ A {barème: juste=2}
 - B`;
     const items = parseText(text);
-    assert.deepEqual(items[0], { k: 'sec', t: 'Partie B', ss: 'b=2,m=-1', sm: 'mz=3' });
-    assert.equal(items[1].s, 'formula="max(0,NBC-NMC)"');
+    assert.deepEqual(items[0], { k: 'sec', t: 'Partie B', ss: 'juste=2, faux=-1', sm: 'toutourien=3' });
+    assert.equal(items[1].s, 'formule=max(0, BONNES-MAUVAISES)');
     assert.equal(items[1].p, 2);
-    assert.deepEqual(items[1].a, [{ t: 'A', ok: true, s: 'b=1' }, { t: 'B', ok: false }]);
+    assert.deepEqual(items[1].a, [{ t: 'A', ok: true, s: 'juste=2' }, { t: 'B', ok: false }]);
     assert.equal(toText(items), text);
 });
 
-test('l’export LaTeX reprend les barèmes AMC de la question et des réponses', () => {
-    const latex = toLatex([{ k: 'q', ty: 'm', p: 2, e: 'Q', s: 'haut=3', a: [{ t: 'A', ok: true, s: 'b=2' }, { t: 'B', ok: false }] }]);
-    assert.match(latex, /\\begin\{questionmult\}\{q1\}\\scoring\{haut=3\}/);
-    assert.match(latex, /\\correctchoice\{A\}\\scoring\{b=2\}/);
+test('l’export LaTeX rappelle les barèmes de la question et des réponses en commentaire', () => {
+    const latex = toLatex([{ k: 'q', ty: 'm', p: 2, e: 'Q', s: 'retrait=3', a: [{ t: 'A', ok: true, s: 'juste=2' }, { t: 'B', ok: false }] }]);
+    assert.match(latex, /% Barème Tickly : retrait=3\n\\begin\{questionmult\}\{q1\}\\bareme\{b=2\}/);
+    assert.match(latex, /\\correctchoice\{A\} % Barème Tickly : juste=2/);
 });

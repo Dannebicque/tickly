@@ -13,10 +13,10 @@ use App\Grading\Grader;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Le calcul par le barème AMC donne exactement les notes d'avant (LegacyGrader) pour les règles de l'écran,
+ * Le calcul par le barème détaillé (App\Grading\Rules) donne exactement les notes d'avant (LegacyGrader) pour les règles de l'écran,
  * sur toutes les façons de cocher des questions de 1 à 5 réponses.
  */
-final class AmcRegressionTest extends TestCase
+final class RulesRegressionTest extends TestCase
 {
     public function testSameScoresAsBefore(): void
     {

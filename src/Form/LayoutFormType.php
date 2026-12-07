@@ -82,7 +82,7 @@ final class LayoutFormType extends AbstractType
             ->add('singleStrategy', TextType::class, [
                 'property_path' => 'scoring.singleStrategy',
                 'label' => 'Questions à une seule réponse',
-                'help' => 'Par exemple b=2,m=-1 : 2 points si juste, −1 si faux. Complète la règle ci-dessus.',
+                'help' => 'Par exemple juste=2, faux=-1 : 2 points si juste, −1 si faux. Complète la règle ci-dessus.',
                 'required' => false,
                 'empty_data' => '',
                 'attr' => ['spellcheck' => 'false', 'autocomplete' => 'off', 'class' => 'code', 'data-scoring-preview-target' => 'field', 'data-param' => 'unique'],
@@ -90,7 +90,7 @@ final class LayoutFormType extends AbstractType
             ->add('multipleStrategy', TextType::class, [
                 'property_path' => 'scoring.multipleStrategy',
                 'label' => 'Questions à plusieurs réponses',
-                'help' => 'Par exemple haut=3 ou formula="max(0,NBC-NMC)". Remplace la règle ci-dessus pour les réglages donnés.',
+                'help' => 'Par exemple retrait=3 ou formule=max(0, BONNES-MAUVAISES). Remplace la règle ci-dessus pour les réglages donnés.',
                 'required' => false,
                 'empty_data' => '',
                 'attr' => ['spellcheck' => 'false', 'autocomplete' => 'off', 'class' => 'code', 'data-scoring-preview-target' => 'field', 'data-param' => 'plusieurs'],

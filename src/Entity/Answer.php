@@ -29,7 +29,7 @@ class Answer
     #[ORM\Column]
     private bool $correct;
 
-    /** Barème AMC propre à la réponse : « b=1 », « m=0 », valeur seule (« -2 ») ou set.X. */
+    /** Barème propre à la réponse : « points=1 » (réponse unique), « juste=1, faux=-1 » (plusieurs réponses). */
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $scoring = null;
 

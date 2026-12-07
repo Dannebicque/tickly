@@ -31,7 +31,7 @@ User ─1─n─ Exam ─1─n─ SubjectItem (ordonné par position)
                 │        ├── SharedText  (titre, texte commun)
                 │        └── Question ─1─n─ Answer (texte, juste ou non)
                 ├── ExamSettings (intégré) : mélange, feuille réponse, gabarit, copies
-                ├── Scoring (intégré) : barème, d'après la logique d'AMC
+                ├── Scoring (intégré) : barème (règles simples + barème détaillé, specs/bareme.md)
                 ├── ScanFile ─1─n─ ScanPage (cases lues, décisions de vérification)
                 └── StudentList (facultative, partagée entre épreuves)
 User ─1─n─ StudentList ─1─n─ Student (numéro à 8 chiffres facultatif, nom, prénom)
@@ -66,7 +66,7 @@ L'éditeur (îlot Vue) envoie le sujet entier en JSON (`PUT /epreuves/{slug}/suj
 `src/Format/` lit les sujets écrits ailleurs et produit le modèle JSON de l'éditeur, ensuite validé par `SubjectMapper` :
 
 - **Texte Tickly** (`TicklyText`) : même grammaire que `assets/vue/lib/textFormat.js`, en lecture et en écriture (téléchargement `sujet.txt`). Toute évolution de la syntaxe se fait des deux côtés, avec les tests correspondants.
-- **AMC-TXT** (`AmcTxtImporter`) : groupes, questions simples, multiples et ouvertes, points `b`, `haut` ou `MAX`. Barèmes détaillés et images non repris.
+- **AMC-TXT** (`AmcTxtImporter`, export `AmcTxtExporter`) : groupes, questions simples, multiples et ouvertes ; barèmes des questions, des réponses et par défaut traduits dans la syntaxe de Tickly par `AmcScoring` (spécification § 8), réglages sans équivalent signalés. Images non reprises.
 - **GIFT** (`GiftImporter`) : catégories, choix unique, multiple pondéré, vrai ou faux, développement. Réponses courtes, numériques et d'association reprises en réponse rédigée.
 
 Chaque import renvoie des remarques en français sur ce qui n'a pas été repris tel quel ; elles s'affichent après l'import. `SubjectFormat::detect()` devine le format quand l'enseignant ne le précise pas.
@@ -124,8 +124,8 @@ Barème détaillé (réglages par épreuve, section, question et réponse, note 
 
 1. `CopyBuilder::answerKey` reconstruit la copie à partir de la graine : numéro de chaque question sur la copie et ordre des réponses affichées. Les notes supposent que le sujet n'a pas changé depuis l'impression (le sujet modifié rend les copies obsolètes à l'écran Impression).
 2. `CopyMarks` relève les cases cochées de la copie, décisions de la vérification appliquées (`box:N`, `q:N`).
-3. `Grader` applique le barème, comme les règles imprimées sur la copie : réponse unique (pénalité réglable pour une case fausse, 0 sans réponse ou avec plusieurs cases), plusieurs réponses (tout ou rien, prorata des cases justes, ou un point retiré par case fausse, plancher à 0 ; aucune case cochée vaut 0 sauf s'il n'y avait pas de bonne réponse), question rédigée (note cochée par l'enseignant, la plus haute si plusieurs). Les réponses contradictoires et les questions rédigées sans note sont signalées « à revoir ».
-4. Total plancher à 0, puis note sur 20 arrondie au quart ou au demi-point, ou total brut (`FinalGrade`).
+3. `Grader` applique le barème (`App\Grading\Rules`, niveaux réunis par `ScoringStrategies`), comme les règles imprimées sur la copie : réponse unique (pénalité réglable pour une case fausse, 0 sans réponse ou avec plusieurs cases), plusieurs réponses (tout ou rien, prorata des cases justes, ou un point retiré par case fausse, plancher à 0 ; aucune case cochée vaut 0 sauf s'il n'y avait pas de bonne réponse), question rédigée (note cochée par l'enseignant, la plus haute si plusieurs). Les réponses contradictoires et les questions rédigées sans note sont signalées « à revoir ».
+4. Note finale (`FinalMarks` → `Rules\FinalMark`) : sur 20 au quart ou au demi-point, total brut, ou réglée en détail (`FinalGrade`).
 
 Export CSV (`GradesCsv`) : point-virgule, virgule décimale, UTF-8 avec BOM, une cellule qui commencerait par `=`, `+`, `-` ou `@` est neutralisée. Un élève sans copie apparaît « Sans copie » tant que l'identification n'est pas validée, puis « Absent » ou le motif choisi.
 

@@ -9,15 +9,15 @@ use App\Entity\Question;
 use App\Entity\Scoring;
 use App\Entity\Section;
 use App\Exam\QuestionType;
-use App\Grading\Amc\AmcQuestion;
-use App\Grading\Amc\AmcScorer;
-use App\Grading\Amc\Directives;
-use App\Grading\Amc\ScoringException;
+use App\Grading\Rules\QuestionRules;
+use App\Grading\Rules\QuestionScorer;
+use App\Grading\Rules\RuleException;
+use App\Grading\Rules\RuleSet;
 
 /**
  * Barème de chaque question d'une épreuve, avec sa section, et points maximum qui en découlent.
  *
- * Avec un barème AMC, une question vaut les points d'une copie parfaite (ou MAX), comme dans AMC :
+ * Avec un barème détaillé, une question vaut les points d'une copie parfaite (ou `max`) :
  * ils peuvent différer des points saisis dans l'éditeur, ce que problems() signale.
  */
 final class ExamScoring
@@ -41,7 +41,7 @@ final class ExamScoring
         }
     }
 
-    public function question(Question $question): AmcQuestion
+    public function question(Question $question): QuestionRules
     {
         return ScoringStrategies::question($question, $this->scoring, $this->sections[spl_object_id($question)] ?? null);
     }
@@ -58,21 +58,21 @@ final class ExamScoring
             return $question->getPoints();
         }
         try {
-            return round((new AmcScorer())->max($this->question($question)), 4) + 0.0;
-        } catch (ScoringException) {
+            return round((new QuestionScorer())->max($this->question($question)), 4) + 0.0;
+        } catch (RuleException) {
             return $question->getPoints();
         }
     }
 
-    /** Un barème AMC (épreuve, section, question ou réponse) s'ajoute-t-il à la règle de l'écran pour ce type de question ? */
+    /** Un barème détaillé (épreuve, section, question ou réponse) s'ajoute-t-il à la règle de l'écran pour ce type de question ? */
     public function isDetailed(QuestionType $type): bool
     {
         foreach ($this->exam->getQuestions() as $question) {
             if ($question->getType() !== $type) {
                 continue;
             }
-            $amc = $this->question($question);
-            if (\count($amc->strategies) > 1 || [] !== array_filter($amc->answerStrategies, static fn (string $s): bool => '' !== $s)) {
+            $rules = $this->question($question);
+            if (\count($rules->levels) > 1 || [] !== array_filter($rules->answerRules, static fn (string $s): bool => '' !== trim($s))) {
                 return true;
             }
         }
@@ -98,9 +98,14 @@ final class ExamScoring
                 continue;
             }
             $label = \sprintf('Question %d', $i + 1);
-            $amc = $this->question($question);
-            foreach ([...$amc->strategies, ...$amc->answerStrategies] as $strategy) {
-                foreach (Directives::check($strategy) as $problem) {
+            $rules = $this->question($question);
+            foreach ($rules->levels as $level) {
+                foreach (RuleSet::problems($level) as $problem) {
+                    $problems[] = $label.' : '.$problem;
+                }
+            }
+            foreach ($rules->answerRules as $answer) {
+                foreach (RuleSet::problems($answer, true, !$rules->multiple) as $problem) {
                     $problems[] = $label.' : '.$problem;
                 }
             }
@@ -108,8 +113,8 @@ final class ExamScoring
                 continue; // l'éditeur le signale déjà
             }
             try {
-                $max = round((new AmcScorer())->max($amc), 4);
-            } catch (ScoringException $e) {
+                $max = round((new QuestionScorer())->max($rules), 4);
+            } catch (RuleException $e) {
                 $problems[] = $label.' : '.$e->getMessage();
                 continue;
             }

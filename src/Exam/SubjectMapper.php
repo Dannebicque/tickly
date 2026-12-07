@@ -13,13 +13,13 @@ use App\Entity\SharedText;
 /**
  * Passe du sujet en base au modèle JSON de l'éditeur (assets/vue/lib/subject.js), et inversement.
  *
- *   { k: 'sec', t, ss?, sm? }             section ; ss, sm : barèmes AMC (réponse unique, plusieurs réponses)
+ *   { k: 'sec', t, ss?, sm? }             section ; ss, sm : barèmes détaillés (réponse unique, plusieurs réponses)
  *   { k: 'grp', t, x }                    texte commun
- *   { k: 'q', ty, p, e, a, g, l, s? }     question ; a = [{ t, ok, s? }] ; s : barème AMC
+ *   { k: 'q', ty, p, e, a, g, l, s? }     question ; a = [{ t, ok, s? }] ; s : barème détaillé
  *
  * Le sujet reçu remplace le sujet en base en entier : c'est ce que fait l'éditeur à chaque enregistrement.
  *
- * Les barèmes AMC n'apparaissent que s'ils sont remplis.
+ * Les barèmes détaillés n'apparaissent que s'ils sont remplis.
  *
  * @phpstan-type AnswerData array{t: string, ok: bool, s?: string}
  * @phpstan-type QuestionData array{k: 'q', ty: 'u'|'m'|'o', p: float, e: string, g: bool, a: list<AnswerData>, l?: int, s?: string}
@@ -180,7 +180,7 @@ final class SubjectMapper
     }
 
     /**
-     * Barème AMC facultatif. Gardé même s'il est illisible, pour ne rien perdre de la saisie :
+     * Barème détaillé facultatif. Gardé même s'il est illisible, pour ne rien perdre de la saisie :
      * l'écran « Mise en page et barème » le signale, et le calcul met la question à 0 avec un signalement.
      *
      * @param array<mixed> $raw

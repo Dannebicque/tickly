@@ -35,7 +35,7 @@ class Question extends SubjectItem
     #[ORM\Column(type: Types::SMALLINT, nullable: true)]
     private ?int $lines = null;
 
-    /** Barème AMC propre à la question (« b=2,m=-0.5 », « haut=3 »…), qui l'emporte sur ceux de l'épreuve et de la section. */
+    /** Barème détaillé propre à la question (« juste=2, faux=-0.5 », « retrait=3 »…), qui l'emporte sur ceux de l'épreuve et de la section. */
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $scoring = null;
 

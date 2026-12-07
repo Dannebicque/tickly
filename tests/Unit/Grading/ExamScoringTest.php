@@ -14,20 +14,20 @@ use App\Grading\Grader;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Barèmes AMC à quatre niveaux : épreuve, section, question, réponse.
+ * Barèmes détaillés à quatre niveaux : épreuve, section, question, réponse.
  */
 final class ExamScoringTest extends TestCase
 {
     private static function exam(): Exam
     {
         $exam = new Exam(new User(), 'Barèmes');
-        $exam->getScoring()->singleStrategy = 'm=-1';
+        $exam->getScoring()->singleStrategy = 'faux=-1';
         (new SubjectMapper())->replace($exam, [
             ['k' => 'q', 'ty' => 'u', 'p' => 1, 'e' => 'Q1', 'a' => [['t' => 'A', 'ok' => true], ['t' => 'B', 'ok' => false]]],
-            ['k' => 'sec', 't' => 'Partie B', 'ss' => 'b=2', 'sm' => 'mz=3'],
-            ['k' => 'q', 'ty' => 'u', 'p' => 2, 'e' => 'Q2', 'a' => [['t' => 'A', 'ok' => true], ['t' => 'B', 'ok' => false, 's' => '-3']]],
+            ['k' => 'sec', 't' => 'Partie B', 'ss' => 'juste=2', 'sm' => 'toutourien=3'],
+            ['k' => 'q', 'ty' => 'u', 'p' => 2, 'e' => 'Q2', 'a' => [['t' => 'A', 'ok' => true], ['t' => 'B', 'ok' => false, 's' => 'points=-3']]],
             ['k' => 'q', 'ty' => 'm', 'p' => 3, 'e' => 'Q3', 'a' => [['t' => 'A', 'ok' => true], ['t' => 'B', 'ok' => false]]],
-            ['k' => 'q', 'ty' => 'm', 'p' => 3, 'e' => 'Q4', 's' => 'haut=4', 'a' => [['t' => 'A', 'ok' => true], ['t' => 'B', 'ok' => false]]],
+            ['k' => 'q', 'ty' => 'm', 'p' => 3, 'e' => 'Q4', 's' => 'retrait=4', 'a' => [['t' => 'A', 'ok' => true], ['t' => 'B', 'ok' => false]]],
         ]);
 
         return $exam;
@@ -46,16 +46,16 @@ final class ExamScoringTest extends TestCase
     {
         $exam = self::exam();
 
-        // Épreuve : m=-1 en plus de la règle (b = points)
+        // Épreuve : faux=-1 en plus de la règle (juste = points)
         self::assertSame(1.0, self::points($exam, 1, [0]));
         self::assertSame(-1.0, self::points($exam, 1, [1]));
-        // Section : b=2 ; réponse B : valeur propre -3
+        // Section : juste=2 ; réponse B : points=-3
         self::assertSame(2.0, self::points($exam, 2, [0]));
         self::assertSame(-3.0, self::points($exam, 2, [1]));
-        // Section : mz=3, tout ou rien
+        // Section : toutourien=3
         self::assertSame(3.0, self::points($exam, 3, [0]));
         self::assertSame(0.0, self::points($exam, 3, [0, 1]));
-        // Question : haut=4 remplace le mz de la section
+        // Question : retrait=4 remplace le tout ou rien de la section
         self::assertSame(3.0, self::points($exam, 4, [0, 1]));
     }
 
@@ -85,9 +85,9 @@ final class ExamScoringTest extends TestCase
         $exam = self::exam();
         $items = (new SubjectMapper())->toArray($exam);
 
-        self::assertSame(['k' => 'sec', 't' => 'Partie B', 'ss' => 'b=2', 'sm' => 'mz=3'], $items[1]);
-        self::assertSame('-3', $items[2]['a'][1]['s'] ?? null);
-        self::assertSame('haut=4', $items[4]['s'] ?? null);
+        self::assertSame(['k' => 'sec', 't' => 'Partie B', 'ss' => 'juste=2', 'sm' => 'toutourien=3'], $items[1]);
+        self::assertSame('points=-3', $items[2]['a'][1]['s'] ?? null);
+        self::assertSame('retrait=4', $items[4]['s'] ?? null);
         self::assertArrayNotHasKey('s', $items[0]);
     }
 }

@@ -9,10 +9,10 @@ use App\Entity\Exam;
 use App\Entity\Question;
 use App\Entity\Scoring;
 use App\Exam\QuestionType;
-use App\Grading\Amc\AmcQuestion;
-use App\Grading\Amc\AmcScore;
-use App\Grading\Amc\AmcScorer;
-use App\Grading\Amc\ScoringException;
+use App\Grading\Rules\Outcome;
+use App\Grading\Rules\QuestionRules;
+use App\Grading\Rules\QuestionScorer;
+use App\Grading\Rules\RuleException;
 
 /**
  * Aperçu d'un barème : les points obtenus pour quelques façons typiques de cocher une question.
@@ -41,24 +41,24 @@ final class ScoringPreview
             }
             $example = null === $question;
             $question ??= self::example($type);
-            $amc = $example
+            $rules = $example
                 ? ScoringStrategies::question($question, $scoring ?? $exam->getScoring())
                 : $examScoring->question($question);
-            $previews[] = $this->preview($question, $amc, $example);
+            $previews[] = $this->preview($question, $rules, $example);
         }
 
         return $previews;
     }
 
     /** @return Preview */
-    public function preview(Question $question, AmcQuestion $amc, bool $example = false): array
+    public function preview(Question $question, QuestionRules $rules, bool $example = false): array
     {
-        $count = \count($amc->correct);
-        $right = array_keys(array_filter($amc->correct));
-        $wrong = array_keys(array_filter($amc->correct, static fn (bool $c): bool => !$c));
+        $count = \count($rules->correct);
+        $right = array_keys(array_filter($rules->correct));
+        $wrong = array_keys(array_filter($rules->correct, static fn (bool $c): bool => !$c));
 
         $cases = [];
-        if (!$amc->multiple) {
+        if (!$rules->multiple) {
             $cases[] = ['La bonne réponse', $right];
             if ([] !== $wrong) {
                 $cases[] = ['Une mauvaise réponse', [$wrong[0]]];
@@ -84,29 +84,30 @@ final class ScoringPreview
         $error = null;
         $max = null;
         try {
-            $max = round((new AmcScorer())->max($amc), 4) + 0.0;
-        } catch (ScoringException $e) {
+            $max = round((new QuestionScorer())->max($rules), 4) + 0.0;
+        } catch (RuleException $e) {
             $error = $e->getMessage();
         }
         foreach ($cases as [$label, $boxes]) {
-            $ticked = array_fill(0, $count, false);
-            foreach ($boxes as $i) {
-                $ticked[$i] = true;
-            }
             try {
-                $score = (new AmcScorer())->score($amc, $ticked);
-                $rows[] = ['label' => $label, 'boxes' => self::letters($boxes), 'points' => round($score->points, 4) + 0.0, 'note' => self::note($score->why)];
-            } catch (ScoringException $e) {
+                $score = (new QuestionScorer())->score($rules, $boxes);
+                if (Outcome::ERROR === $score->reason) {
+                    $error ??= $score->error;
+                    $rows[] = ['label' => $label, 'boxes' => self::letters($boxes), 'points' => null, 'note' => 'Barème impossible à calculer'];
+                    continue;
+                }
+                $rows[] = ['label' => $label, 'boxes' => self::letters($boxes), 'points' => round($score->points, 4) + 0.0, 'note' => self::note($score->reason)];
+            } catch (RuleException $e) {
                 $error ??= $e->getMessage();
                 $rows[] = ['label' => $label, 'boxes' => self::letters($boxes), 'points' => null, 'note' => 'Barème impossible à calculer'];
             }
         }
 
         return [
-            'title' => $amc->multiple ? 'Question à plusieurs réponses' : 'Question à une seule réponse',
+            'title' => $rules->multiple ? 'Question à plusieurs réponses' : 'Question à une seule réponse',
             'example' => $example,
             'statement' => $question->getStatement(),
-            'answers' => array_map(static fn (int $i): array => ['letter' => self::LETTERS[$i] ?? '?', 'correct' => $amc->correct[$i]], range(0, $count - 1)),
+            'answers' => array_map(static fn (int $i): array => ['letter' => self::LETTERS[$i] ?? '?', 'correct' => $rules->correct[$i]], range(0, $count - 1)),
             'max' => $max,
             'rows' => $rows,
             'error' => $error,
@@ -132,12 +133,11 @@ final class ScoringPreview
         return [] === $boxes ? '—' : implode(', ', array_map(static fn (int $i): string => self::LETTERS[$i] ?? '?', $boxes));
     }
 
-    private static function note(string $why): string
+    private static function note(string $reason): string
     {
-        return match ($why) {
-            AmcScore::INCOHERENT => 'Réponse incohérente (réglage e)',
-            AmcScore::FLOOR => 'Plancher ou plafond atteint (p, P)',
-            AmcScore::FORCED => 'Points imposés (force)',
+        return match ($reason) {
+            Outcome::INCOHERENT => 'Réponse incohérente (réglage incoherent)',
+            Outcome::CLIPPED => 'Plancher ou plafond atteint',
             default => '',
         };
     }

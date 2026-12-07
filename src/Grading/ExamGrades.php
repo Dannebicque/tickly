@@ -7,7 +7,6 @@ namespace App\Grading;
 use App\Entity\Exam;
 use App\Entity\ScanPage;
 use App\Exam\FinalGrade;
-use App\Grading\Amc\AmcScorer;
 use App\Identification\ExamIdentifier;
 use App\Identification\IdentityMode;
 use App\Print\CopyBuilder;
@@ -42,7 +41,7 @@ final readonly class ExamGrades
         $questions = $exam->getQuestions();
         $examScoring = new ExamScoring($exam);
         $maxPoints = $examScoring->total();
-        $rule = MarkRule::of($exam->getScoring());
+        $rule = FinalMarks::of($exam->getScoring());
         $detailed = FinalGrade::Detailed === $exam->getScoring()->finalGrade;
         $maxByQuestion = array_map($examScoring->max(...), $questions);
         $absences = $exam->getAbsences();
@@ -90,7 +89,7 @@ final readonly class ExamGrades
     }
 
     /**
-     * Total des points et total maximum d'une copie. Comme AMC (allowempty), jusqu'à $allowEmpty questions
+     * Total des points et total maximum d'une copie. Jusqu'à $allowEmpty questions
      * laissées sans réponse sont retirées des deux, en commençant par celles qui valent le plus.
      *
      * @param list<QuestionScore> $scores
@@ -122,10 +121,9 @@ final readonly class ExamGrades
     {
         $marks = CopyMarks::of($pages);
         $scores = array_fill(0, \count($exam->getQuestions()), new QuestionScore(0.0, QuestionScore::BLANK, true));
-        $scorer = new AmcScorer();
         foreach (CopyBuilder::answerKey($exam, $copy) as $number => $key) {
             $mark = $marks[$number] ?? ['answers' => [], 'grades' => [], 'doubtful' => false];
-            $scores[$key['index'] - 1] = Grader::score($key['question'], $key['order'], $mark['answers'], $mark['grades'], $mark['doubtful'], $examScoring->question($key['question']), $scorer);
+            $scores[$key['index'] - 1] = Grader::score($key['question'], $key['order'], $mark['answers'], $mark['grades'], $mark['doubtful'], $examScoring->question($key['question']));
         }
 
         return $scores;

@@ -7,14 +7,14 @@ namespace App\Grading;
 use App\Entity\Question;
 use App\Entity\Scoring;
 use App\Exam\QuestionType;
-use App\Grading\Amc\AmcQuestion;
-use App\Grading\Amc\AmcScore;
-use App\Grading\Amc\AmcScorer;
-use App\Grading\Amc\ScoringException;
+use App\Grading\Rules\Outcome;
+use App\Grading\Rules\QuestionRules;
+use App\Grading\Rules\QuestionScorer;
+use App\Grading\Rules\RuleException;
 
 /**
- * Points d'une question : le calcul des cases suit le barème d'Auto Multiple Choice (App\Grading\Amc\AmcScorer,
- * réglages traduits par ScoringStrategies). Avec les règles proposées à l'écran :
+ * Points d'une question : barème détaillé de Tickly (App\Grading\Rules, docs/specs/bareme.md), niveaux
+ * réunis par ScoringStrategies. Avec les règles proposées à l'écran :
  *
  * - réponse unique : tous les points si la bonne case est la seule cochée ; une case fausse retire la pénalité
  *   choisie (0, 0,25 ou 0,5 point) ; aucune case ou plusieurs cases : 0 ;
@@ -26,12 +26,11 @@ use App\Grading\Amc\ScoringException;
 final class Grader
 {
     /**
-     * @param list<int>      $order   position d'origine de chaque réponse affichée sur la copie
-     * @param list<int>      $checked réponses cochées, par position affichée
-     * @param list<float>    $grades  notes cochées par l'enseignant (question rédigée)
-     * @param AmcScorer|null $scorer  le même pour toute la copie (variables setglobal d'AMC)
+     * @param list<int>   $order   position d'origine de chaque réponse affichée sur la copie
+     * @param list<int>   $checked réponses cochées, par position affichée
+     * @param list<float> $grades  notes cochées par l'enseignant (question rédigée)
      */
-    public static function score(Question $question, array $order, array $checked, array $grades, bool $doubtful, Scoring|AmcQuestion $scoring, ?AmcScorer $scorer = null): QuestionScore
+    public static function score(Question $question, array $order, array $checked, array $grades, bool $doubtful, Scoring|QuestionRules $scoring): QuestionScore
     {
         $points = $question->getPoints();
         if (QuestionType::Open === $question->getType()) {
@@ -43,28 +42,29 @@ final class Grader
             return new QuestionScore(min($points, max($grades)), \count($grades) > 1 || $doubtful ? QuestionScore::AMBIGUOUS : null);
         }
 
-        $amc = $scoring instanceof AmcQuestion ? $scoring : ScoringStrategies::question($question, $scoring);
-        $ticked = array_fill(0, \count($amc->correct), false);
+        $rules = $scoring instanceof QuestionRules ? $scoring : ScoringStrategies::question($question, $scoring);
+        $ticked = [];
         foreach ($checked as $shown) {
-            if (isset($order[$shown], $ticked[$order[$shown]])) {
-                $ticked[$order[$shown]] = true;
+            if (isset($order[$shown], $rules->correct[$order[$shown]])) {
+                $ticked[] = $order[$shown];
             }
         }
         $issue = $doubtful ? QuestionScore::AMBIGUOUS : null;
 
         try {
-            $result = ($scorer ?? new AmcScorer())->score($amc, $ticked);
-        } catch (ScoringException) {
+            $result = (new QuestionScorer())->score($rules, $ticked);
+        } catch (RuleException) {
             return new QuestionScore(0.0, QuestionScore::SCORING_ERROR);
         }
 
-        $issue = match ($result->why) {
-            AmcScore::INCOHERENT => QuestionScore::AMBIGUOUS,
+        $issue = match ($result->reason) {
+            Outcome::ERROR => QuestionScore::SCORING_ERROR,
+            Outcome::INCOHERENT => QuestionScore::AMBIGUOUS,
             // Ne rien cocher n'est un oubli que s'il y avait une bonne réponse à cocher
-            AmcScore::BLANK => $issue ?? (\in_array(true, $amc->correct, true) ? QuestionScore::BLANK : null),
+            Outcome::BLANK => $issue ?? (\in_array(true, $rules->correct, true) ? QuestionScore::BLANK : null),
             default => $issue,
         };
 
-        return new QuestionScore(round($result->points, 4) + 0.0, $issue, AmcScore::BLANK === $result->why);
+        return new QuestionScore(round($result->points, 4) + 0.0, $issue, Outcome::BLANK === $result->reason);
     }
 }
