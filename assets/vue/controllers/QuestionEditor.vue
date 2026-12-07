@@ -8,7 +8,9 @@
                 </span>
                 <span v-if="save.state === 'error'" class="save-state__error">{{ save.error }}</span>
             </p>
-            <button v-if="save.state === 'error'" type="button" class="btn btn--sm" @click="autosave.flush()">Réessayer</button>
+            <button v-if="save.state === 'error' && save.code === 'regrade'" type="button" class="btn btn--sm btn--primary" @click="confirmRegrade">Recalculer les notes et enregistrer</button>
+            <button v-else-if="save.state === 'error' && save.code === 'locked'" type="button" class="btn btn--sm" @click="discardChanges">Revenir au sujet enregistré</button>
+            <button v-else-if="save.state === 'error'" type="button" class="btn btn--sm" @click="autosave.flush()">Réessayer</button>
         </div>
 
         <div class="editor">
@@ -98,15 +100,29 @@ const props = defineProps({
 });
 
 const SAVE_LABELS = { saved: 'Enregistré', pending: 'Modifications en attente', saving: 'Enregistrement…', error: 'Non enregistré' };
-const save = reactive({ state: 'saved', error: '' });
+const save = reactive({ state: 'saved', error: '', code: '' });
+/* Copies générées et scans déposés : l'enseignant a accepté que les notes changent (une fois pour la page) */
+const regrade = ref(false);
 const autosave = createAutosave({
-    save: (items) => (props.saveUrl ? putSubject(props.saveUrl, props.csrfToken, items) : Promise.resolve()),
+    save: (items) => (props.saveUrl ? putSubject(props.saveUrl, props.csrfToken, items, fetch, { regrade: regrade.value }) : Promise.resolve()),
     onChange: (status) => Object.assign(save, status),
 });
 
+const confirmRegrade = () => {
+    regrade.value = true;
+    autosave.flush();
+};
+
+/* Sujet verrouillé : abandonner les modifications refusées en rechargeant le sujet enregistré */
+let discarding = false;
+const discardChanges = () => {
+    discarding = true;
+    window.location.reload();
+};
+
 /* Prévenir avant de quitter la page avec des modifications non envoyées */
 const beforeUnload = (event) => {
-    if (!autosave.hasUnsavedChanges()) return;
+    if (discarding || !autosave.hasUnsavedChanges()) return;
     autosave.flush();
     event.preventDefault();
 };

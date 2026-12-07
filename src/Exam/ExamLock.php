@@ -19,7 +19,7 @@ use App\Repository\ScanFileRepository;
  */
 final readonly class ExamLock
 {
-    public const string LOCKED_MESSAGE = 'Les copies de cette épreuve sont générées : le sujet et la mise en page sont verrouillés pour rester identiques aux copies distribuées. Déverrouillez l\'épreuve à l\'étape Questions, ou dupliquez-la pour en faire une nouvelle version.';
+    public const string LOCKED_MESSAGE = 'Les copies de cette épreuve sont générées : le sujet et la mise en page sont verrouillés pour rester identiques aux copies distribuées. Pour le modifier, déverrouillez l\'épreuve ou dupliquez-la depuis l\'encart « Sujet verrouillé » de l\'étape Questions.';
     public const string REGRADE_MESSAGE = 'Des scans sont déjà déposés : changer le corrigé ou le barème modifie les notes calculées. Confirmez pour enregistrer.';
 
     public function __construct(private ScanFileRepository $scanFiles)
