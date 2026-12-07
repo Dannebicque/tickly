@@ -117,6 +117,8 @@ Ce que la simulation ne couvre pas, à valider avec de vrais scans : la réactio
 
 Export CSV (`GradesCsv`) : point-virgule, virgule décimale, UTF-8 avec BOM, une cellule qui commencerait par `=`, `+`, `-` ou `@` est neutralisée. Un élève sans copie apparaît « Sans copie » tant que l'identification n'est pas validée, puis « Absent » ou le motif choisi.
 
+**Copies annotées** (`CopyAnnotator`) : pour une copie ou pour toutes, PHP prépare les marques à partir des cases lues et du corrigé de la copie (case juste cochée : coche ; case fausse cochée : croix ; bonne réponse oubliée : cercle ; note cochée d'une question rédigée : cercle), les points de chaque question dans la marge et la note en bas de la première page. Le lecteur (`/annotate`, `tickly_scanner.annotate`) les dessine en rouge sur les pages redressées avec pymupdf et rend un PDF, envoyé puis supprimé. Indisponible une fois les scans effacés (conservation). L'export CSV des notes, une fois vérification et identification terminées, fait passer l'épreuve à « Terminée ».
+
 ## Données d'exemple
 
 Toutes les étapes fonctionnent sur l'épreuve enregistrée. `make db` crée le compte de démonstration et y charge quatre épreuves d'exemple (`app:demo:charger`). L'épreuve « derivation » reçoit des pages lues sans image (`DemoData::scanPages`, plus une page de réponses par copie cochée d'après les résultats simulés des élèves) et la liste « 1re spé maths, groupes A et B » (52 élèves) : vérification, identification (un conflit, un numéro incomplet) et notes ne sont pas vides.

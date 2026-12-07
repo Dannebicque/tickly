@@ -22,8 +22,10 @@ use App\Form\ScanUploadFormType;
 use App\Format\SubjectFormat;
 use App\Format\SubjectImporter;
 use App\Format\TicklyText;
+use App\Grading\CopyAnnotator;
 use App\Grading\ExamGrades;
 use App\Grading\GradesCsv;
+use App\Grading\StudentGrade;
 use App\Identification\CopyIdentity;
 use App\Identification\CopySheets;
 use App\Identification\ExamIdentifier;
@@ -37,6 +39,7 @@ use App\Repository\StudentListRepository;
 use App\Retention\ScanRetention;
 use App\Scan\ReadScanFile;
 use App\Scan\ReviewCases;
+use App\Scan\ScanReaderException;
 use App\Scan\ScanStorage;
 use App\Scan\ScanSummary;
 use Doctrine\ORM\EntityManagerInterface;
@@ -53,6 +56,7 @@ use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\String\Slugger\AsciiSlugger;
 
 /**
  * Les épreuves d'un enseignant et les sept étapes d'une épreuve.
@@ -582,12 +586,52 @@ final class ExamController extends AbstractController
         ]);
     }
 
+    /** Copie annotée d'un élève (PDF), ou toutes les copies à la suite, dans l'ordre de la liste. */
+    #[Route('/{slug}/notes/copies/{copy<\d+>}.pdf', name: 'app_exam_annotated_copy', methods: ['GET'])]
+    #[Route('/{slug}/notes/copies-annotees.pdf', name: 'app_exam_annotated_copies', methods: ['GET'])]
+    public function annotatedCopies(#[CurrentUser] User $user, string $slug, ExamGrades $grades, CopyAnnotator $annotator, ?int $copy = null): Response
+    {
+        $exam = $this->find($user, $slug);
+        $sheet = $grades->of($exam) ?? throw $this->createNotFoundException('Aucune liste d\'élèves rattachée à l\'épreuve.');
+        $rows = array_values(array_filter($sheet->present(), static fn (StudentGrade $r): bool => null === $copy || $r->copy === $copy));
+        $pagesByCopy = $grades->pagesByCopy($exam);
+        $rows = array_values(array_filter($rows, static fn (StudentGrade $r): bool => $annotator->isAvailable($pagesByCopy[(int) $r->copy] ?? [])));
+        if ([] === $rows) {
+            throw $this->createNotFoundException('Pas de copie annotée : copie inconnue, ou scans effacés au bout de la durée de conservation.');
+        }
+
+        set_time_limit(600);
+        $output = $this->scanStorage->temporaryPdf($exam);
+        try {
+            $annotator->write($exam, $sheet, $rows, $pagesByCopy, $output);
+        } catch (ScanReaderException $e) {
+            $this->addFlash('warn', 'Les copies annotées n\'ont pas pu être préparées. '.$e->getMessage());
+
+            return $this->redirectToRoute('app_exam_notes', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+        }
+
+        $name = null === $copy
+            ? \sprintf('copies-annotees-%s.pdf', $exam->getSlug())
+            : \sprintf('copie-%s-%s.pdf', $exam->getSlug(), (new AsciiSlugger('fr'))->slug($rows[0]->student->getLastName().' '.$rows[0]->student->getFirstName())->lower());
+        $response = new BinaryFileResponse($output, headers: ['Content-Type' => 'application/pdf']);
+        $response->setContentDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $name);
+        $response->setPrivate();
+        $response->deleteFileAfterSend();
+
+        return $response;
+    }
+
     /** Notes au format CSV (point-virgule, UTF-8 avec BOM) : s'ouvre tel quel dans un tableur français. */
     #[Route('/{slug}/notes.csv', name: 'app_exam_notes_csv', methods: ['GET'])]
     public function gradesCsv(#[CurrentUser] User $user, string $slug, ExamGrades $grades): Response
     {
         $exam = $this->find($user, $slug);
         $sheet = $grades->of($exam) ?? throw $this->createNotFoundException('Aucune liste d\'élèves rattachée à l\'épreuve.');
+        // Notes définitives exportées : l'épreuve est terminée
+        if ($exam->isDone(ExamStep::Verification) && $exam->isDone(ExamStep::Identification) && !$exam->isFinished()) {
+            $exam->completeStep(ExamStep::Grades);
+            $this->entityManager->flush();
+        }
 
         return new Response("\u{FEFF}".GradesCsv::of($sheet, $exam->isDone(ExamStep::Identification)), headers: [
             'Content-Type' => 'text/csv; charset=UTF-8',

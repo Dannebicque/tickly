@@ -71,6 +71,23 @@ final readonly class PythonScanReader implements ScanReader
         return $body['pages'];
     }
 
+    public function annotate(array $pages, string $output): int
+    {
+        // En ligne de commande, les annotations passent par un fichier JSON
+        $request = tempnam(sys_get_temp_dir(), 'tickly-annotate');
+        file_put_contents($request, json_encode(['pages' => $pages, 'output' => $output], \JSON_THROW_ON_ERROR));
+        try {
+            $body = $this->call('/annotate', ['pages' => $pages, 'output' => $output], ['tickly_scanner.annotate', $request]);
+        } finally {
+            @unlink($request);
+        }
+        if (!\is_int($body['pages'] ?? null)) {
+            throw ScanReaderException::unavailable('Réponse inattendue.');
+        }
+
+        return $body['pages'];
+    }
+
     /**
      * Même travail par le service HTTP ou en ligne de commande ($command : module Python et arguments).
      *

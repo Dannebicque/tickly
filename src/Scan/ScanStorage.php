@@ -82,6 +82,12 @@ final readonly class ScanStorage
         }
     }
 
+    /** Fichier PDF temporaire dans le dossier de l'épreuve (copies annotées), à effacer après l'envoi. */
+    public function temporaryPdf(Exam $exam): string
+    {
+        return \sprintf('%s/annotees/%s.pdf', $this->examDirectory($exam), bin2hex(random_bytes(12)));
+    }
+
     /** Le fichier déposé et ses vignettes ; les pages déjà rattachées restent dans leur épreuve. */
     public function removeDeposit(ScanDeposit $deposit): void
     {

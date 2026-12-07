@@ -89,7 +89,7 @@
                             {% if row.absent %}
                                 <td colspan="{{ sheet.questions|length + 3 }}" class="note">{{ row.absenceLabel(exam.isDone(enum('App\\Exam\\ExamStep').Identification)) }}</td>
                             {% else %}
-                                <td class="num">{{ row.copy }}</td>
+                                <td class="num"><a class="btn btn--sm btn--ghost" href="{{ path('app_exam_annotated_copy', {slug: exam.slug, copy: row.copy}) }}" download>{{ row.copy }}<span class="sr-only"> : copie annotée de {{ row.student.firstName }} {{ row.student.lastName }} (PDF)</span></a></td>
                                 {% for score in row.scores %}
                                     <td class="num">{{ score.points|fr_number }}{% if score.issue in ['ambiguous', 'ungraded'] %}<br><twig:Badge type="warn">à revoir</twig:Badge>{% endif %}</td>
                                 {% endfor %}
@@ -104,12 +104,14 @@
 
         <section class="card" style="margin-top: 24px">
             <h2>Copies annotées</h2>
-            <p class="note" style="margin-top: 4px">Une copie corrigée par élève, à rendre ou à archiver : prochaine étape du développement.</p>
+            <p class="note" style="margin-top: 4px">La copie scannée de chaque élève, corrigée : coche sur une bonne réponse, croix sur une erreur, cercle sur une bonne réponse oubliée, points de chaque question dans la marge, note en bas de la première page. Téléchargez celle d'un élève avec son numéro de copie dans le tableau, ou toutes à la suite pour les imprimer.</p>
+            <p style="margin: 12px 0 0"><a class="btn" href="{{ path('app_exam_annotated_copies', {slug: exam.slug}) }}" download>Toutes les copies annotées (PDF)</a></p>
         </section>
     {% endif %}
 
     <twig:DesignNotes>
         <li>Les graphiques ont un équivalent en tableau masqué visuellement (RGAA 1.3 et 4.x : alternative aux graphiques) ; la couleur n'est jamais seule porteuse d'information.</li>
+        <li>Les copies annotées sont dessinées par le lecteur sur la page redressée, en une seule couleur : la forme (coche, croix, cercle) porte le sens. Plus de copie annotée une fois les scans effacés (6 mois).</li>
         <li>Export CSV (point-virgule, virgule décimale, UTF-8) ; XLSX, Pronote, Apogée et Moodle viendront dans le menu d'export.</li>
         <li>Les notes sont recalculées à chaque affichage à partir des cases lues, des décisions de vérification et du barème : changer le barème les met à jour.</li>
     </twig:DesignNotes>

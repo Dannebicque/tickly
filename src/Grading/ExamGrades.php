@@ -36,14 +36,7 @@ final readonly class ExamGrades
         }
         $identification = $result['identification'];
 
-        $pagesByCopy = [];
-        foreach ($this->scanFiles->findByExam($exam) as $file) {
-            foreach ($file->getPages() as $page) {
-                if (ScanPageStatus::Ok === $page->getStatus() && null !== $page->getCopyNumber()) {
-                    $pagesByCopy[$page->getCopyNumber()][] = $page;
-                }
-            }
-        }
+        $pagesByCopy = $this->pagesByCopy($exam);
 
         $questions = $exam->getQuestions();
         $maxPoints = $exam->getTotalPoints();
@@ -69,6 +62,25 @@ final readonly class ExamGrades
             FinalGrade::RawPoints === $finalGrade ? $maxPoints : 20.0,
             $identification->count(IdentityMode::Conflict, IdentityMode::Unknown, IdentityMode::Missing, IdentityMode::Ignored),
         );
+    }
+
+    /**
+     * Pages reconnues de chaque copie, dans l'ordre des dépôts.
+     *
+     * @return array<int, list<ScanPage>> par numéro de copie
+     */
+    public function pagesByCopy(Exam $exam): array
+    {
+        $pagesByCopy = [];
+        foreach ($this->scanFiles->findByExam($exam) as $file) {
+            foreach ($file->getPages() as $page) {
+                if (ScanPageStatus::Ok === $page->getStatus() && null !== $page->getCopyNumber()) {
+                    $pagesByCopy[$page->getCopyNumber()][] = $page;
+                }
+            }
+        }
+
+        return $pagesByCopy;
     }
 
     public static function finalGrade(float $total, float $maxPoints, FinalGrade $rule): float

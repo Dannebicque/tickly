@@ -41,4 +41,15 @@ interface ScanReader
      * @throws ScanReaderException
      */
     public function split(array $pages, string $output): int;
+
+    /**
+     * Copies annotées : chaque page redressée, avec les corrections par-dessus (scanner/tickly_scanner/annotate.py).
+     *
+     * @param non-empty-list<array{file: string, page: int, marks: list<array{shape: string, x: float, y: float, size: float}>, texts: list<array{x: float, y: float, text: string, size: float}>}> $pages
+     *
+     * @return int nombre de pages écrites
+     *
+     * @throws ScanReaderException
+     */
+    public function annotate(array $pages, string $output): int;
 }

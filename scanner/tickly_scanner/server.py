@@ -11,6 +11,9 @@ Réponse : ``{"pages": […]}`` comme la ligne de commande, ou ``{"error": …}`
 Dépôt groupé (tickly_scanner.sort) :
 POST /sort ``{"file": …, "thumbs": …}`` : QR code et vignette de chaque page, ``{"pages": […]}`` ;
 POST /split ``{"pages": [{"file": …, "page": n}, …], "output": …}`` : PDF de ces pages, ``{"pages": n}``.
+
+Copies annotées (tickly_scanner.annotate) :
+POST /annotate ``{"pages": [{"file": …, "page": n, "marks": […], "texts": […]}, …], "output": …}`` : ``{"pages": n}``.
 GET /health répond « ok » (contrôle de santé du conteneur).
 
 Service interne : il n'est pas publié hors du réseau de Docker Compose.
@@ -27,6 +30,7 @@ from typing import Any
 
 from .files import UnreadableFile, read_files
 from .layout import Layout
+from .annotate import annotate
 from .sort import sort_file, split_pages
 
 MAX_REQUEST = 64 * 1024
@@ -83,7 +87,26 @@ def handle_split(root: Path, request: dict[str, Any]) -> dict[str, Any]:
     return {"pages": split_pages(sources, output_file(root, request.get("output")))}
 
 
-ROUTES = {"/read": "handle", "/sort": "handle_sort", "/split": "handle_split"}
+def handle_annotate(root: Path, request: dict[str, Any]) -> dict[str, Any]:
+    pages = request.get("pages")
+    if not isinstance(pages, list) or not pages:
+        raise BadRequest("Champs attendus : pages, output.")
+    entries = []
+    for item in pages:
+        if not isinstance(item, dict) or not isinstance(item.get("page"), int):
+            raise BadRequest("Chaque page : file, page, marks, texts.")
+        marks, texts = item.get("marks", []), item.get("texts", [])
+        if not isinstance(marks, list) or not isinstance(texts, list):
+            raise BadRequest("marks et texts : des listes.")
+        entries.append({"file": str(resolve(root, item.get("file"))), "page": item["page"], "marks": marks, "texts": texts})
+    output = output_file(root, request.get("output"))
+    try:
+        return {"pages": annotate(entries, output)}
+    except (KeyError, TypeError, ValueError) as error:
+        raise BadRequest(f"Annotation mal formée : {error}") from error
+
+
+ROUTES = {"/read": "handle", "/sort": "handle_sort", "/split": "handle_split", "/annotate": "handle_annotate"}
 
 
 def handle(root: Path, request: dict[str, Any]) -> dict[str, Any]:
