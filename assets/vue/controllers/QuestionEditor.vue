@@ -63,7 +63,7 @@
             <div class="editor__preview">
                 <div class="sticky">
                     <h2 style="font-size: var(--text-base); margin-bottom: 10px">Aperçu de la copie</h2>
-                    <PaperPreview :items="editor.state.items" :exam-title="examTitle" :selected="editor.state.selected" interactive />
+                    <PaperPreview :items="editor.state.items" :exam-title="examTitle" :selected="editor.state.selected" :image-base="imagesUrl" interactive />
                 </div>
             </div>
         </div>
@@ -97,6 +97,10 @@ const props = defineProps({
     /** Aperçu du barème d'une question (GET JSON) ; sans elle, pas d'aperçu (design system). */
     scoringPreviewUrl: { type: String, default: '' },
     helpUrl: { type: String, default: '/aide#bareme-detaille' },
+    /** Envoi des images (POST multipart) ; leurs adresses sont « imagesUrl/nom ». Sans elle, pas d'images (design system). */
+    imagesUrl: { type: String, default: '' },
+    /** Noms des images déjà envoyées pour cette épreuve */
+    images: { type: Array, default: () => [] },
 });
 
 const SAVE_LABELS = { saved: 'Enregistré', pending: 'Modifications en attente', saving: 'Enregistrement…', error: 'Non enregistré' };
@@ -139,6 +143,8 @@ const editor = createEditorStore(props.subject, { onChange: (items) => autosave.
 provide(EDITOR_KEY, editor);
 provide('scoringPreviewUrl', props.scoringPreviewUrl);
 provide('helpUrl', props.helpUrl);
+const images = reactive({ uploadUrl: props.imagesUrl, csrfToken: props.csrfToken, names: [...props.images] });
+provide('images', images);
 
 const mode = ref('form');
 const tabRefs = {};
@@ -182,7 +188,7 @@ const onTextInput = () => {
         const count = (k) => items.filter((x) => x.k === k).length;
         const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
         textStatus.value = `${plural(questions(items).length, 'question')}, ${plural(count('sec'), 'section')}, ${count('grp')} texte${count('grp') > 1 ? 's' : ''} commun${count('grp') > 1 ? 's' : ''} reconnus`;
-        textIssues.value = issues(items);
+        textIssues.value = issues(items, { images: props.imagesUrl ? images.names : null });
     }, 300);
 };
 

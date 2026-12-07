@@ -69,9 +69,10 @@ final class LatexToTypst
     private array $unknown = [];
 
     /**
-     * Découpe un texte en morceaux de texte simple, de formules converties et de code (App\Exam\RichText).
+     * Découpe un texte en morceaux de texte simple, de formules converties, de code et d'images
+     * (App\Exam\RichText). Une image est cherchée dans images/, à côté du gabarit (ExamImages::typstFiles).
      *
-     * @return list<array{t: string}|array{m: string}|array{c: string, lang: string, b: bool}>
+     * @return list<array{t: string}|array{m: string}|array{c: string, lang: string, b: bool}|array{i: string, alt: string}>
      */
     public function segments(string $text): array
     {
@@ -79,6 +80,8 @@ final class LatexToTypst
         foreach (RichText::tokens($text) as $token) {
             if (isset($token['t'])) {
                 array_push($segments, ...$this->mathSegments($token['t']));
+            } elseif (isset($token['img'])) {
+                $segments[] = ['i' => 'images/'.$token['img'], 'alt' => $token['alt']];
             } else {
                 $segments[] = $token;
             }

@@ -36,8 +36,10 @@
             <div class="field">
                 <label for="item-group-text">Texte, document ou consigne</label>
                 <textarea id="item-group-text" v-model="item.x" style="min-height: 140px" aria-describedby="item-group-hint" @input="editor.touch()"></textarea>
-                <p id="item-group-hint" class="hint">Imprimé une seule fois, juste avant ses questions. Le groupe reste d'un seul bloc au mélange. Code entre deux lignes <code>```</code>, comme dans un énoncé. Image : glisser un fichier, texte alternatif obligatoire.</p>
+                <p id="item-group-hint" class="hint">Imprimé une seule fois, juste avant ses questions. Le groupe reste d'un seul bloc au mélange. Code entre deux lignes <code>```</code>, comme dans un énoncé.</p>
+                <p v-for="problem in imageProblems([item.x], images.names)" :key="problem" class="field-error">Texte : {{ problem }}.</p>
             </div>
+            <ImageInsert :targets="groupTargets" />
             <button class="btn btn--sm" type="button" style="margin-bottom: 16px" @click="addGroupQuestion">+ Question rattachée à ce texte</button>
         </template>
 
@@ -57,6 +59,7 @@
                 <label for="item-statement">Énoncé</label>
                 <textarea id="item-statement" v-model="item.e" aria-describedby="item-statement-hint" @input="editor.touch()"></textarea>
                 <p id="item-statement-hint" class="hint">Formules entre $…$, par exemple $x^2$. Code dans la phrase entre accents graves, <code>`x = 1`</code> ; bloc de code entre deux lignes <code>```</code>, la première peut donner le langage : <code>```python</code>.</p>
+                <p v-for="problem in imageProblems(itemTexts(item), images.names)" :key="problem" class="field-error">{{ capitalize(problem) }}.</p>
             </div>
 
             <div class="row" style="align-items: flex-start; gap: 16px">
@@ -109,6 +112,8 @@
                 <p v-if="!item.a.some((a) => a.ok)" class="field-error" style="margin-top: 8px">Cochez au moins une bonne réponse.</p>
             </fieldset>
 
+            <ImageInsert :key="`image-${editor.state.selected}`" :targets="questionTargets" />
+
             <ScoringDetails :key="editor.state.selected" :item="item" :section="sectionOf(editor.state.items, editor.state.selected)" />
         </template>
 
@@ -126,8 +131,10 @@
 <script setup>
 import { computed, inject, nextTick, ref } from 'vue';
 import { EDITOR_KEY } from '../lib/editorStore.js';
-import { LETTERS, frNumber, gradingSteps, groupOf, questionNumber } from '../lib/subject.js';
+import { appendTo } from '../lib/images.js';
+import { LETTERS, frNumber, gradingSteps, groupOf, imageProblems, itemTexts, questionNumber } from '../lib/subject.js';
 import { sectionOf } from '../lib/scoring.js';
+import ImageInsert from './ImageInsert.vue';
 import ScoringDetails from './ScoringDetails.vue';
 
 defineEmits(['removed']);
@@ -142,6 +149,22 @@ const editor = inject(EDITOR_KEY);
 const helpUrl = inject('helpUrl', '/aide#bareme-detaille');
 const item = computed(() => editor.current());
 const parentGroup = computed(() => groupOf(editor.state.items, editor.state.selected - 1));
+const images = inject('images', { uploadUrl: '', csrfToken: '', names: [] });
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/* Où placer une image envoyée : énoncé (sur sa ligne) ou réponse (à la suite) */
+const questionTargets = computed(() => {
+    const x = item.value;
+    const insertInto = (apply) => (markup) => {
+        apply(markup);
+        editor.touch();
+    };
+    return [
+        { label: 'Énoncé', insert: insertInto((m) => { x.e = appendTo(x.e, m); }) },
+        ...(x.ty === 'o' ? [] : x.a.map((answer, j) => ({ label: `Réponse ${LETTERS[j]}`, insert: insertInto((m) => { answer.t = appendTo(answer.t, m, false); }) }))),
+    ];
+});
+const groupTargets = computed(() => [{ label: 'Texte', insert: (m) => { item.value.x = appendTo(item.value.x, m); editor.touch(); } }]);
 
 const form = ref(null);
 const upButton = ref(null);

@@ -23,6 +23,8 @@
         csrfToken: csrf_token('subject-' ~ exam.id),
         scoringPreviewUrl: path('app_exam_question_scoring_preview', {slug: exam.slug}),
         helpUrl: path('app_help') ~ '#bareme-detaille',
+        imagesUrl: path('app_exam_image_upload', {slug: exam.slug}),
+        images: images,
     }) }}>
         <p class="note">Chargement de l'éditeur…</p>
     </div>
@@ -33,6 +35,6 @@
         <li>Onglets selon le motif ARIA (flèches gauche et droite, Début, Fin). Réordonner par boutons Monter et Descendre, pour le clavier.</li>
         <li>Choix unique : boutons radio ; choix multiple : cases à cocher. Le losange « plusieurs réponses » reprend la copie validée.</li>
         <li>Formules rendues par KaTeX avec MathML pour les lecteurs d'écran.</li>
-        <li>Contenu prévu, pas encore dans la maquette : images (texte alternatif obligatoire) et listings de code dans les questions et textes communs.</li>
+        <li>Images : envoyées une à une (PNG ou JPEG, 2 Mo), texte alternatif obligatoire, rendu dans l'aperçu comme sur la copie. Code entre accents graves ou entre deux lignes <code>```</code>.</li>
     </twig:DesignNotes>
 {% endblock %}

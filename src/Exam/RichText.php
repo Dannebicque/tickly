@@ -12,15 +12,17 @@ namespace App\Exam;
  *   print("x")
  *   ```
  *   `x = 1`          code dans la phrase
+ *   ![description](0123456789abcdef.png)   image envoyée avec l'épreuve (ExamImages), texte alternatif obligatoire
  *
  * Le reste est du texte, avec ses formules $…$. Le code n'est jamais lu comme une formule.
  */
 final class RichText
 {
-    private const string PATTERN = '/```([A-Za-z0-9+#._-]*)[ \t]*\R(.*?)\R?[ \t]*```|`([^`\n]+)`/su';
+    private const string IMAGE_NAME = '[a-f0-9]{16}\.(?:png|jpg)';
+    private const string PATTERN = '/```([A-Za-z0-9+#._-]*)[ \t]*\R(.*?)\R?[ \t]*```|`([^`\n]+)`|!\[([^\]\n]*)\]\(('.self::IMAGE_NAME.')\)/su';
 
     /**
-     * @return list<array{t: string}|array{c: string, lang: string, b: bool}>
+     * @return list<array{t: string}|array{c: string, lang: string, b: bool}|array{img: string, alt: string}>
      */
     public static function tokens(string $text): array
     {
@@ -42,9 +44,11 @@ final class RichText
             if ('' !== $before) {
                 $tokens[] = ['t' => $before];
             }
-            $tokens[] = $block
-                ? ['c' => (string) $m[2][0], 'lang' => strtolower((string) $m[1][0]), 'b' => true]
-                : ['c' => (string) $m[3][0], 'lang' => '', 'b' => false];
+            $tokens[] = match (true) {
+                $block => ['c' => (string) $m[2][0], 'lang' => strtolower((string) $m[1][0]), 'b' => true],
+                null !== $m[3][0] => ['c' => $m[3][0], 'lang' => '', 'b' => false],
+                default => ['img' => (string) $m[5][0], 'alt' => (string) $m[4][0]],
+            };
             $offset = $start + \strlen((string) $m[0][0]);
             $afterBlock = $block;
         }
@@ -63,6 +67,12 @@ final class RichText
     public static function isFence(string $line): bool
     {
         return str_starts_with(trim($line), '```');
+    }
+
+    /** Nom d'image tel que l'attribue ExamImages (empreinte du contenu). */
+    public static function isImageName(string $name): bool
+    {
+        return 1 === preg_match('/^'.self::IMAGE_NAME.'$/', $name);
     }
 
     /** Le texte contient-il du code ? */

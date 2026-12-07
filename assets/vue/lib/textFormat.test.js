@@ -111,3 +111,12 @@ test('les blocs de code passent par le format texte, lignes et retraits compris'
     assert.equal(back[1].e, items[1].e);
     assert.equal(back[1].a.length, 2);
 });
+
+test('le contrôle du sujet signale une image sans description ou inconnue', async () => {
+    const { issues } = await import('./subject.js');
+    const items = [{ k: 'q', ty: 'u', p: 1, e: 'Voir ![](0123456789abcdef.png)', a: [{ t: '![B](fedcba9876543210.jpg)', ok: true }] }];
+    assert.deepEqual(issues(items, { images: ['0123456789abcdef.png'] }), [
+        'Question 1 : image sans texte alternatif',
+        'Question 1 : image « B » introuvable',
+    ]);
+});

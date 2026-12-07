@@ -110,6 +110,7 @@ final class AmcTxtExporter
     /**
      * Texte sur une ligne, formules $…$ écrites [[…]] et code écrit [|…|] comme dans AMC-TXT.
      * Un bloc de code y perd ses sauts de ligne : chaque ligne devient un [|…|].
+     * Une image est remplacée par sa description : le fichier ne part pas avec le texte.
      */
     private static function text(string $text): string
     {
@@ -117,6 +118,9 @@ final class AmcTxtExporter
         foreach (RichText::tokens($text) as $token) {
             if (isset($token['t'])) {
                 $out .= preg_replace(['/\s*\R\s*/u', '/\$(.+?)\$/u'], [' ', '[[$1]]'], $token['t']);
+            } elseif (isset($token['img'])) {
+                // Le fichier n'accompagne pas le texte : on garde la description
+                $out .= '(image : '.self::line($token['alt']).')';
             } elseif ($token['b']) {
                 $lines = array_filter(array_map('trim', preg_split('/\R/u', $token['c']) ?: []), static fn (string $l): bool => '' !== $l);
                 $out = rtrim($out).' '.implode(' ', array_map(static fn (string $l): string => '[|'.$l.'|]', $lines)).' ';

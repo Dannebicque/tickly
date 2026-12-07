@@ -91,7 +91,7 @@
 
         <div class="sticky">
             <h2 style="font-size: var(--text-base); margin-bottom: 10px">Première page d'une copie</h2>
-            <div {{ vue_component('PaperPreview', {items: subject, examTitle: exam.title, head: true, listen: true, digits: exam.settings.idDigits}) }}></div>
+            <div {{ vue_component('PaperPreview', {items: subject, examTitle: exam.title, head: true, listen: true, digits: exam.settings.idDigits, imageBase: path('app_exam_image_upload', {slug: exam.slug})}) }}></div>
         </div>
     </div>
 

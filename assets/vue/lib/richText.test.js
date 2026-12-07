@@ -33,3 +33,11 @@ test('le résumé d’une question tient sur une ligne', async () => {
     const { richSummaryHtml } = await import('./richText.js');
     assert.equal(richSummaryHtml('Que vaut `f(3)` ?\n```python\nx = 1\n```'), 'Que vaut <code>f(3)</code> ? [code python]');
 });
+
+test('les images envoyées s’affichent avec leur texte alternatif', async () => {
+    const { richToHtml, richTokens } = await import('./richText.js');
+    assert.deepEqual(richTokens('![Courbe](0123456789abcdef.png)'), [{ img: '0123456789abcdef.png', alt: 'Courbe' }]);
+    assert.deepEqual(richTokens('![x](https://exemple.fr/a.png)'), [{ t: '![x](https://exemple.fr/a.png)' }]);
+    assert.equal(richToHtml('![A "B"](0123456789abcdef.png)', { imageUrl: (n) => `/img/${n}` }), '<img class="paper-img" src="/img/0123456789abcdef.png" alt="A &quot;B&quot;">');
+    assert.equal(richToHtml('![Courbe](0123456789abcdef.png)'), '<span class="paper-img-missing">[image : Courbe]</span>');
+});

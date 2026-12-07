@@ -53,6 +53,11 @@ final class AmcTxtExporterTest extends TestCase
 
         self::assertStringContainsString('Que vaut [|f(3)|] ? [|def f(x):|] [|return x ** 2|] Une réponse.', $text);
         self::assertStringContainsString("+ [|9|]\n", $text);
+
+        (new SubjectMapper())->replace($exam, [
+            ['k' => 'q', 'ty' => 'u', 'p' => 1, 'e' => 'Voir ![Courbe de f](0123456789abcdef.png) ci-dessus.', 'a' => [['t' => 'a', 'ok' => true]]],
+        ]);
+        self::assertStringContainsString('Voir (image : Courbe de f) ci-dessus.', (new AmcTxtExporter())->export($exam));
     }
 
     public function testExportThenImportKeepsThePoints(): void
