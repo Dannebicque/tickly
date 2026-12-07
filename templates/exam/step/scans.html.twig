@@ -1,6 +1,19 @@
 {% extends 'exam/_layout.html.twig' %}
 
+{# « Copie n° 12 (Léa Martin) : pages 2 et 3 manquantes, page 4 illisible » #}
+{% macro incomplete_copy(c, students) %}
+    {%- set parts = [] -%}
+    {%- if c.missing is not empty -%}
+        {%- set parts = parts|merge(['page' ~ (c.missing|length > 1 ? 's') ~ ' ' ~ c.missing|join(', ', ' et ') ~ ' manquante' ~ (c.missing|length > 1 ? 's')]) -%}
+    {%- endif -%}
+    {%- if c.unreadable is not empty -%}
+        {%- set parts = parts|merge(['page' ~ (c.unreadable|length > 1 ? 's') ~ ' ' ~ c.unreadable|join(', ', ' et ') ~ ' illisible' ~ (c.unreadable|length > 1 ? 's') ~ ', à scanner à nouveau']) -%}
+    {%- endif -%}
+    Copie n° {{ c.copy }}{% if students[c.copy] is defined %} ({{ students[c.copy] }}){% endif %} : {{ parts|join(' ; ') }}
+{%- endmacro %}
+
 {% block body %}
+    {% import _self as scans %}
     <twig:PageHead title="Scans des copies" lead="Déposez les PDF du copieur. Les pages sont reconnues par leur QR code, dans n'importe quel ordre.">
         {% if summary.pagesRecognized > 0 %}
             <a class="btn btn--primary" href="{{ path('app_exam_verification', {slug: exam.slug}) }}">Étape suivante : {{ summary.toReview > 0 ? 'vérifier ' ~ summary.toReview|fr_number ~ ' point' ~ (summary.toReview > 1 ? 's') : 'vérification' }}</a>
@@ -36,7 +49,8 @@
                 <li>200 à 300 ppp, noir et blanc ou niveaux de gris.</li>
                 <li>L'ordre et le sens des pages n'ont pas d'importance ; un fichier peut contenir plusieurs copies.</li>
                 <li>Scannez les copies entières : l'énoncé (sans QR code), les pages blanches et les versos vides sont ignorés.</li>
-                <li>Une page mal scannée : scannez-la à nouveau et déposez-la seule.</li>
+                <li>Plusieurs fichiers dans un même envoi, ou en plusieurs envois : rien n'est remplacé, chaque page rejoint sa copie.</li>
+                <li>Une page perdue ou mal scannée : scannez-la à nouveau et déposez-la seule ; le bilan dit quelles pages manquent.</li>
                 <li>Les scans sont effacés {{ constant('App\\Retention\\ScanRetention::MONTHS') }} mois après leur dépôt, avec un avertissement {{ constant('App\\Retention\\ScanRetention::WARNING_DAYS') }} jours avant. Les résultats restent.</li>
             </ul>
         </div>
@@ -132,16 +146,49 @@
                                 {% if summary.duplicates is not empty %}
                                     <li><b>Pages reçues plusieurs fois</b> : {{ summary.duplicates|slice(0, 5)|join(' ; ') }}{{ summary.duplicates|length > 5 ? '…' : '.' }} Supprimez le fichier en double.</li>
                                 {% endif %}
+                                {% if summary.pending == 0 and summary.incomplete is not empty %}
+                                    {% set missing = summary.missingPageCount %}
+                                    {% set incomplete = summary.incomplete|length %}
+                                    <li id="pages-manquantes"><b>{{ missing|fr_number }} page{{ missing > 1 ? 's' }} manquante{{ missing > 1 ? 's' }} ou illisible{{ missing > 1 ? 's' }}</b> sur {{ incomplete|fr_number }} copie{{ incomplete > 1 ? 's' }}. Retrouvez-les, scannez-les et déposez-les ici : chaque page rejoint sa copie.
+                                        <ul style="padding-left: 20px; margin: 6px 0 0">
+                                            {% for c in summary.incomplete|slice(0, 10) %}
+                                                <li>{{ scans.incomplete_copy(c, students) }}</li>
+                                            {% endfor %}
+                                        </ul>
+                                        {% if incomplete > 10 %}
+                                            <details>
+                                                <summary>Voir les {{ (incomplete - 10)|fr_number }} autres copies incomplètes</summary>
+                                                <ul style="padding-left: 20px; margin: 6px 0 0">
+                                                    {% for c in summary.incomplete|slice(10) %}
+                                                        <li>{{ scans.incomplete_copy(c, students) }}</li>
+                                                    {% endfor %}
+                                                </ul>
+                                            </details>
+                                        {% endif %}
+                                    </li>
+                                {% endif %}
+                                {% if summary.pending == 0 and withoutCopy %}
+                                    <li><b>{{ withoutCopy|fr_number }} élève{{ withoutCopy > 1 ? 's' }} de la liste sans copie reçue</b> : copie oubliée dans le scan, ou élève absent. Voir l'<a href="{{ path('app_exam_identification', {slug: exam.slug, filtre: 'sans-copie'}) }}" data-turbo-frame="_top">identification</a>.</li>
+                                {% endif %}
                                 {% if summary.pagesForeign > 0 %}
                                     <li>{{ summary.pagesForeign }} page{{ summary.pagesForeign > 1 ? 's' }} d'une autre épreuve, ignorée{{ summary.pagesForeign > 1 ? 's' }}.</li>
                                 {% endif %}
                                 {% if summary.pagesBlank > 0 %}
                                     <li>{{ summary.pagesBlank }} page{{ summary.pagesBlank > 1 ? 's' }} sans QR code (énoncé, pages blanches ou versos), ignorée{{ summary.pagesBlank > 1 ? 's' }}.</li>
                                 {% endif %}
-                                {% if summary.toReview == 0 and summary.pagesUnreadable == 0 and summary.duplicates is empty %}
+                                {% if summary.toReview == 0 and summary.pagesUnreadable == 0 and summary.duplicates is empty and (summary.pending > 0 or (summary.incomplete is empty and not withoutCopy)) %}
                                     <li>Rien à signaler pour l'instant.</li>
                                 {% endif %}
                             </ul>
+                            {% if summary.pending > 0 %}
+                                <p class="note" style="margin: 10px 0 0">Les pages manquantes seront listées à la fin de la lecture.</p>
+                            {% elseif summary.notReceived is not empty and summary.copiesReceived > 0 %}
+                                {% set absent = summary.notReceived|length %}
+                                <details style="margin-top: 10px">
+                                    <summary>{{ absent|fr_number }} copie{{ absent > 1 ? 's' }} sans aucune page reçue</summary>
+                                    <p class="note" style="margin: 6px 0 0">Copies de réserve, d'élèves absents, ou oubliées au scan : n° {{ summary.notReceived|join(', ', ' et ') }}.</p>
+                                </details>
+                            {% endif %}
                         </div>
                     </div>
                 {% endif %}
@@ -154,5 +201,6 @@
         <li>La lecture se fait en tâche de fond (Messenger, service Python + OpenCV), fichier par fichier : un fichier illisible n'arrête pas les autres.</li>
         <li>Tant qu'un fichier attend, la liste se recharge seule (intervalle croissant) ; une zone <code>role="status"</code> annonce seulement les changements.</li>
         <li>Le résumé parle en copies et en cases, pas en « pages détectées ».</li>
+        <li>Pages manquantes : pour chaque copie dont au moins une page est arrivée, les pages qui portent des cases et ne sont pas encore lues (jamais reçues, ou reçues illisibles). L'énoncé, les versos blancs et les annexes, sans case, ne comptent pas. Un nouvel envoi les complète : rien n'est remplacé.</li>
     </twig:DesignNotes>
 {% endblock %}

@@ -79,6 +79,36 @@ final class ScanTest extends WebTestCase
         self::assertSame($this->layoutPath($exam), $call['layout']);
     }
 
+    public function testMissingPagesAreListedAndCompletedByANewUpload(): void
+    {
+        $client = $this->clientWithPrintedCopies($teacher);
+        // 3 copies de 2 pages à cases, puis un verso sans case
+        (new Filesystem())->dumpFile($this->layoutPath($this->exam($teacher)), (string) json_encode([
+            'copies' => [['copy' => '0001', 'page' => 1], ['copy' => '0002', 'page' => 4], ['copy' => '0003', 'page' => 7]],
+            'boxes' => [['page' => 1], ['page' => 2], ['page' => 4], ['page' => 5], ['page' => 7], ['page' => 8]],
+        ]));
+        FakeScanReader::willReturn([
+            self::page(1, 'ok', copy: 1, page: 1),
+            self::page(2, 'ok', copy: 1, page: 2),
+            self::page(3, 'ok', copy: 2, page: 1),
+        ]);
+        $this->upload($client, [self::pdf('salle-A.pdf')]);
+        $client->followRedirect();
+
+        self::assertAnySelectorTextContains('#pages-manquantes', '1 page manquante ou illisible sur 1 copie');
+        self::assertAnySelectorTextContains('#pages-manquantes li', 'Copie n° 2 : page 2 manquante');
+        self::assertSelectorTextContains('details summary', '1 copie sans aucune page reçue');
+        self::assertSelectorTextContains('details', 'n° 3');
+
+        FakeScanReader::willReturn([self::page(1, 'ok', copy: 2, page: 2)]);
+        $this->upload($client, [self::pdf('page-retrouvee.pdf')]);
+        $client->followRedirect();
+
+        self::assertSelectorNotExists('#pages-manquantes');
+        self::assertSelectorTextContains('.kpis', '2 / 30');
+        self::assertSelectorCount(2, '.files li .badge');
+    }
+
     public function testUnreadableFileCanBeReadAgain(): void
     {
         $client = $this->clientWithPrintedCopies($teacher);
