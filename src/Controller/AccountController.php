@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Account\AccountDeletion;
 use App\Entity\User;
+use App\Form\DeleteAccountFormType;
 use App\Form\NewPasswordFormType;
 use App\Form\ProfileFormType;
+use App\Repository\ExamRepository;
+use App\Repository\StudentListRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -63,5 +67,33 @@ final class AccountController extends AbstractController
             'password' => $password,
             'invalid' => $invalid,
         ], new Response(status: $invalid ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
+    }
+
+    #[Route('/compte/supprimer', name: 'app_account_delete', methods: ['GET', 'POST'])]
+    public function delete(
+        Request $request,
+        #[CurrentUser] User $user,
+        AccountDeletion $deletion,
+        Security $security,
+        ExamRepository $exams,
+        StudentListRepository $lists,
+    ): Response {
+        $form = $this->createForm(DeleteAccountFormType::class);
+        $form->handleRequest($request);
+        if ($form->isSubmitted() && $form->isValid()) {
+            $email = $user->getEmail();
+            $deletion->delete($user);
+            // Déconnexion sans jeton : le compte n'existe plus
+            $security->logout(false);
+            $this->addFlash('ok', \sprintf('Le compte %s et toutes ses données sont supprimés.', $email));
+
+            return $this->redirectToRoute('app_login', status: Response::HTTP_SEE_OTHER);
+        }
+
+        return $this->render('account/delete.html.twig', [
+            'form' => $form,
+            'examCount' => $exams->count(['owner' => $user]),
+            'listCount' => $lists->count(['owner' => $user]),
+        ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
     }
 }

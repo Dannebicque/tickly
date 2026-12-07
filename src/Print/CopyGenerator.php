@@ -107,6 +107,12 @@ final readonly class CopyGenerator
         }
     }
 
+    /** L'épreuve ou le compte est supprimé : les copies générées partent aussi. */
+    public function remove(Exam $exam): void
+    {
+        (new Filesystem())->remove([$this->path($exam), $this->layoutPath($exam)]);
+    }
+
     private function layoutPath(Exam $exam): string
     {
         return \sprintf('%s/%d.layout.json', $this->storageDir, $exam->getId() ?? 0);

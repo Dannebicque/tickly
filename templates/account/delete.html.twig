@@ -1,0 +1,31 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ form.vars.submitted and not form.vars.valid ? 'Erreur : ' }}Supprimer votre compte{% endblock %}
+
+{% block body %}
+    <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+        <ol>
+            <li><a href="{{ path('app_account') }}">Compte</a></li>
+            <li aria-current="page">Supprimer le compte</li>
+        </ol>
+    </nav>
+    <div style="max-width: 640px">
+        <h1 tabindex="-1">Supprimer votre compte ?</h1>
+        <p class="lead">Tout ce qui est dans votre compte sera effacé, sans retour possible :</p>
+        <ul style="padding-left: 20px; margin: 8px 0 16px">
+            <li>{{ examCount }} épreuve{{ examCount > 1 ? 's' }}, avec leurs sujets, copies générées, scans, identifications et notes ;</li>
+            <li>{{ listCount }} liste{{ listCount > 1 ? 's' }} d'élèves ;</li>
+            <li>vos dépôts de scans et votre adresse {{ app.user.email }}.</li>
+        </ul>
+        <twig:Alert><p>Besoin des notes ? Téléchargez-les d'abord depuis l'étape Notes de chaque épreuve.</p></twig:Alert>
+
+        {{ include('form/_error_summary.html.twig') }}
+        {{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}
+            {{ form_row(form.currentPassword) }}
+            <div class="row" style="margin-top: var(--space-4)">
+                <button class="btn btn--danger" type="submit">Supprimer définitivement mon compte</button>
+                <a class="btn" href="{{ path('app_account') }}">Annuler</a>
+            </div>
+        {{ form_end(form) }}
+    </div>
+{% endblock %}

@@ -37,6 +37,8 @@ const PAGES = [
     '/depots?erreurs=1',
     '/compte',
     '/compte?mdp=1',
+    '/compte/supprimer',
+    '/compte/supprimer?erreurs=1',
     '/design-system',
     ...STEPS.map((step) => `/epreuves/derivation/${step}`),
     '/epreuves/thermo/verification',
