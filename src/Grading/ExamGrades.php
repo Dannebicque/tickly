@@ -42,7 +42,9 @@ final readonly class ExamGrades
         $questions = $exam->getQuestions();
         $examScoring = new ExamScoring($exam);
         $maxPoints = $examScoring->total();
-        $finalGrade = $exam->getScoring()->finalGrade;
+        $rule = MarkRule::of($exam->getScoring());
+        $detailed = FinalGrade::Detailed === $exam->getScoring()->finalGrade;
+        $maxByQuestion = array_map($examScoring->max(...), $questions);
         $absences = $exam->getAbsences();
 
         $rows = [];
@@ -53,15 +55,17 @@ final readonly class ExamGrades
                 continue;
             }
             $scores = $this->scores($exam, $examScoring, $copy, $pagesByCopy[$copy] ?? []);
-            $total = max(0.0, array_sum(array_map(static fn (QuestionScore $s): float => $s->points, $scores)));
-            $rows[] = new StudentGrade($student, $copy, null, $scores, round($total, 2), self::finalGrade($total, $maxPoints, $finalGrade));
+            [$total, $max] = self::total($scores, $maxByQuestion, $rule->allowEmpty);
+            // Règles simples : total ramené à 0 comme avant ; réglage détaillé : plancher de la note seulement
+            $total = $detailed ? $total : max(0.0, $total);
+            $rows[] = new StudentGrade($student, $copy, null, $scores, round($total, 2), $rule->mark($total, $max));
         }
 
         return new GradeSheet(
             $questions,
             $rows,
             $maxPoints,
-            FinalGrade::RawPoints === $finalGrade ? $maxPoints : 20.0,
+            $rule->scale($maxPoints),
             $identification->count(IdentityMode::Conflict, IdentityMode::Unknown, IdentityMode::Missing, IdentityMode::Ignored),
         );
     }
@@ -85,14 +89,28 @@ final readonly class ExamGrades
         return $pagesByCopy;
     }
 
-    public static function finalGrade(float $total, float $maxPoints, FinalGrade $rule): float
+    /**
+     * Total des points et total maximum d'une copie. Comme AMC (allowempty), jusqu'à $allowEmpty questions
+     * laissées sans réponse sont retirées des deux, en commençant par celles qui valent le plus.
+     *
+     * @param list<QuestionScore> $scores
+     * @param list<float>         $maxByQuestion
+     *
+     * @return array{float, float}
+     */
+    public static function total(array $scores, array $maxByQuestion, int $allowEmpty = 0): array
     {
-        if (FinalGrade::RawPoints === $rule || $maxPoints <= 0) {
-            return round($total, 2);
+        $kept = array_keys($scores);
+        if ($allowEmpty > 0) {
+            $empty = array_values(array_filter($kept, static fn (int $i): bool => $scores[$i]->empty));
+            usort($empty, static fn (int $a, int $b): int => ($maxByQuestion[$b] ?? 0) <=> ($maxByQuestion[$a] ?? 0));
+            $kept = array_values(array_diff($kept, \array_slice($empty, 0, $allowEmpty)));
         }
-        $steps = FinalGrade::OutOf20Half === $rule ? 2 : 4;
 
-        return round($total / $maxPoints * 20 * $steps) / $steps;
+        return [
+            (float) array_sum(array_map(static fn (int $i): float => $scores[$i]->points, $kept)),
+            (float) array_sum(array_map(static fn (int $i): float => $maxByQuestion[$i] ?? 0.0, $kept)),
+        ];
     }
 
     /**
@@ -103,7 +121,7 @@ final readonly class ExamGrades
     private function scores(Exam $exam, ExamScoring $examScoring, int $copy, array $pages): array
     {
         $marks = CopyMarks::of($pages);
-        $scores = array_fill(0, \count($exam->getQuestions()), new QuestionScore(0.0, QuestionScore::BLANK));
+        $scores = array_fill(0, \count($exam->getQuestions()), new QuestionScore(0.0, QuestionScore::BLANK, true));
         $scorer = new AmcScorer();
         foreach (CopyBuilder::answerKey($exam, $copy) as $number => $key) {
             $mark = $marks[$number] ?? ['answers' => [], 'grades' => [], 'doubtful' => false];

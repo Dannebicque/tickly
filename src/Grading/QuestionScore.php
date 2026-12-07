@@ -21,6 +21,8 @@ final readonly class QuestionScore
     public function __construct(
         public float $points,
         public ?string $issue = null,
+        /** Aucune case cochée (valeur v d'AMC) : la question peut être retirée du calcul (allowempty). */
+        public bool $empty = false,
     ) {
     }
 }
