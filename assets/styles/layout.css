@@ -13,7 +13,8 @@
 .main-nav a:hover { background: var(--color-panel); }
 .main-nav a[aria-current="page"] { background: var(--color-accent-bg); color: var(--color-accent); font-weight: 700; }
 
-.topbar__end { margin-left: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.topbar__end { margin-left: auto; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.topbar__end .quota { margin-right: 8px; }
 .quota { font-size: var(--text-sm); color: var(--color-muted); display: flex; align-items: center; gap: 8px; }
 
 main { flex: 1 0 auto; padding-block: var(--space-6) 56px; }
@@ -35,6 +36,7 @@ main { flex: 1 0 auto; padding-block: var(--space-6) 56px; }
 .breadcrumb a { color: var(--color-muted); }
 .exam-title { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; margin: 4px 0 8px; }
 .exam-title strong { font-size: var(--text-lg); }
+.exam-title__help { margin-left: auto; font-size: var(--text-sm); display: inline-flex; align-items: center; min-height: var(--target-min); }
 
 .site-footer { border-top: 1px solid var(--color-line); padding-block: 16px; font-size: var(--text-sm); color: var(--color-muted); }
 

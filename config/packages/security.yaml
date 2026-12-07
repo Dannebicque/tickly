@@ -35,9 +35,9 @@ security:
                 max_attempts: 5
                 interval: '1 minute'
 
-    # Écrans publics : connexion, inscription, mot de passe oublié, design system. Tout le reste demande un compte.
+    # Écrans publics : connexion, inscription, mot de passe oublié, aide, design system. Tout le reste demande un compte.
     access_control:
-        - { path: ^/(connexion|inscription|design-system|mot-de-passe-oublie|mot-de-passe/.+|verifier-adresse/\d+)$, roles: PUBLIC_ACCESS }
+        - { path: ^/(connexion|inscription|aide|design-system|mot-de-passe-oublie|mot-de-passe/.+|verifier-adresse/\d+)$, roles: PUBLIC_ACCESS }
         - { path: ^/(epreuves|eleves|compte), roles: ROLE_USER }
 
 when@test:
