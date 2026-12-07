@@ -214,6 +214,26 @@ final class ExamControllerTest extends WebTestCase
         self::assertSelectorTextContains('#scoring-preview .alert', 'Guillemet non refermé');
     }
 
+    public function testQuestionScoringPreview(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true);
+        $question = ['ty' => 'm', 'p' => 2, 's' => 'haut=3', 'a' => [['ok' => true, 's' => ''], ['ok' => false, 's' => ''], ['ok' => true, 's' => 'b=2']], 'ss' => '', 'sm' => 'mz=1'];
+        $client->request('GET', '/epreuves/derivation/bareme/apercu-question', ['q' => json_encode($question)]);
+
+        self::assertResponseIsSuccessful();
+        $data = json_decode((string) $client->getResponse()->getContent(), true);
+        self::assertIsArray($data);
+        // haut=3 (question) remplace mz=1 (section) ; la case C compte double : 1 + 1 + 2 + d (3 - 3) = 4
+        self::assertSame(4, $data['preview']['max'] ?? null);
+        self::assertSame(['4 points d\'après son barème, 2 points dans le sujet.'], $data['problems']);
+
+        $client->request('GET', '/epreuves/derivation/bareme/apercu-question', ['q' => json_encode(['ty' => 'u', 'p' => 1, 's' => 'zz=1', 'a' => []])]);
+        self::assertSame(['preview' => null, 'problems' => ['Réglage « zz » inconnu.']], json_decode((string) $client->getResponse()->getContent(), true), 'Question sans bonne réponse : pas d\'aperçu, mais le barème est vérifié.');
+
+        $client->request('GET', '/epreuves/derivation/bareme/apercu-question', ['q' => 'pas du JSON']);
+        self::assertResponseStatusCodeSame(400);
+    }
+
     public function testInvalidCopiesCountIsReported(): void
     {
         $client = self::createLoggedInClient(withDemo: true);

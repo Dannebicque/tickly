@@ -12,9 +12,18 @@ namespace App\Format;
  *   <<<                          ferme le texte commun
  *   # Énoncé {options}           ouvre une question ; options : multiple | rédigée, 6 lignes | 2 pts
  *   + réponse juste / - réponse fausse
+ *
+ * Barèmes détaillés (syntaxe AMC), toujours en fin de ligne :
+ *   # Énoncé {multiple, 2 pts, barème: haut=3}
+ *   + réponse {barème: b=1}
+ *   ## Titre {barème unique: b=2,m=-1; barème plusieurs: mz=3}
  */
 final class TicklyText
 {
+    private const string SECTION_SCORING = '/\s*\{\s*(barème\s+(?:unique|plusieurs)\s*:[^}]*)\}\s*$/u';
+    private const string ANSWER_SCORING = '/\s*\{\s*barème\s*:\s*([^}]*)\}\s*$/u';
+    private const string OPTION_SCORING = '/(?:^|,)\s*barème\s*:\s*(.*)$/u';
+
     public function parse(string $text): ImportResult
     {
         $items = [];
@@ -25,7 +34,17 @@ final class TicklyText
         foreach (preg_split('/\R/u', $text) ?: [] as $raw) {
             $line = trim($raw);
             if (str_starts_with($line, '## ')) {
-                $items[] = ['k' => 'sec', 't' => trim(mb_substr($line, 3))];
+                $title = trim(mb_substr($line, 3));
+                $section = [];
+                if (preg_match(self::SECTION_SCORING, $title, $m, \PREG_OFFSET_CAPTURE)) {
+                    $title = trim(substr($title, 0, $m[0][1]));
+                    foreach (explode(';', $m[1][0]) as $part) {
+                        if (preg_match('/barème\s+(unique|plusieurs)\s*:\s*(.*)$/u', trim($part), $s) && '' !== trim($s[2])) {
+                            $section['unique' === $s[1] ? 'ss' : 'sm'] = trim($s[2]);
+                        }
+                    }
+                }
+                $items[] = ['k' => 'sec', 't' => $title] + $section;
                 $question = $group = null;
                 $inGroup = false;
             } elseif (str_starts_with($line, '>>>')) {
@@ -43,6 +62,11 @@ final class TicklyText
                     $options = $m[1][0];
                     $statement = trim(substr($statement, 0, $m[0][1]));
                 }
+                $scoring = '';
+                if (preg_match(self::OPTION_SCORING, $options, $s, \PREG_OFFSET_CAPTURE)) {
+                    $scoring = trim($s[1][0]);
+                    $options = substr($options, 0, $s[0][1]);
+                }
                 $type = preg_match('/r[ée]dig|ouverte/iu', $options) ? 'o' : (preg_match('/multiple/i', $options) ? 'm' : 'u');
                 $items[] = [
                     'k' => 'q',
@@ -52,11 +76,17 @@ final class TicklyText
                     'l' => preg_match('/(\d+)\s*ligne/u', $options, $l) ? (int) $l[1] : 5,
                     'g' => $inGroup,
                     'a' => [],
-                ];
+                ] + ('' !== $scoring ? ['s' => $scoring] : []);
                 $question = array_key_last($items);
                 $group = null;
             } elseif (null !== $question && 'o' !== $items[$question]['ty'] && preg_match('/^[+\-−]\s?/u', $line)) {
-                $items[$question]['a'][] = ['t' => (string) preg_replace('/^[+\-−]\s?/u', '', $line), 'ok' => str_starts_with($line, '+')];
+                $answer = (string) preg_replace('/^[+\-−]\s?/u', '', $line);
+                $scoring = '';
+                if (preg_match(self::ANSWER_SCORING, $answer, $s, \PREG_OFFSET_CAPTURE)) {
+                    $scoring = trim($s[1][0]);
+                    $answer = rtrim(substr($answer, 0, $s[0][1]));
+                }
+                $items[$question]['a'][] = ['t' => $answer, 'ok' => str_starts_with($line, '+')] + ('' !== $scoring ? ['s' => $scoring] : []);
             } elseif ('' !== $line) {
                 if (null !== $question && [] === $items[$question]['a']) {
                     $items[$question]['e'] .= ' '.$line;
@@ -88,7 +118,13 @@ final class TicklyText
                 $inGroup = false;
             }
             if ('sec' === $item['k']) {
-                $out[] = '## '.self::string($item['t'] ?? '');
+                $scoring = [];
+                foreach (['ss' => 'unique', 'sm' => 'plusieurs'] as $key => $label) {
+                    if ('' !== self::string($item[$key] ?? '')) {
+                        $scoring[] = 'barème '.$label.': '.self::string($item[$key]);
+                    }
+                }
+                $out[] = '## '.self::string($item['t'] ?? '').([] !== $scoring ? ' {'.implode('; ', $scoring).'}' : '');
             } elseif ('grp' === $item['k']) {
                 $body = self::string($item['x'] ?? '');
                 $out[] = '>>> '.self::string($item['t'] ?? '').('' !== $body ? "\n".$body : '');
@@ -100,11 +136,12 @@ final class TicklyText
                     'm' => 'multiple, ',
                     'o' => \sprintf('rédigée, %d lignes, ', is_numeric($item['l'] ?? null) ? (int) $item['l'] : 5),
                     default => '',
-                }.self::pointsLabel($points);
+                }.self::pointsLabel($points).('o' !== $type && '' !== self::string($item['s'] ?? '') ? ', barème: '.self::string($item['s']) : '');
                 $answers = '';
                 if ('o' !== $type && \is_array($item['a'] ?? null)) {
                     foreach ($item['a'] as $answer) {
-                        $answers .= "\n".(true === ($answer['ok'] ?? false) ? '+ ' : '- ').self::string($answer['t'] ?? '');
+                        $scoring = self::string($answer['s'] ?? '');
+                        $answers .= "\n".(true === ($answer['ok'] ?? false) ? '+ ' : '- ').self::string($answer['t'] ?? '').('' !== $scoring ? ' {barème: '.$scoring.'}' : '');
                     }
                 }
                 $out[] = \sprintf('# %s {%s}%s', self::string($item['e'] ?? ''), $options, $answers);

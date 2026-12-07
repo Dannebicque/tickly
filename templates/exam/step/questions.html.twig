@@ -20,6 +20,8 @@
         initialMode: mode,
         saveUrl: path('app_exam_subject_save', {slug: exam.slug}),
         csrfToken: csrf_token('subject-' ~ exam.id),
+        scoringPreviewUrl: path('app_exam_question_scoring_preview', {slug: exam.slug}),
+        helpUrl: path('app_help') ~ '#bareme-amc',
     }) }}>
         <p class="note">Chargement de l'éditeur…</p>
     </div>

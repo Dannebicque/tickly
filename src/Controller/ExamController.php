@@ -347,6 +347,54 @@ final class ExamController extends AbstractController
     }
 
     /**
+     * Aperçu du barème d'une question en cours d'édition (éditeur Vue) : q est la question au format
+     * de l'éditeur, avec ss et sm, les barèmes de sa section. Rien n'est enregistré.
+     */
+    #[Route('/{slug}/bareme/apercu-question', name: 'app_exam_question_scoring_preview', methods: ['GET'])]
+    public function questionScoringPreview(Request $request, #[CurrentUser] User $user, string $slug): JsonResponse
+    {
+        $exam = $this->find($user, $slug);
+        try {
+            $data = json_decode($request->query->getString('q'), true, 8, \JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            $data = null;
+        }
+        if (!\is_array($data) || !\in_array($data['ty'] ?? null, ['u', 'm'], true)) {
+            return $this->json(['error' => 'Question illisible.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $answers = \is_array($data['a'] ?? null) ? \array_slice(array_values($data['a']), 0, SubjectMapper::MAX_ANSWERS) : [];
+        $item = [
+            'k' => 'q',
+            'ty' => $data['ty'],
+            'p' => is_numeric($data['p'] ?? null) ? max(0.0, min(SubjectMapper::MAX_POINTS, (float) $data['p'])) : 1.0,
+            'e' => '',
+            's' => \is_string($data['s'] ?? null) ? $data['s'] : '',
+            'a' => array_map(static fn (mixed $a): array => [
+                't' => '',
+                'ok' => \is_array($a) && true === ($a['ok'] ?? false),
+                's' => \is_array($a) && \is_string($a['s'] ?? null) ? $a['s'] : '',
+            ], $answers),
+        ];
+        $section = ['k' => 'sec', 't' => '', 'ss' => \is_string($data['ss'] ?? null) ? $data['ss'] : '', 'sm' => \is_string($data['sm'] ?? null) ? $data['sm'] : ''];
+
+        $probe = new Exam($user, 'Aperçu');
+        $probe->copySettingsFrom($exam);
+        try {
+            $this->subjectMapper->replace($probe, [$section, $item]);
+        } catch (InvalidSubjectException $e) {
+            return $this->json(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+        }
+        $question = $probe->getQuestions()[0];
+        $scoring = new ExamScoring($probe);
+
+        return $this->json([
+            'preview' => $question->hasCorrectAnswer() && $question->getAnswers()->count() > 1 ? $this->scoringPreview->preview($question, $scoring->question($question)) : null,
+            'problems' => array_map(static fn (string $p): string => (string) preg_replace('/^Question 1 : /', '', $p), $scoring->problems()),
+        ]);
+    }
+
+    /**
      * Récapitulatif, puis génération de toutes les copies (le sujet est alors figé).
      * Le nombre de copies se choisit ici librement, sans liste d'élèves.
      */

@@ -78,3 +78,23 @@ test('le premier élément ajouté à un sujet vide est sélectionné', async ()
     assert.equal(editor.current().k, 'q');
     assert.equal(changes.length, 1);
 });
+
+test('les barèmes détaillés (syntaxe AMC) passent par le format texte', () => {
+    const text = `## Partie B {barème unique: b=2,m=-1; barème plusieurs: mz=3}
+
+# Intervalles ? {multiple, 2 pts, barème: formula="max(0,NBC-NMC)"}
++ A {barème: b=1}
+- B`;
+    const items = parseText(text);
+    assert.deepEqual(items[0], { k: 'sec', t: 'Partie B', ss: 'b=2,m=-1', sm: 'mz=3' });
+    assert.equal(items[1].s, 'formula="max(0,NBC-NMC)"');
+    assert.equal(items[1].p, 2);
+    assert.deepEqual(items[1].a, [{ t: 'A', ok: true, s: 'b=1' }, { t: 'B', ok: false }]);
+    assert.equal(toText(items), text);
+});
+
+test('l’export LaTeX reprend les barèmes AMC de la question et des réponses', () => {
+    const latex = toLatex([{ k: 'q', ty: 'm', p: 2, e: 'Q', s: 'haut=3', a: [{ t: 'A', ok: true, s: 'b=2' }, { t: 'B', ok: false }] }]);
+    assert.match(latex, /\\begin\{questionmult\}\{q1\}\\scoring\{haut=3\}/);
+    assert.match(latex, /\\correctchoice\{A\}\\scoring\{b=2\}/);
+});

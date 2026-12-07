@@ -94,7 +94,7 @@ final class ExamScoring
     {
         $problems = [];
         foreach ($this->exam->getQuestions() as $i => $question) {
-            if (QuestionType::Open === $question->getType() || !$question->hasCorrectAnswer()) {
+            if (QuestionType::Open === $question->getType()) {
                 continue;
             }
             $label = \sprintf('Question %d', $i + 1);
@@ -103,6 +103,9 @@ final class ExamScoring
                 foreach (Directives::check($strategy) as $problem) {
                     $problems[] = $label.' : '.$problem;
                 }
+            }
+            if (!$question->hasCorrectAnswer()) {
+                continue; // l'éditeur le signale déjà
             }
             try {
                 $max = round((new AmcScorer())->max($amc), 4);
