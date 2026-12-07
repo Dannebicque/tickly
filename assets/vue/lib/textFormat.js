@@ -7,11 +7,15 @@
  *   # Énoncé {options}           ouvre une question ; options : multiple | rédigée, 6 lignes | 2 pts
  *   + réponse juste / - réponse fausse
  *
+ * Code (richText.js) : un bloc ``` … ``` se recopie tel quel, lignes et retraits compris,
+ * dans l'énoncé ou le texte commun en cours ; ses lignes ne sont jamais lues comme des commandes.
+ *
  * Barèmes détaillés (docs/specs/bareme.md), toujours en fin de ligne :
  *   # Énoncé {multiple, 2 pts, barème: retrait=3}
  *   + réponse {barème: juste=2}
  *   ## Titre {barème unique: juste=2, faux=-1; barème plusieurs: toutourien=3}
  */
+import { isFence } from './richText.js';
 import { pointsLabel } from './subject.js';
 
 const SECTION_SCORING = /\s*\{\s*(barème\s+(?:unique|plusieurs)\s*:[^}]*)\}\s*$/u;
@@ -52,7 +56,10 @@ export function toText(items) {
             const opts = (x.ty === 'm' ? 'multiple, ' : x.ty === 'o' ? `rédigée, ${x.l || 5} lignes, ` : '') + pointsLabel(x.p)
                 + (x.ty !== 'o' && x.s ? `, barème: ${x.s}` : '');
             const answers = x.ty === 'o' ? '' : `\n${x.a.map((a) => `${a.ok ? '+' : '-'} ${a.t}${a.s ? ` {barème: ${a.s}}` : ''}`).join('\n')}`;
-            out.push(`# ${x.e} {${opts}}${answers}`);
+            // Options sur la première ligne ; un énoncé qui commence par du code laisse cette ligne vide
+            const [first, ...rest] = String(x.e ?? '').split('\n');
+            const head = isFence(first) ? `# {${opts}}\n${x.e}` : `# ${first} {${opts}}${rest.length ? `\n${rest.join('\n')}` : ''}`;
+            out.push(`${head}${answers}`);
         }
     });
     if (inGroup) out.push('<<<');
@@ -64,9 +71,25 @@ export function parseText(text) {
     let question = null;
     let group = null;
     let inGroup = false;
+    let inCode = false;
+    let afterCode = false;
+
+    /* Ajoute une ligne à l'énoncé ou au texte commun : espace d'ordinaire, saut de ligne autour du code */
+    const append = (current, line, code) => {
+        if (!current) return code ? line : line.trim();
+        return `${current}${code || afterCode ? '\n' : ' '}${code ? line : line.trim()}`;
+    };
 
     for (const raw of text.split('\n')) {
         const line = raw.trim();
+        const target = question && !question.a.length ? question : !question && group ? group : null;
+        if (target && (inCode || isFence(line))) {
+            const key = target === question ? 'e' : 'x';
+            target[key] = append(target[key], raw.replace(/\r$/, ''), true);
+            if (isFence(line)) inCode = !inCode;
+            afterCode = !inCode;
+            continue;
+        }
         if (line.startsWith('## ')) {
             let title = line.slice(3).trim();
             const m = SECTION_SCORING.exec(title);
@@ -115,9 +138,10 @@ export function parseText(text) {
             if (m) answerText = answerText.slice(0, m.index).trimEnd();
             question.a.push({ t: answerText, ok: line[0] === '+', ...(m && m[1].trim() ? { s: m[1].trim() } : {}) });
         } else if (line) {
-            if (question && !question.a.length) question.e += ` ${line}`;
-            else if (group) group.x += (group.x ? ' ' : '') + line;
+            if (question && !question.a.length) question.e = append(question.e, line, false);
+            else if (group) group.x = append(group.x, line, false);
         }
+        if (line) afterCode = false;
     }
 
     // Plusieurs réponses justes sans « multiple » : la question devient à choix multiple

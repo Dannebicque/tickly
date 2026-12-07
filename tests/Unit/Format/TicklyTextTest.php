@@ -86,4 +86,22 @@ final class TicklyTextTest extends TestCase
         self::assertSame([['t' => 'A', 'ok' => true, 's' => 'b=1'], ['t' => 'B', 'ok' => false]], $items[1]['a']);
         self::assertSame($text, $format->serialize($items));
     }
+
+    public function testCodeBlocksKeepLinesAndIndentation(): void
+    {
+        $items = [
+            ['k' => 'q', 'e' => "Que vaut `f(3)` ?\n```python\ndef f(x):\n    # carré\n    return x ** 2\n```\nUne seule réponse.", 'ty' => 'u', 'p' => 1.0, 'l' => 5, 'g' => false, 'a' => [['t' => '9', 'ok' => true], ['t' => '- 6', 'ok' => false]]],
+            ['k' => 'q', 'e' => "```\n+ pas une réponse\n```", 'ty' => 'm', 'p' => 2.0, 'l' => 5, 'g' => false, 'a' => [['t' => 'a', 'ok' => true], ['t' => 'b', 'ok' => true]]],
+            ['k' => 'grp', 't' => 'Programme', 'x' => "Soit :\n```js\nlet x = 1;\n```"],
+        ];
+        $format = new TicklyText();
+        $text = $format->serialize($items);
+        $back = $format->parse($text)->items;
+
+        self::assertStringContainsString("# {multiple, 2 pts}\n```", $text);
+        self::assertSame($items[0], $back[0]);
+        self::assertSame($items[1]['e'], $back[1]['e']);
+        self::assertCount(2, $back[1]['a']);
+        self::assertSame($items[2]['x'], $back[2]['x']);
+    }
 }

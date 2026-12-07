@@ -98,3 +98,16 @@ test('l’export LaTeX rappelle les barèmes de la question et des réponses en 
     assert.match(latex, /% Barème Tickly : retrait=3\n\\begin\{questionmult\}\{q1\}\\bareme\{b=2\}/);
     assert.match(latex, /\\correctchoice\{A\} % Barème Tickly : juste=2/);
 });
+
+test('les blocs de code passent par le format texte, lignes et retraits compris', () => {
+    const items = [
+        { k: 'q', ty: 'u', p: 1, g: false, e: 'Que vaut `f(3)` ?\n```python\ndef f(x):\n    # carré\n    return x ** 2\n```\nUne seule réponse.', a: [{ t: '9', ok: true }, { t: '- 6', ok: false }] },
+        { k: 'q', ty: 'm', p: 2, g: false, e: '```\n+ pas une réponse\n```', a: [{ t: 'a', ok: true }, { t: 'b', ok: true }] },
+    ];
+    const text = toText(items);
+    const back = parseText(text);
+    assert.equal(back[0].e, items[0].e);
+    assert.deepEqual(back[0].a, items[0].a);
+    assert.equal(back[1].e, items[1].e);
+    assert.equal(back[1].a.length, 2);
+});

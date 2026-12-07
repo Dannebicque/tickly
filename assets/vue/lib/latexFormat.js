@@ -2,7 +2,19 @@
  * Export LaTeX compatible Auto Multiple Choice (question, questionmult, choices, AMCOpen).
  * Dans la maquette, l'onglet LaTeX est en lecture seule ; l'import viendra ensuite.
  */
+import { richTokens } from './richText.js';
 import { frNumber, gradingSteps } from './subject.js';
+
+const TT_ESCAPES = { '\\': '\\textbackslash{}', '{': '\\{', '}': '\\}', '$': '\\$', '&': '\\&', '#': '\\#', '%': '\\%', '_': '\\_', '^': '\\^{}', '~': '\\~{}' };
+
+/** Texte du sujet en LaTeX : formules telles quelles, code en verbatim ou en \texttt. */
+export function latexText(text) {
+    return richTokens(text).map((token) => {
+        if (token.t !== undefined) return token.t;
+        if (token.b) return `\n\\begin{verbatim}\n${token.c}\n\\end{verbatim}\n`;
+        return `\\texttt{${token.c.replace(/[\\{}$&#%_^~]/g, (c) => TT_ESCAPES[c])}}`;
+    }).join('');
+}
 
 export function toLatex(items) {
     let n = 0;
@@ -13,15 +25,15 @@ export function toLatex(items) {
             const scoring = [x.ss && `% Barème de la section, une réponse : ${x.ss}`, x.sm && `% Barème de la section, plusieurs réponses : ${x.sm}`].filter(Boolean);
             return [`\\section*{${x.t}}`, ...scoring].join('\n');
         }
-        if (x.k === 'grp') return `% Texte commun : ${x.t}\n\\noindent ${x.x}`;
+        if (x.k === 'grp') return `% Texte commun : ${x.t}\n\\noindent ${latexText(x.x)}`;
         n++;
         if (x.ty === 'o') {
             const choices = gradingSteps(x.p).map((v) => `\\wrongchoice[${frNumber(v)}]{${frNumber(v)}}\\scoring{${v}}`).join('');
-            return `\\begin{question}{q${n}}\\bareme{b=${x.p}}\n  ${x.e}\n  \\AMCOpen{lines=${x.l || 5}}{${choices}}\n\\end{question}`;
+            return `\\begin{question}{q${n}}\\bareme{b=${x.p}}\n  ${latexText(x.e)}\n  \\AMCOpen{lines=${x.l || 5}}{${choices}}\n\\end{question}`;
         }
         const env = x.ty === 'm' ? 'questionmult' : 'question';
-        const choices = x.a.map((a) => `    \\${a.ok ? 'correct' : 'wrong'}choice{${a.t}}${a.s ? ` % Barème Tickly : ${a.s}` : ''}`).join('\n');
+        const choices = x.a.map((a) => `    \\${a.ok ? 'correct' : 'wrong'}choice{${latexText(a.t)}}${a.s ? ` % Barème Tickly : ${a.s}` : ''}`).join('\n');
         const scoring = x.s ? `% Barème Tickly : ${x.s}\n` : '';
-        return `${scoring}\\begin{${env}}{q${n}}\\bareme{b=${x.p}}\n  ${x.e}\n  \\begin{choices}\n${choices}\n  \\end{choices}\n\\end{${env}}`;
+        return `${scoring}\\begin{${env}}{q${n}}\\bareme{b=${x.p}}\n  ${latexText(x.e)}\n  \\begin{choices}\n${choices}\n  \\end{choices}\n\\end{${env}}`;
     }).join('\n\n');
 }

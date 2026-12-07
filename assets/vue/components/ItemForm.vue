@@ -36,7 +36,7 @@
             <div class="field">
                 <label for="item-group-text">Texte, document ou consigne</label>
                 <textarea id="item-group-text" v-model="item.x" style="min-height: 140px" aria-describedby="item-group-hint" @input="editor.touch()"></textarea>
-                <p id="item-group-hint" class="hint">Imprimé une seule fois, juste avant ses questions. Le groupe reste d'un seul bloc au mélange. Image : glisser un fichier, texte alternatif obligatoire.</p>
+                <p id="item-group-hint" class="hint">Imprimé une seule fois, juste avant ses questions. Le groupe reste d'un seul bloc au mélange. Code entre deux lignes <code>```</code>, comme dans un énoncé. Image : glisser un fichier, texte alternatif obligatoire.</p>
             </div>
             <button class="btn btn--sm" type="button" style="margin-bottom: 16px" @click="addGroupQuestion">+ Question rattachée à ce texte</button>
         </template>
@@ -56,7 +56,7 @@
             <div class="field">
                 <label for="item-statement">Énoncé</label>
                 <textarea id="item-statement" v-model="item.e" aria-describedby="item-statement-hint" @input="editor.touch()"></textarea>
-                <p id="item-statement-hint" class="hint">Formules entre $…$, par exemple $x^2$.</p>
+                <p id="item-statement-hint" class="hint">Formules entre $…$, par exemple $x^2$. Code dans la phrase entre accents graves, <code>`x = 1`</code> ; bloc de code entre deux lignes <code>```</code>, la première peut donner le langage : <code>```python</code>.</p>
             </div>
 
             <div class="row" style="align-items: flex-start; gap: 16px">

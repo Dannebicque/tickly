@@ -57,3 +57,23 @@
 .scan-crop svg:has(image) { max-height: min(55vh, 460px); }
 .hand-crop { display: inline-flex; align-items: center; background: var(--paper-scan); border: 1px solid var(--color-line); border-radius: var(--radius-sm); padding: 4px 12px; min-height: var(--target-min); min-width: 180px; color-scheme: light; }
 .hand-crop--sm { min-height: 34px; padding: 2px 10px; min-width: 150px; }
+
+/* Code dans le sujet : comme sur la copie imprimée (bloc gris clair, chasse fixe) */
+.paper .paper-code {
+  margin: 6px 0;
+  padding: 6px 9px;
+  background: #f4f4f4;
+  border: 1px solid #c8c8c8;
+  border-radius: 3px;
+  font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  line-height: 1.35;
+  color: var(--paper-ink);
+  white-space: pre;
+  overflow-x: auto;
+}
+.paper .paper-code-inline {
+  font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  color: var(--paper-ink);
+}

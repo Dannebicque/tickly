@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Format;
 
+use App\Exam\RichText;
+
 /**
  * Format texte maison de Tickly, côté serveur. Même grammaire que assets/vue/lib/textFormat.js :
  *
@@ -12,6 +14,9 @@ namespace App\Format;
  *   <<<                          ferme le texte commun
  *   # Énoncé {options}           ouvre une question ; options : multiple | rédigée, 6 lignes | 2 pts
  *   + réponse juste / - réponse fausse
+ *
+ * Code (App\Exam\RichText) : un bloc ``` … ``` se recopie tel quel, lignes et retraits compris,
+ * dans l'énoncé ou le texte commun en cours ; ses lignes ne sont jamais lues comme des commandes.
  *
  * Barèmes détaillés (docs/specs/bareme.md), toujours en fin de ligne :
  *   # Énoncé {multiple, 2 pts, barème: retrait=3}
@@ -30,9 +35,31 @@ final class TicklyText
         $question = null; // index de la question en cours dans $items
         $group = null;    // index du texte commun en cours
         $inGroup = false;
+        $inCode = false;
+        $afterCode = false;
+
+        // Ajoute une ligne à l'énoncé ou au texte commun : espace d'ordinaire, saut de ligne autour du code
+        $append = static function (string $current, string $line, bool $code, bool $afterCode): string {
+            $line = $code ? $line : trim($line);
+            if ('' === $current) {
+                return $line;
+            }
+
+            return $current.($code || $afterCode ? "\n" : ' ').$line;
+        };
 
         foreach (preg_split('/\R/u', $text) ?: [] as $raw) {
             $line = trim($raw);
+            $target = null !== $question && [] === $items[$question]['a'] ? $question : (null === $question && null !== $group ? $group : null);
+            if (null !== $target && ($inCode || RichText::isFence($line))) {
+                $key = $target === $question ? 'e' : 'x';
+                $items[$target][$key] = $append($items[$target][$key], $raw, true, $afterCode);
+                if (RichText::isFence($line)) {
+                    $inCode = !$inCode;
+                }
+                $afterCode = !$inCode;
+                continue;
+            }
             if (str_starts_with($line, '## ')) {
                 $title = trim(mb_substr($line, 3));
                 $section = [];
@@ -89,10 +116,13 @@ final class TicklyText
                 $items[$question]['a'][] = ['t' => $answer, 'ok' => str_starts_with($line, '+')] + ('' !== $scoring ? ['s' => $scoring] : []);
             } elseif ('' !== $line) {
                 if (null !== $question && [] === $items[$question]['a']) {
-                    $items[$question]['e'] .= ' '.$line;
+                    $items[$question]['e'] = $append($items[$question]['e'], $line, false, $afterCode);
                 } elseif (null !== $group) {
-                    $items[$group]['x'] .= ('' !== $items[$group]['x'] ? ' ' : '').$line;
+                    $items[$group]['x'] = $append($items[$group]['x'], $line, false, $afterCode);
                 }
+            }
+            if ('' !== $line) {
+                $afterCode = false;
             }
         }
 
@@ -144,7 +174,13 @@ final class TicklyText
                         $answers .= "\n".(true === ($answer['ok'] ?? false) ? '+ ' : '- ').self::string($answer['t'] ?? '').('' !== $scoring ? ' {barème: '.$scoring.'}' : '');
                     }
                 }
-                $out[] = \sprintf('# %s {%s}%s', self::string($item['e'] ?? ''), $options, $answers);
+                // Options sur la première ligne ; un énoncé qui commence par du code laisse cette ligne vide
+                $statement = self::string($item['e'] ?? '');
+                $lines = explode("\n", $statement);
+                $first = array_shift($lines);
+                $out[] = RichText::isFence($first)
+                    ? \sprintf("# {%s}\n%s%s", $options, $statement, $answers)
+                    : \sprintf('# %s {%s}%s%s', $first, $options, [] !== $lines ? "\n".implode("\n", $lines) : '', $answers);
             }
         }
         if ($inGroup) {

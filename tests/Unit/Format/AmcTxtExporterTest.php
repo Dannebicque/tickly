@@ -43,6 +43,18 @@ final class AmcTxtExporterTest extends TestCase
         self::assertStringContainsString("+[2]{2} 2\n\n*)\n", $text);
     }
 
+    public function testCodeIsWrittenInTypewriterFont(): void
+    {
+        $exam = new Exam(new User(), 'Code');
+        (new SubjectMapper())->replace($exam, [
+            ['k' => 'q', 'ty' => 'u', 'p' => 1, 'e' => "Que vaut `f(3)` ?\n```python\ndef f(x):\n    return x ** 2\n```\nUne réponse.", 'a' => [['t' => '`9`', 'ok' => true], ['t' => '6', 'ok' => false]]],
+        ]);
+        $text = (new AmcTxtExporter())->export($exam);
+
+        self::assertStringContainsString('Que vaut [|f(3)|] ? [|def f(x):|] [|return x ** 2|] Une réponse.', $text);
+        self::assertStringContainsString("+ [|9|]\n", $text);
+    }
+
     public function testExportThenImportKeepsThePoints(): void
     {
         $exam = self::exam();

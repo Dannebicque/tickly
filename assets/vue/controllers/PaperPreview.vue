@@ -36,7 +36,7 @@
 
             <div v-else-if="item.k === 'grp'" class="paper__group" :class="{ 'is-selected': i === selected }">
                 <div class="paper__group-head">{{ groupHead(i) }}</div>
-                <div v-html="mathToHtml(item.x)"></div>
+                <div v-html="richToHtml(item.x)"></div>
             </div>
 
             <div v-else class="paper__q" :class="{ 'paper__q--grouped': item.g, 'is-selected': i === selected }">
@@ -49,7 +49,7 @@
                     </span>
                     <span v-if="annotated" class="paper__score">{{ frNumber(scoreOf(item, i)) }} / {{ frNumber(item.p) }}</span>
                 </div>
-                <div v-html="mathToHtml(item.e)"></div>
+                <div v-html="richToHtml(item.e)"></div>
 
                 <template v-if="item.ty === 'o'">
                     <div class="paper__lines">
@@ -74,7 +74,7 @@
                             }"
                         ></span>
                         <span class="paper__letter">{{ LETTERS[j] }}</span>
-                        <span v-html="mathToHtml(answer.t)"></span>
+                        <span v-html="richToHtml(answer.t)"></span>
                         <span v-if="annotated && ticked(i).includes(j) && !answer.ok" class="paper__wrong">✗</span>
                     </li>
                 </ul>
@@ -89,7 +89,7 @@
  * Utilisé comme îlot (Mise en page, Notes) et dans l'éditeur de questions.
  */
 import { computed, onBeforeUnmount, onMounted, reactive } from 'vue';
-import { mathToHtml } from '../lib/math.js';
+import { richToHtml } from '../lib/richText.js';
 import { LETTERS, frNumber, gradingSteps, groupRange, pointsLabel, questionNumber } from '../lib/subject.js';
 
 const props = defineProps({

@@ -34,7 +34,7 @@
                     @click="$emit('pick', i)"
                 >
                     <span class="subject-item__num"><span class="sr-only">Question </span>{{ questionNumber(editor.state.items, i) }}</span>
-                    <span class="subject-item__text" v-html="mathToHtml(item.e || 'Nouvelle question')"></span>
+                    <span class="subject-item__text" v-html="richSummaryHtml(item.e || 'Nouvelle question')"></span>
                     <span class="subject-item__meta">{{ TYPE_LABELS[item.ty] }} · {{ pointsLabel(item.p) }}</span>
                 </button>
             </li>
@@ -49,7 +49,7 @@
 
 <script setup>
 import { computed, inject } from 'vue';
-import { mathToHtml } from '../lib/math.js';
+import { richSummaryHtml } from '../lib/richText.js';
 import { EDITOR_KEY } from '../lib/editorStore.js';
 import { TYPE_LABELS, groupRange, pointsLabel, questionNumber, questions, totalPoints } from '../lib/subject.js';
 
