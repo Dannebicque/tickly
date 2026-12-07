@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Grading;
 
+use App\Entity\Answer;
 use App\Entity\Question;
 use App\Entity\Scoring;
+use App\Entity\Section;
 use App\Exam\MultipleChoiceRule;
 use App\Exam\QuestionType;
 use App\Grading\Amc\AmcQuestion;
@@ -24,12 +26,29 @@ use App\Grading\Amc\AmcQuestion;
  */
 final class ScoringStrategies
 {
-    public static function question(Question $question, Scoring $scoring): AmcQuestion
+    /**
+     * Barèmes d'une question, du plus général au plus précis : règle de l'épreuve, barème AMC de l'épreuve,
+     * de la section, puis de la question ; chaque réponse peut avoir le sien.
+     */
+    public static function question(Question $question, Scoring $scoring, ?Section $section = null): AmcQuestion
     {
-        $correct = array_values(array_map(static fn ($a): bool => $a->isCorrect(), $question->getAnswers()->toArray()));
+        $answers = array_values($question->getAnswers()->toArray());
+        $correct = array_map(static fn (Answer $a): bool => $a->isCorrect(), $answers);
         $multiple = QuestionType::Multiple === $question->getType();
 
-        return new AmcQuestion($multiple, $correct, [], [self::preset($question->getPoints(), $multiple, \in_array(true, $correct, true), $scoring)]);
+        $levels = [
+            self::preset($question->getPoints(), $multiple, \in_array(true, $correct, true), $scoring),
+            $multiple ? $scoring->multipleStrategy : $scoring->singleStrategy,
+            $multiple ? $section?->getScoringMultiple() : $section?->getScoringSingle(),
+            $question->getScoring(),
+        ];
+
+        return new AmcQuestion(
+            $multiple,
+            $correct,
+            array_map(static fn (Answer $a): string => $a->getScoring(), $answers),
+            array_values(array_filter($levels, static fn (?string $level): bool => null !== $level && '' !== trim($level))),
+        );
     }
 
     /** Barème AMC équivalent à la règle de l'épreuve pour une question de ces points. */

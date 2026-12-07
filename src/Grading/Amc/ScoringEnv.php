@@ -12,8 +12,10 @@ namespace App\Grading\Amc;
  */
 final class ScoringEnv
 {
-    /** Réglages qui choisissent une méthode : un niveau qui en donne un efface ceux des niveaux plus généraux. */
+    /** Réglages qui choisissent une méthode de calcul. */
     private const array METHODS = ['haut', 'mz', 'formula'];
+    /** Réglages qui précisent le calcul case par case. */
+    private const array BOX_VALUES = ['b', 'm'];
 
     /** @var array<string, string> réglages, dans l'ordre où ils ont été donnés */
     private array $directives = [];
@@ -35,14 +37,28 @@ final class ScoringEnv
     /**
      * Ajoute un niveau de barème (épreuve, section, question…) : ses réglages l'emportent sur les précédents.
      *
+     * Ajout de Tickly, qui empile des niveaux là où AMC n'a qu'un barème par défaut et celui de la question :
+     * - un niveau qui donne b, m, haut, mz ou formula oublie les méthodes des niveaux précédents (haut, mz, formula),
+     *   pour que « b=2,m=-1 » s'applique même si la règle de l'épreuve est « tout ou rien » ;
+     * - un niveau qui donne haut, mz ou formula repart en plus des valeurs d'AMC pour b, m, d, p, P et MAX.
+     *
      * @throws ScoringException
      */
     public function addLevel(string $strategy): void
     {
         $parsed = Directives::parse($strategy);
-        if (array_intersect(array_column($parsed, 0), self::METHODS)) {
+        $keys = array_column($parsed, 0);
+        if (array_intersect($keys, [...self::METHODS, ...self::BOX_VALUES])) {
             foreach (self::METHODS as $key) {
                 unset($this->directives[$key]);
+            }
+        }
+        if (array_intersect($keys, self::METHODS)) {
+            foreach (['p', 'P', 'MAX'] as $key) {
+                unset($this->directives[$key]);
+            }
+            foreach (['b' => '1', 'm' => '0', 'd' => '0'] as $key => $value) {
+                $this->set($key, $value);
             }
         }
         foreach ($parsed as [$key, $value]) {

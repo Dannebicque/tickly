@@ -40,7 +40,8 @@ final readonly class ExamGrades
         $pagesByCopy = $this->pagesByCopy($exam);
 
         $questions = $exam->getQuestions();
-        $maxPoints = $exam->getTotalPoints();
+        $examScoring = new ExamScoring($exam);
+        $maxPoints = $examScoring->total();
         $finalGrade = $exam->getScoring()->finalGrade;
         $absences = $exam->getAbsences();
 
@@ -51,7 +52,7 @@ final readonly class ExamGrades
                 $rows[] = new StudentGrade($student, null, $absences[(int) $student->getId()] ?? null, [], 0.0, null);
                 continue;
             }
-            $scores = $this->scores($exam, $copy, $pagesByCopy[$copy] ?? []);
+            $scores = $this->scores($exam, $examScoring, $copy, $pagesByCopy[$copy] ?? []);
             $total = max(0.0, array_sum(array_map(static fn (QuestionScore $s): float => $s->points, $scores)));
             $rows[] = new StudentGrade($student, $copy, null, $scores, round($total, 2), self::finalGrade($total, $maxPoints, $finalGrade));
         }
@@ -99,14 +100,14 @@ final readonly class ExamGrades
      *
      * @return list<QuestionScore> par question, dans l'ordre du sujet
      */
-    private function scores(Exam $exam, int $copy, array $pages): array
+    private function scores(Exam $exam, ExamScoring $examScoring, int $copy, array $pages): array
     {
         $marks = CopyMarks::of($pages);
         $scores = array_fill(0, \count($exam->getQuestions()), new QuestionScore(0.0, QuestionScore::BLANK));
         $scorer = new AmcScorer();
         foreach (CopyBuilder::answerKey($exam, $copy) as $number => $key) {
             $mark = $marks[$number] ?? ['answers' => [], 'grades' => [], 'doubtful' => false];
-            $scores[$key['index'] - 1] = Grader::score($key['question'], $key['order'], $mark['answers'], $mark['grades'], $mark['doubtful'], $exam->getScoring(), $scorer);
+            $scores[$key['index'] - 1] = Grader::score($key['question'], $key['order'], $mark['answers'], $mark['grades'], $mark['doubtful'], $examScoring->question($key['question']), $scorer);
         }
 
         return $scores;

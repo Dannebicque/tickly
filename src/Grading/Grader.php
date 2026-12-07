@@ -7,6 +7,7 @@ namespace App\Grading;
 use App\Entity\Question;
 use App\Entity\Scoring;
 use App\Exam\QuestionType;
+use App\Grading\Amc\AmcQuestion;
 use App\Grading\Amc\AmcScore;
 use App\Grading\Amc\AmcScorer;
 use App\Grading\Amc\ScoringException;
@@ -30,7 +31,7 @@ final class Grader
      * @param list<float>    $grades  notes cochées par l'enseignant (question rédigée)
      * @param AmcScorer|null $scorer  le même pour toute la copie (variables setglobal d'AMC)
      */
-    public static function score(Question $question, array $order, array $checked, array $grades, bool $doubtful, Scoring $scoring, ?AmcScorer $scorer = null): QuestionScore
+    public static function score(Question $question, array $order, array $checked, array $grades, bool $doubtful, Scoring|AmcQuestion $scoring, ?AmcScorer $scorer = null): QuestionScore
     {
         $points = $question->getPoints();
         if (QuestionType::Open === $question->getType()) {
@@ -42,7 +43,7 @@ final class Grader
             return new QuestionScore(min($points, max($grades)), \count($grades) > 1 || $doubtful ? QuestionScore::AMBIGUOUS : null);
         }
 
-        $amc = ScoringStrategies::question($question, $scoring);
+        $amc = $scoring instanceof AmcQuestion ? $scoring : ScoringStrategies::question($question, $scoring);
         $ticked = array_fill(0, \count($amc->correct), false);
         foreach ($checked as $shown) {
             if (isset($order[$shown], $ticked[$order[$shown]])) {

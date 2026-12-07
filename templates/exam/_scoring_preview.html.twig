@@ -1,0 +1,40 @@
+{# Aperçu du barème : cadre Turbo rechargé à chaque réglage (ExamController::scoringPreview). #}
+<turbo-frame id="scoring-preview">
+    {% if scoringProblems is not empty %}
+        <div class="alert" style="margin-bottom: 12px">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M12 10v5M12 18v.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg>
+            <div>
+                <p><b>À vérifier dans le barème</b></p>
+                <ul style="padding-left: 20px; margin: 4px 0 0">
+                    {% for problem in scoringProblems|slice(0, 8) %}<li>{{ problem }}</li>{% endfor %}
+                    {% if scoringProblems|length > 8 %}<li>Et {{ scoringProblems|length - 8 }} autre(s).</li>{% endif %}
+                </ul>
+            </div>
+        </div>
+    {% endif %}
+    {% for preview in previews %}
+        <div class="scoring-preview">
+            <h3>{{ preview.title }}</h3>
+            <p class="hint">
+                {% if preview.example %}Exemple fictif{% else %}Première question de ce type du sujet{% endif %} :
+                {{ preview.answers|length }} réponses, juste{{ preview.answers|filter(a => a.correct)|length > 1 ? 's' }} :
+                {{ preview.answers|filter(a => a.correct)|map(a => a.letter)|join(', ') }}.
+                {% if preview.max is not null %}Elle vaut <b>{{ preview.max|fr_number }} point{{ preview.max|abs > 1 ? 's' }}</b>.{% endif %}
+            </p>
+            {% if preview.error %}<p class="field-error">Barème impossible à calculer : {{ preview.error }}</p>{% endif %}
+            <table>
+                <caption class="sr-only">Points obtenus selon les cases cochées, {{ preview.title|lower }}</caption>
+                <thead><tr><th scope="col">Cases cochées</th><th scope="col">Lettres</th><th scope="col" class="num">Points</th></tr></thead>
+                <tbody>
+                    {% for row in preview.rows %}
+                        <tr>
+                            <th scope="row" style="font-weight: 500; color: var(--color-ink)">{{ row.label }}{% if row.note %}<span class="hint" style="display: block">{{ row.note }}</span>{% endif %}</th>
+                            <td>{{ row.boxes }}</td>
+                            <td class="num">{{ row.points is null ? '—' : row.points|fr_number }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endfor %}
+</turbo-frame>

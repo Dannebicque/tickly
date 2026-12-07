@@ -29,6 +29,10 @@ class Answer
     #[ORM\Column]
     private bool $correct;
 
+    /** Barème AMC propre à la réponse : « b=1 », « m=0 », valeur seule (« -2 ») ou set.X. */
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $scoring = null;
+
     public function __construct(string $text = '', bool $correct = false)
     {
         $this->text = $text;
@@ -84,6 +88,18 @@ class Answer
     public function setCorrect(bool $correct): static
     {
         $this->correct = $correct;
+
+        return $this;
+    }
+
+    public function getScoring(): string
+    {
+        return (string) $this->scoring;
+    }
+
+    public function setScoring(string $scoring): static
+    {
+        $this->scoring = '' === trim($scoring) ? null : trim($scoring);
 
         return $this;
     }
