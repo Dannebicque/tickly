@@ -9,6 +9,7 @@ use App\Entity\Question;
 use App\Entity\ScanFile;
 use App\Entity\ScanPage;
 use App\Entity\User;
+use App\Exam\ExamDuplicator;
 use App\Exam\ExamSlugger;
 use App\Exam\ExamStep;
 use App\Exam\InvalidSubjectException;
@@ -142,6 +143,25 @@ final class ExamController extends AbstractController
             'exam' => $exam,
             'form' => $form,
         ]);
+    }
+
+    /** Réutiliser l'épreuve : sujet, mise en page, barème et liste d'élèves, sans copies ni scans. */
+    #[Route('/{slug}/dupliquer', name: 'app_exam_duplicate', methods: ['POST'])]
+    public function duplicate(Request $request, #[CurrentUser] User $user, string $slug, ExamDuplicator $duplicator): Response
+    {
+        $exam = $this->find($user, $slug);
+        if (!$this->isCsrfTokenValid('duplicate-exam-'.$exam->getId(), $request->request->getString('_token'))) {
+            $this->addFlash('warn', 'La demande a expiré. Cliquez à nouveau sur « Dupliquer l\'épreuve ».');
+
+            return $this->redirectToRoute('app_exam_edit', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+        }
+
+        $copy = $duplicator->duplicate($exam);
+        $this->entityManager->persist($copy);
+        $this->entityManager->flush();
+        $this->addFlash('ok', \sprintf('Épreuve dupliquée : « %s ». Changez son titre et sa date si besoin, puis générez les copies.', $copy->getTitle()));
+
+        return $this->redirectToRoute('app_exam_edit', ['slug' => $copy->getSlug()], Response::HTTP_SEE_OTHER);
     }
 
     #[Route('/{slug}/supprimer', name: 'app_exam_delete', methods: ['GET', 'POST'])]

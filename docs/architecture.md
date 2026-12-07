@@ -55,6 +55,8 @@ Connexion par adresse e-mail et mot de passe (`form_login`, 12 caractères minim
 
 **Supprimer son compte** (`/compte/supprimer`, `App\Account\AccountDeletion`) : mot de passe demandé, puis la base efface en cascade épreuves, scans lus, listes et dépôts ; les fichiers (copies générées, scans, images, vignettes) sont retirés du disque. Supprimer une épreuve retire aussi ses copies générées.
 
+**Dupliquer une épreuve** (`App\Exam\ExamDuplicator`, bouton dans « Modifier ») : sujet, mise en page, barème et liste d'élèves repris ; titre suivi de « (copie) », nouvelle adresse, nouvelle graine. Ni copies générées, ni scans, ni identification, ni notes : la nouvelle épreuve reprend à l'impression.
+
 ## Enregistrement du sujet
 
 L'éditeur (îlot Vue) envoie le sujet entier en JSON (`PUT /epreuves/{slug}/sujet`, jeton CSRF dans l'en-tête `X-CSRF-Token`) une seconde après la dernière modification (`assets/vue/lib/autosave.js`). `App\Exam\SubjectMapper` valide la structure et remplace le sujet en base ; un refus renvoie un message lisible, affiché dans l'éditeur avec un bouton Réessayer. Après la génération des copies, un enregistrement les rend obsolètes (voir plus bas). À revoir avec la lecture des scans : un sujet déjà passé par les élèves ne devra plus être remplacé en entier.
