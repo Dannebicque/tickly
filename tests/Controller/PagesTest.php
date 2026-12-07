@@ -30,6 +30,7 @@ final class PagesTest extends WebTestCase
         yield 'identification d\'une copie' => ['/epreuves/derivation/identification/copies/44'];
         yield 'déposer des scans' => ['/depots'];
         yield 'compte' => ['/compte'];
+        yield 'supprimer le compte' => ['/compte/supprimer'];
         yield 'design system' => ['/design-system'];
         yield 'connexion' => ['/connexion'];
         yield 'inscription' => ['/inscription'];

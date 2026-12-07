@@ -134,6 +134,12 @@ final readonly class ScanStorage
         (new Filesystem())->remove($this->examDirectory($exam));
     }
 
+    /** Le compte est supprimé : ses dépôts depuis l'accueil partent avec lui. */
+    public function removeOwnerDeposits(User $owner): void
+    {
+        (new Filesystem())->remove($this->ownerDirectory($owner));
+    }
+
     private static function randomName(UploadedFile $upload): string
     {
         $extension = match ($upload->getMimeType()) {

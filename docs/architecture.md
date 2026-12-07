@@ -53,6 +53,8 @@ Connexion par adresse e-mail et mot de passe (`form_login`, 12 caractères minim
 
 **Confirmation de l'adresse** (`App\Account\EmailVerification`) : à l'inscription, un lien signé (`UriSigner`, 7 jours) porte le compte et l'empreinte de l'adresse, sans rien enregistrer ; `User::emailVerifiedAt` est renseigné à l'ouverture, connecté ou non. Un rappel avec « Renvoyer le lien » (un envoi toutes les 2 minutes) s'affiche sur l'accueil et le compte. Le cœur ne bloque rien sans confirmation ; l'offre hébergée pourra l'exiger. Les comptes existants et ceux créés par `app:compte:creer` sont tenus pour confirmés.
 
+**Supprimer son compte** (`/compte/supprimer`, `App\Account\AccountDeletion`) : mot de passe demandé, puis la base efface en cascade épreuves, scans lus, listes et dépôts ; les fichiers (copies générées, scans, images, vignettes) sont retirés du disque. Supprimer une épreuve retire aussi ses copies générées.
+
 ## Enregistrement du sujet
 
 L'éditeur (îlot Vue) envoie le sujet entier en JSON (`PUT /epreuves/{slug}/sujet`, jeton CSRF dans l'en-tête `X-CSRF-Token`) une seconde après la dernière modification (`assets/vue/lib/autosave.js`). `App\Exam\SubjectMapper` valide la structure et remplace le sujet en base ; un refus renvoie un message lisible, affiché dans l'éditeur avec un bouton Réessayer. Après la génération des copies, un enregistrement les rend obsolètes (voir plus bas). À revoir avec la lecture des scans : un sujet déjà passé par les élèves ne devra plus être remplacé en entier.

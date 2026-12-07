@@ -157,6 +157,7 @@ final class ExamController extends AbstractController
             }
             // Les scans (écriture et numéros des élèves) partent avec l'épreuve
             $this->scanStorage->removeExam($exam);
+            $this->copies->remove($exam);
             $this->entityManager->remove($exam);
             $this->entityManager->flush();
             $this->addFlash('ok', \sprintf('Épreuve « %s » supprimée.', $exam->getTitle()));
