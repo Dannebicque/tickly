@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Print;
 
+use App\Entity\Appendix;
 use App\Entity\Exam;
 use App\Entity\Question;
 use App\Entity\Section;
 use App\Entity\SharedText;
 use App\Entity\SubjectItem;
 use App\Exam\AnswerSheet;
+use App\Exam\Appendices;
 use App\Exam\MultipleChoiceRule;
 use App\Exam\PaperTemplate;
 use App\Exam\QuestionType;
@@ -67,7 +69,7 @@ final readonly class CopyBuilder
      */
     public function build(Exam $exam, ?array $copies = null, int $qrPages = self::QR_PAGES): array
     {
-        $converter = new LatexToTypst();
+        $converter = new LatexToTypst(Appendices::letters($exam));
         $copies ??= range(1, self::copyCount($exam));
 
         $data = [];
@@ -78,6 +80,12 @@ final readonly class CopyBuilder
         return [
             'exam' => $this->header($exam),
             'copies' => $data,
+            // Mêmes annexes pour toutes les copies, imprimées après les questions
+            'appendices' => array_map(static fn (Appendix $appendix, string $letter): array => [
+                'letter' => $letter,
+                't' => $converter->segments($appendix->getTitle()),
+                'x' => $converter->segments($appendix->getBody()),
+            ], Appendices::of($exam), array_values(Appendices::letters($exam))),
             'unknownCommands' => $converter->unknownCommands(),
         ];
     }
@@ -223,6 +231,10 @@ final readonly class CopyBuilder
         foreach ($exam->getItems() as $item) {
             $index = $item instanceof Question ? ++$questionIndex : 0;
             $current = \count($parts) - 1;
+            if ($item instanceof Appendix) {
+                // Imprimée à la fin de la copie, hors du mélange
+                continue;
+            }
             if ($item instanceof Section) {
                 // La section ouvre une nouvelle partie, dont elle reste le titre
                 $parts[] = [[[0, $item]]];

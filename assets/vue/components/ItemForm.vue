@@ -43,6 +43,28 @@
             <button class="btn btn--sm" type="button" style="margin-bottom: 16px" @click="addGroupQuestion">+ Question rattachée à ce texte</button>
         </template>
 
+        <!-- Annexe -->
+        <template v-else-if="item.k === 'ann'">
+            <h2 style="margin-bottom: 14px">Annexe {{ letters[item.id] }}</h2>
+            <p class="hint" style="margin-top: -6px">Imprimée à la fin de chaque copie, sur une page à part, après les questions. Les annexes sont lettrées A, B, C… dans l'ordre du sujet.</p>
+            <div class="field">
+                <label for="item-appendix-title">Titre (facultatif)</label>
+                <input id="item-appendix-title" v-model="item.t" type="text" @input="editor.touch()">
+            </div>
+            <div class="field">
+                <label for="item-appendix-key">Clé de renvoi</label>
+                <input id="item-appendix-key" :value="item.id" type="text" class="code" spellcheck="false" autocomplete="off" aria-describedby="item-appendix-key-hint" @change="renameKey">
+                <p id="item-appendix-key-hint" class="hint">Dans une question, <code>[annexe:{{ item.id }}]</code> s'imprime « annexe {{ letters[item.id] }} ». Minuscules, chiffres et tirets ; si vous la changez, les renvois suivent.</p>
+            </div>
+            <div class="field">
+                <label for="item-appendix-text">Contenu</label>
+                <textarea id="item-appendix-text" v-model="item.x" style="min-height: 160px" aria-describedby="item-appendix-hint" @input="editor.touch()"></textarea>
+                <p id="item-appendix-hint" class="hint">Document, tableau, programme, extrait de code entre deux lignes <code>```</code>, formules entre $…$.</p>
+                <p v-for="problem in imageProblems([item.t, item.x], images.names)" :key="problem" class="field-error">{{ capitalize(problem) }}.</p>
+            </div>
+            <ImageInsert :targets="groupTargets" />
+        </template>
+
         <!-- Question -->
         <template v-else>
             <h2 style="margin-bottom: 14px">Question {{ questionNumber(editor.state.items, editor.state.selected) }}</h2>
@@ -59,7 +81,7 @@
                 <label for="item-statement">Énoncé</label>
                 <textarea id="item-statement" v-model="item.e" aria-describedby="item-statement-hint" @input="editor.touch()"></textarea>
                 <p id="item-statement-hint" class="hint">Formules entre $…$, par exemple $x^2$. Code dans la phrase entre accents graves, <code>`x = 1`</code> ; bloc de code entre deux lignes <code>```</code>, la première peut donner le langage : <code>```python</code>.</p>
-                <p v-for="problem in imageProblems(itemTexts(item), images.names)" :key="problem" class="field-error">{{ capitalize(problem) }}.</p>
+                <p v-for="problem in [...imageProblems(itemTexts(item), images.names), ...referenceProblems(itemTexts(item), letters)]" :key="problem" class="field-error">{{ capitalize(problem) }}.</p>
             </div>
 
             <div class="row" style="align-items: flex-start; gap: 16px">
@@ -114,6 +136,19 @@
 
             <ImageInsert :key="`image-${editor.state.selected}`" :targets="questionTargets" />
 
+            <div v-if="appendixChoices.length" class="panel appendix-ref">
+                <div class="field">
+                    <label for="item-appendix-ref">Renvoyer à une annexe</label>
+                    <div class="row">
+                        <select id="item-appendix-ref" v-model="refKey" aria-describedby="item-appendix-ref-hint">
+                            <option v-for="choice in appendixChoices" :key="choice.id" :value="choice.id">{{ choice.label }}</option>
+                        </select>
+                        <button class="btn btn--sm" type="button" @click="insertRef">Ajouter « voir annexe » à l'énoncé</button>
+                    </div>
+                    <p id="item-appendix-ref-hint" class="hint">Ajoute <code>(voir [annexe:clé])</code> en fin d'énoncé, imprimé « (voir annexe A) ». Vous pouvez aussi l'écrire où vous voulez dans le texte.</p>
+                </div>
+            </div>
+
             <ScoringDetails :key="editor.state.selected" :item="item" :section="sectionOf(editor.state.items, editor.state.selected)" />
         </template>
 
@@ -129,10 +164,10 @@
 </template>
 
 <script setup>
-import { computed, inject, nextTick, ref } from 'vue';
+import { computed, inject, nextTick, ref, watchEffect } from 'vue';
 import { EDITOR_KEY } from '../lib/editorStore.js';
 import { appendTo } from '../lib/images.js';
-import { LETTERS, frNumber, gradingSteps, groupOf, imageProblems, itemTexts, questionNumber } from '../lib/subject.js';
+import { LETTERS, appendixLetters, frNumber, gradingSteps, groupOf, imageProblems, itemTexts, questionNumber, referenceProblems } from '../lib/subject.js';
 import { sectionOf } from '../lib/scoring.js';
 import ImageInsert from './ImageInsert.vue';
 import ScoringDetails from './ScoringDetails.vue';
@@ -164,6 +199,22 @@ const questionTargets = computed(() => {
         ...(x.ty === 'o' ? [] : x.a.map((answer, j) => ({ label: `Réponse ${LETTERS[j]}`, insert: insertInto((m) => { answer.t = appendTo(answer.t, m, false); }) }))),
     ];
 });
+const letters = computed(() => appendixLetters(editor.state.items));
+const appendixChoices = computed(() => editor.state.items.filter((x) => x.k === 'ann').map((x) => ({ id: x.id, label: `Annexe ${letters.value[x.id]}${x.t ? ` · ${x.t}` : ''}` })));
+const refKey = ref('');
+watchEffect(() => {
+    if (!appendixChoices.value.some((c) => c.id === refKey.value)) refKey.value = appendixChoices.value[0]?.id ?? '';
+});
+const insertRef = () => {
+    const key = appendixChoices.value.some((c) => c.id === refKey.value) ? refKey.value : appendixChoices.value[0]?.id;
+    if (!key) return;
+    item.value.e = appendTo(item.value.e, `(voir [annexe:${key}])`, false);
+    editor.touch();
+    editor.announce(`Renvoi à l'annexe ${letters.value[key]} ajouté à l'énoncé`);
+};
+const renameKey = (event) => {
+    event.target.value = editor.renameAppendix(item.value, event.target.value);
+};
 const groupTargets = computed(() => [{ label: 'Texte', insert: (m) => { item.value.x = appendTo(item.value.x, m); editor.touch(); } }]);
 
 const form = ref(null);

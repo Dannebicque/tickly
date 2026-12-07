@@ -46,6 +46,13 @@
                     </twig:Alert>
                 {% endif %}
 
+                {% if appendixProblems is not empty %}
+                    <twig:Alert>
+                        <p>Les copies ne peuvent pas être générées tant qu'un renvoi vise une annexe absente. <a href="{{ path('app_exam_questions', {slug: exam.slug}) }}">Corriger le sujet</a></p>
+                        <ul>{% for problem in appendixProblems %}<li>{{ problem }}</li>{% endfor %}</ul>
+                    </twig:Alert>
+                {% endif %}
+
                 <h2 id="generer-titre" style="margin-bottom: 12px">{{ copiesReady ? 'Générer à nouveau' : 'Générer les copies' }}</h2>
                 {{ include('form/_error_summary.html.twig') }}
                 {% if not copiesReady %}

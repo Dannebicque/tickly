@@ -68,9 +68,15 @@ final class LatexToTypst
     /** @var list<string> */
     private array $unknown = [];
 
+    /** @param array<string, string> $appendixLetters lettre de chaque annexe, par clé (App\Exam\Appendices::letters) */
+    public function __construct(private readonly array $appendixLetters = [])
+    {
+    }
+
     /**
      * Découpe un texte en morceaux de texte simple, de formules converties, de code et d'images
-     * (App\Exam\RichText). Une image est cherchée dans images/, à côté du gabarit (ExamImages::typstFiles).
+     * (App\Exam\RichText). Une image est cherchée dans images/, à côté du gabarit (ExamImages::typstFiles) ;
+     * un renvoi à une annexe devient « annexe A ».
      *
      * @return list<array{t: string}|array{m: string}|array{c: string, lang: string, b: bool}|array{i: string, alt: string}>
      */
@@ -82,6 +88,8 @@ final class LatexToTypst
                 array_push($segments, ...$this->mathSegments($token['t']));
             } elseif (isset($token['img'])) {
                 $segments[] = ['i' => 'images/'.$token['img'], 'alt' => $token['alt']];
+            } elseif (isset($token['ref'])) {
+                $segments[] = ['t' => 'annexe '.($this->appendixLetters[$token['ref']] ?? '?')];
             } else {
                 $segments[] = $token;
             }

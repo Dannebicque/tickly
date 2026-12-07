@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Print;
 
 use App\Entity\Exam;
+use App\Exam\Appendices;
 use App\Exam\QuestionType;
 use App\Grading\ExamScoring;
 use App\Twig\FormatExtension;
@@ -26,7 +27,7 @@ final readonly class AnswerKeyBuilder
     /** @return array{exam: array<string, mixed>, questions: list<array<string, mixed>>, copies: list<array{no: string, cells: list<string>, subject: list<int>}>, unknownCommands: list<string>} */
     public function build(Exam $exam): array
     {
-        $converter = new LatexToTypst();
+        $converter = new LatexToTypst(Appendices::letters($exam));
         $questions = [];
         $scoring = new ExamScoring($exam);
         foreach ($exam->getQuestions() as $i => $question) {

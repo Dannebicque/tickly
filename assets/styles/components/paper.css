@@ -82,3 +82,8 @@
 .paper .paper-img { display: block; max-width: 100%; max-height: 13em; height: auto; margin: 6px 0; }
 .paper .paper-img--inline { display: inline-block; max-height: 5em; margin: 0; vertical-align: middle; }
 .paper .paper-img-missing { font-style: italic; color: var(--paper-ink); }
+
+/* Annexes : après les questions, sur une page à part */
+.paper__pagebreak { margin: 16px -4px 4px; border-top: 1px dashed #999; padding-top: 2px; font: 600 10px var(--font-sans); color: #555; text-align: center; }
+.paper__appendix { padding: 6px 8px; margin: 0 -8px 8px; border-radius: 4px; }
+.paper__appendix-head { font: 700 13px var(--font-sans); margin-bottom: 4px; }

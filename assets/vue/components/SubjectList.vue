@@ -27,6 +27,17 @@
                     <span class="subject-item__meta">{{ groupMeta(i) }}</span>
                 </button>
                 <button
+                    v-else-if="item.k === 'ann'"
+                    type="button"
+                    class="subject-item subject-item--appendix"
+                    :aria-current="String(i === editor.state.selected)"
+                    @click="$emit('pick', i)"
+                >
+                    <span class="subject-item__num"><span class="sr-only">Annexe </span>{{ letters[item.id] }}</span>
+                    <span class="subject-item__text">{{ item.t || 'Annexe sans titre' }}</span>
+                    <span class="subject-item__meta">Annexe · fin de la copie · [annexe:{{ item.id }}]</span>
+                </button>
+                <button
                     v-else
                     type="button"
                     class="subject-item"
@@ -43,6 +54,7 @@
             <button class="btn" type="button" @click="$emit('add', 'question')">+ Question</button>
             <button class="btn" type="button" @click="$emit('add', 'group')">+ Texte commun</button>
             <button class="btn" type="button" @click="$emit('add', 'section')">+ Section</button>
+            <button class="btn" type="button" @click="$emit('add', 'appendix')">+ Annexe</button>
         </div>
     </div>
 </template>
@@ -51,13 +63,14 @@
 import { computed, inject } from 'vue';
 import { richSummaryHtml } from '../lib/richText.js';
 import { EDITOR_KEY } from '../lib/editorStore.js';
-import { TYPE_LABELS, groupRange, pointsLabel, questionNumber, questions, totalPoints } from '../lib/subject.js';
+import { TYPE_LABELS, appendixLetters, groupRange, pointsLabel, questionNumber, questions, totalPoints } from '../lib/subject.js';
 
 defineEmits(['pick', 'add']);
 
 const editor = inject(EDITOR_KEY);
 const questionCount = computed(() => questions(editor.state.items).length);
 const total = computed(() => totalPoints(editor.state.items));
+const letters = computed(() => appendixLetters(editor.state.items));
 
 const groupMeta = (i) => {
     const [first, last] = groupRange(editor.state.items, i);

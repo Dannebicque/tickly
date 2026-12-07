@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Exam;
 
+use App\Entity\Appendix;
 use App\Entity\Exam;
 use App\Entity\Question;
 use App\Entity\Section;
@@ -150,6 +151,8 @@ final readonly class ExamImages
                 $texts[] = $item->getTitle();
             } elseif ($item instanceof SharedText) {
                 array_push($texts, $item->getHeading(), $item->getBody());
+            } elseif ($item instanceof Appendix) {
+                array_push($texts, $item->getTitle(), $item->getBody());
             } elseif ($item instanceof Question) {
                 $texts[] = $item->getStatement();
                 foreach ($item->getAnswers() as $answer) {

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Format;
 
+use App\Entity\Appendix;
 use App\Entity\Exam;
 use App\Entity\Question;
 use App\Entity\Section;
 use App\Entity\SharedText;
+use App\Exam\Appendices;
 use App\Exam\QuestionType;
 use App\Exam\RichText;
 use App\Grading\ExamScoring;
@@ -36,12 +38,13 @@ final class AmcTxtExporter
             '',
         ];
         $inGroup = false;
+        $letters = Appendices::letters($exam);
         foreach ($exam->getItems() as $item) {
             if ($item instanceof Section) {
                 if ($inGroup) {
                     $out[] = '*)';
                 }
-                $out[] = '*( '.self::text($item->getTitle());
+                $out[] = '*( '.self::text($item->getTitle(), $letters);
                 $out[] = '';
                 $inGroup = true;
             } elseif ($item instanceof SharedText) {
@@ -51,7 +54,14 @@ final class AmcTxtExporter
                 }
                 $out[] = '';
             } elseif ($item instanceof Question) {
-                array_push($out, ...$this->question($item, $scoring), ...['']);
+                array_push($out, ...$this->question($item, $scoring, $letters), ...['']);
+            } elseif ($item instanceof Appendix) {
+                // AMC-TXT n'a pas d'annexe : gardée en commentaire, comme un texte commun
+                $out[] = \sprintf('# Annexe %s : %s', $letters[$item->getKey()] ?? '?', self::line($item->getTitle()));
+                foreach (preg_split('/\R/u', $item->getBody()) ?: [] as $line) {
+                    $out[] = '# '.$line;
+                }
+                $out[] = '';
             }
         }
         if ($inGroup) {
@@ -61,10 +71,14 @@ final class AmcTxtExporter
         return rtrim(implode("\n", $out))."\n";
     }
 
-    /** @return list<string> */
-    private function question(Question $question, ExamScoring $scoring): array
+    /**
+     * @param array<string, string> $letters lettre de chaque annexe, par clé
+     *
+     * @return list<string>
+     */
+    private function question(Question $question, ExamScoring $scoring, array $letters): array
     {
-        $statement = self::text($question->getStatement());
+        $statement = self::text($question->getStatement(), $letters);
         if (QuestionType::Open === $question->getType()) {
             $lines = [\sprintf('*<lines=%d> %s', $question->getLines() ?? 5, $statement)];
             $steps = [];
@@ -99,7 +113,7 @@ final class AmcTxtExporter
                     $skipped[] = 'barème de réponse illisible ('.$e->getMessage().')';
                 }
             }
-            $answers[] = ($answer->isCorrect() ? '+' : '-').('' !== $own ? '{'.$own.'}' : '').' '.self::text($answer->getText());
+            $answers[] = ($answer->isCorrect() ? '+' : '-').('' !== $own ? '{'.$own.'}' : '').' '.self::text($answer->getText(), $letters);
         }
         $lines = array_map(static fn (string $s): string => '# Barème non exporté : '.self::line($s), $skipped);
         $lines[] = ($single ? '*' : '**').('' !== $strategy ? '{'.$strategy.'}' : '').' '.$statement;
@@ -111,13 +125,18 @@ final class AmcTxtExporter
      * Texte sur une ligne, formules $…$ écrites [[…]] et code écrit [|…|] comme dans AMC-TXT.
      * Un bloc de code y perd ses sauts de ligne : chaque ligne devient un [|…|].
      * Une image est remplacée par sa description : le fichier ne part pas avec le texte.
+     * Un renvoi à une annexe devient « annexe A ».
+     *
+     * @param array<string, string> $letters lettre de chaque annexe, par clé
      */
-    private static function text(string $text): string
+    private static function text(string $text, array $letters = []): string
     {
         $out = '';
         foreach (RichText::tokens($text) as $token) {
             if (isset($token['t'])) {
                 $out .= preg_replace(['/\s*\R\s*/u', '/\$(.+?)\$/u'], [' ', '[[$1]]'], $token['t']);
+            } elseif (isset($token['ref'])) {
+                $out .= 'annexe '.($letters[$token['ref']] ?? '?');
             } elseif (isset($token['img'])) {
                 // Le fichier n'accompagne pas le texte : on garde la description
                 $out .= '(image : '.self::line($token['alt']).')';

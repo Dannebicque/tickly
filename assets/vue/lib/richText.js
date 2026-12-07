@@ -6,18 +6,19 @@
  *   ```
  *   `x = 1`          code dans la phrase
  *   ![description](0123456789abcdef.png)   image envoyée avec l'épreuve, texte alternatif obligatoire
+ *   [annexe:programme]                     renvoi à une annexe, affiché « annexe A »
  *
  * Le reste est du texte avec ses formules $…$ (KaTeX). Le code n'est jamais lu comme une formule.
  */
 import { escapeHtml, mathToHtml } from './math.js';
 
 const IMAGE_NAME = '[a-f0-9]{16}\\.(?:png|jpg)';
-const PATTERN = new RegExp(`\`\`\`([A-Za-z0-9+#._-]*)[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n?[ \\t]*\`\`\`|\`([^\`\\n]+)\`|!\\[([^\\]\\n]*)\\]\\((${IMAGE_NAME})\\)`, 'g');
+const PATTERN = new RegExp(`\`\`\`([A-Za-z0-9+#._-]*)[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n?[ \\t]*\`\`\`|\`([^\`\\n]+)\`|!\\[([^\\]\\n]*)\\]\\((${IMAGE_NAME})\\)|\\[annexe:([a-z0-9][a-z0-9-]{0,39})\\]`, 'g');
 
 /** Nom d'image tel que l'attribue le serveur (empreinte du contenu). */
 export const isImageName = (name) => new RegExp(`^${IMAGE_NAME}$`).test(String(name));
 
-/** @returns {Array<{t: string}|{c: string, lang: string, b: boolean}|{img: string, alt: string}>} */
+/** @returns {Array<{t: string}|{c: string, lang: string, b: boolean}|{img: string, alt: string}|{ref: string}>} */
 export function richTokens(text) {
     const source = String(text ?? '');
     const tokens = [];
@@ -35,7 +36,8 @@ export function richTokens(text) {
         pushText(before);
         if (block) tokens.push({ c: m[2], lang: (m[1] || '').toLowerCase(), b: true });
         else if (m[3] !== undefined) tokens.push({ c: m[3], lang: '', b: false });
-        else tokens.push({ img: m[5], alt: m[4] });
+        else if (m[5] !== undefined) tokens.push({ img: m[5], alt: m[4] });
+        else tokens.push({ ref: m[6] });
         offset = m.index + m[0].length;
         afterBlock = block;
     }
@@ -48,10 +50,12 @@ export function richTokens(text) {
 /**
  * Texte du sujet → HTML sûr : texte échappé, formules KaTeX, code en chasse fixe, images.
  * imageUrl(nom) donne l'adresse d'une image ; sans elle, l'image est remplacée par sa description.
+ * letters : lettre de chaque annexe, par clé (appendixLetters de subject.js).
  */
-export function richToHtml(text, { imageUrl = null, inline = false } = {}) {
+export function richToHtml(text, { imageUrl = null, inline = false, letters = {} } = {}) {
     return richTokens(text).map((token) => {
         if (token.t !== undefined) return mathToHtml(token.t);
+        if (token.ref !== undefined) return `annexe ${escapeHtml(letters[token.ref] ?? '?')}`;
         if (token.img !== undefined) {
             const alt = escapeHtml(token.alt);
             if (!imageUrl) return `<span class="paper-img-missing">[image : ${alt}]</span>`;
@@ -68,6 +72,7 @@ export function richSummaryHtml(text) {
     return richTokens(text).map((token) => {
         if (token.t !== undefined) return mathToHtml(token.t.replace(/\s*\n\s*/g, ' '));
         if (token.img !== undefined) return ` [image : ${escapeHtml(token.alt)}] `;
+        if (token.ref !== undefined) return `[annexe ${escapeHtml(token.ref)}]`;
         if (token.b) return ` [code${token.lang ? ` ${escapeHtml(token.lang)}` : ''}] `;
         return `<code>${escapeHtml(token.c)}</code>`;
     }).join('').trim();

@@ -120,3 +120,32 @@ test('le contrôle du sujet signale une image sans description ou inconnue', asy
         'Question 1 : image « B » introuvable',
     ]);
 });
+
+test('les annexes passent par le format texte, et les renvois suivent leur clé', async () => {
+    const { appendixLetters, issues } = await import('./subject.js');
+    const { createEditorStore } = await import('./editorStore.js');
+    const { richToHtml } = await import('./richText.js');
+    const items = [
+        { k: 'q', ty: 'u', p: 1, g: false, e: 'D’après [annexe:programme], que dit [annexe:carte] ?', a: [{ t: 'a', ok: true }, { t: 'b', ok: false }] },
+        { k: 'ann', id: 'programme', t: 'Programme officiel', x: 'Ligne 1\n```\ncode\n```' },
+        { k: 'ann', id: 'carte', t: '', x: '' },
+    ];
+    const text = toText(items);
+    assert.match(text, /^=== Programme officiel \{programme\}\nLigne 1\n```/m);
+    const back = parseText(text);
+    assert.equal(back[0].e, items[0].e);
+    assert.deepEqual(back.slice(1), items.slice(1));
+    assert.equal(parseText('=== Cartes du monde')[0].id, 'cartes-du-monde');
+
+    const letters = appendixLetters(items);
+    assert.deepEqual(letters, { programme: 'A', carte: 'B' });
+    assert.equal(richToHtml('Voir [annexe:carte] et [annexe:x]', { letters }), 'Voir annexe B et annexe ?');
+    assert.deepEqual(issues([...items, { k: 'q', ty: 'o', p: 1, e: '[annexe:x]', a: [] }]), ['Question 2 : renvoi à l’annexe « x », qui n’existe pas'.replace(/’/g, "'")]);
+
+    const editor = createEditorStore(items);
+    editor.renameAppendix(editor.state.items[1], 'Le Programme');
+    assert.equal(editor.state.items[1].id, 'le-programme');
+    assert.equal(editor.state.items[0].e, 'D’après [annexe:le-programme], que dit [annexe:carte] ?');
+    editor.renameAppendix(editor.state.items[2], 'le-programme');
+    assert.equal(editor.state.items[2].id, 'le-programme-2');
+});
