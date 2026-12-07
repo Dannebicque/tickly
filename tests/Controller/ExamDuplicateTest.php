@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Tests\Controller;
 
 use App\Entity\Exam;
+use App\Entity\User;
 use App\Exam\ExamStep;
 use App\Exam\SubjectMapper;
 use App\Repository\ExamRepository;
 use App\Tests\Support\LoggedInClientTrait;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
@@ -21,11 +23,11 @@ final class ExamDuplicateTest extends WebTestCase
     public function testDuplicateKeepsTheSubjectButNotTheCorrection(): void
     {
         $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
-        $repository = static::getContainer()->get(ExamRepository::class);
-        $source = $repository->findOneByOwnerAndSlug($teacher, 'derivation') ?? throw new \LogicException('Épreuve introuvable.');
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $source = $this->exam($teacher, 'derivation');
         $source->getScoring()->singleWrongPenalty = 0.5;
         $source->getSettings()->idDigits = 6;
-        $repository->getEntityManager()->flush();
+        $entityManager->flush();
 
         $client->request('GET', '/epreuves/derivation/modifier');
         $client->submitForm('Dupliquer l\'épreuve');
@@ -34,9 +36,9 @@ final class ExamDuplicateTest extends WebTestCase
         $client->followRedirect();
         self::assertSelectorTextContains('[role="status"]', 'Épreuve dupliquée');
 
-        $repository->getEntityManager()->clear();
-        $source = $repository->findOneByOwnerAndSlug($teacher, 'derivation') ?? throw new \LogicException('Épreuve introuvable.');
-        $copy = $repository->findOneByOwnerAndSlug($teacher, $copySlug) ?? throw new \LogicException('Copie introuvable.');
+        $entityManager->clear();
+        $source = $this->exam($teacher, 'derivation');
+        $copy = $this->exam($teacher, $copySlug);
 
         self::assertSame($source->getTitle().' (copie)', $copy->getTitle());
         $mapper = new SubjectMapper();
@@ -53,9 +55,9 @@ final class ExamDuplicateTest extends WebTestCase
 
         // Indépendante : modifier la copie ne touche pas l'original
         $copy->getScoring()->singleWrongPenalty = 1.0;
-        $repository->getEntityManager()->flush();
-        $repository->getEntityManager()->clear();
-        self::assertSame(0.5, ($repository->findOneByOwnerAndSlug($teacher, 'derivation') ?? throw new \LogicException())->getScoring()->singleWrongPenalty);
+        $entityManager->flush();
+        $entityManager->clear();
+        self::assertSame(0.5, $this->exam($teacher, 'derivation')->getScoring()->singleWrongPenalty);
     }
 
     public function testInvalidTokenDuplicatesNothing(): void
@@ -73,12 +75,20 @@ final class ExamDuplicateTest extends WebTestCase
         $client = self::createLoggedInClient();
         $other = self::createTeacher();
         $exam = (new Exam($other, 'Secret'))->setSlug('secret');
-        $repository = static::getContainer()->get(ExamRepository::class);
-        $repository->getEntityManager()->persist($exam);
-        $repository->getEntityManager()->flush();
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->persist($exam);
+        $entityManager->flush();
 
         $client->request('POST', '/epreuves/secret/dupliquer', ['_token' => 'faux']);
         self::assertResponseStatusCodeSame(404);
+    }
+
+    private function exam(User $teacher, string $slug): Exam
+    {
+        $exam = static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($teacher, $slug);
+        self::assertNotNull($exam, $slug);
+
+        return $exam;
     }
 
     private function slugFromRedirect(?string $location): string
