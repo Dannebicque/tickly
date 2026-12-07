@@ -47,6 +47,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
+    /** Adresse confirmée par le lien envoyé à l'inscription. */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $emailVerifiedAt = null;
+
     /** Empreinte SHA-256 du lien de nouveau mot de passe envoyé par e-mail (jamais le lien lui-même). */
     #[ORM\Column(length: 64, nullable: true)]
     private ?string $passwordResetHash = null;
@@ -124,6 +128,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    public function isEmailVerified(): bool
+    {
+        return null !== $this->emailVerifiedAt;
+    }
+
+    public function markEmailVerified(\DateTimeImmutable $at = new \DateTimeImmutable()): void
+    {
+        $this->emailVerifiedAt ??= $at;
     }
 
     public function getPasswordResetExpiresAt(): ?\DateTimeImmutable

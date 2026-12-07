@@ -49,7 +49,9 @@ User ─1─n─ StudentList ─1─n─ Student (numéro à 8 chiffres facultat
 
 Connexion par adresse e-mail et mot de passe (`form_login`, 12 caractères minimum, 5 essais par minute, « Rester connecté » 30 jours en option). Tout l'espace enseignant (`/epreuves`, `/eleves`, `/compte`) demande un compte ; connexion, inscription, mot de passe oublié et design system sont publics.
 
-**Mot de passe oublié** (`App\Account\PasswordReset`) : lien à usage unique valable 1 heure, envoyé par e-mail ; seule son empreinte SHA-256 est enregistrée (`User::passwordResetHash`). La réponse à l'écran est la même que l'adresse ait un compte ou non, et une nouvelle demande n'est prise en compte qu'après 2 minutes. Le lien ouvert passe en session puis disparaît de l'adresse (historique, Referer). Changer le mot de passe, par ce lien ou depuis `/compte` (mot de passe actuel demandé), déconnecte les autres appareils : la session et « Rester connecté » dépendent de l'empreinte du mot de passe. À venir : vérification de l'adresse.
+**Mot de passe oublié** (`App\Account\PasswordReset`) : lien à usage unique valable 1 heure, envoyé par e-mail ; seule son empreinte SHA-256 est enregistrée (`User::passwordResetHash`). La réponse à l'écran est la même que l'adresse ait un compte ou non, et une nouvelle demande n'est prise en compte qu'après 2 minutes. Le lien ouvert passe en session puis disparaît de l'adresse (historique, Referer). Changer le mot de passe, par ce lien ou depuis `/compte` (mot de passe actuel demandé), déconnecte les autres appareils : la session et « Rester connecté » dépendent de l'empreinte du mot de passe. 
+
+**Confirmation de l'adresse** (`App\Account\EmailVerification`) : à l'inscription, un lien signé (`UriSigner`, 7 jours) porte le compte et l'empreinte de l'adresse, sans rien enregistrer ; `User::emailVerifiedAt` est renseigné à l'ouverture, connecté ou non. Un rappel avec « Renvoyer le lien » (un envoi toutes les 2 minutes) s'affiche sur l'accueil et le compte. Le cœur ne bloque rien sans confirmation ; l'offre hébergée pourra l'exiger. Les comptes existants et ceux créés par `app:compte:creer` sont tenus pour confirmés.
 
 ## Enregistrement du sujet
 
