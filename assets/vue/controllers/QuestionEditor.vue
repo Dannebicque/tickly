@@ -42,7 +42,7 @@
                     <p id="source-text-hint" class="hint">
                         <code>## Titre</code> ouvre une section. <code>&gt;&gt;&gt; Titre</code> ouvre un texte commun, suivi du texte puis de ses questions, fermé par <code>&lt;&lt;&lt;</code>.
                         <code># Énoncé {2 pts}</code> ouvre une question, <code>+</code> bonne réponse, <code>-</code> mauvaise.
-                        Entre accolades : <code>multiple</code>, ou <code>rédigée, 6 lignes</code> pour une réponse écrite. Formules entre <code>$…$</code>.
+                        Entre accolades : <code>multiple</code>, ou <code>rédigée, 6 lignes</code> pour une réponse écrite. Formules entre <code>$…$</code>, code entre accents graves ou entre deux lignes <code>```</code>.
                     </p>
                     <div class="note" role="status">
                         <template v-if="textStatus">{{ textStatus }}</template>

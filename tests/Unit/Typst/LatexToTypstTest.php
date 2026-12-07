@@ -51,4 +51,20 @@ final class LatexToTypstTest extends TestCase
     {
         self::assertSame([['t' => 'Coût : 5$ environ']], (new LatexToTypst())->segments('Coût : 5$ environ'));
     }
+
+    public function testCodeIsNeverReadAsMath(): void
+    {
+        self::assertSame(
+            [
+                ['t' => 'Avec '],
+                ['c' => 'a = "$x$"', 'lang' => '', 'b' => false],
+                ['t' => ' et '],
+                ['m' => 'x'],
+                ['t' => ' :'],
+                ['c' => "print('$')\n    pass", 'lang' => 'python', 'b' => true],
+                ['t' => 'Fin.'],
+            ],
+            (new LatexToTypst())->segments("Avec `a = \"\$x\$\"` et \$x\$ :\n```Python\nprint('\$')\n    pass\n```\nFin."),
+        );
+    }
 }

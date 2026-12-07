@@ -9,6 +9,7 @@ use App\Entity\Question;
 use App\Entity\Section;
 use App\Entity\SharedText;
 use App\Exam\QuestionType;
+use App\Exam\RichText;
 use App\Grading\ExamScoring;
 use App\Grading\Rules\QuestionScorer;
 use App\Grading\Rules\RuleException;
@@ -106,10 +107,25 @@ final class AmcTxtExporter
         return [...$lines, ...$answers];
     }
 
-    /** Texte sur une ligne, formules $…$ écrites [[…]] comme dans AMC-TXT. */
+    /**
+     * Texte sur une ligne, formules $…$ écrites [[…]] et code écrit [|…|] comme dans AMC-TXT.
+     * Un bloc de code y perd ses sauts de ligne : chaque ligne devient un [|…|].
+     */
     private static function text(string $text): string
     {
-        return (string) preg_replace('/\$(.+?)\$/u', '[[$1]]', self::line($text));
+        $out = '';
+        foreach (RichText::tokens($text) as $token) {
+            if (isset($token['t'])) {
+                $out .= preg_replace(['/\s*\R\s*/u', '/\$(.+?)\$/u'], [' ', '[[$1]]'], $token['t']);
+            } elseif ($token['b']) {
+                $lines = array_filter(array_map('trim', preg_split('/\R/u', $token['c']) ?: []), static fn (string $l): bool => '' !== $l);
+                $out = rtrim($out).' '.implode(' ', array_map(static fn (string $l): string => '[|'.$l.'|]', $lines)).' ';
+            } else {
+                $out .= '[|'.$token['c'].'|]';
+            }
+        }
+
+        return trim($out);
     }
 
     private static function line(string $text): string

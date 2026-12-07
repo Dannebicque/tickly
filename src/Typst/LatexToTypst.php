@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Typst;
 
+use App\Exam\RichText;
+
 /**
  * Convertit les formules LaTeX des énoncés ($…$, comme dans l'éditeur et KaTeX)
  * en mathématiques Typst, pour la copie imprimée.
@@ -67,11 +69,30 @@ final class LatexToTypst
     private array $unknown = [];
 
     /**
-     * Découpe un texte en morceaux de texte simple et de formules converties.
+     * Découpe un texte en morceaux de texte simple, de formules converties et de code (App\Exam\RichText).
+     *
+     * @return list<array{t: string}|array{m: string}|array{c: string, lang: string, b: bool}>
+     */
+    public function segments(string $text): array
+    {
+        $segments = [];
+        foreach (RichText::tokens($text) as $token) {
+            if (isset($token['t'])) {
+                array_push($segments, ...$this->mathSegments($token['t']));
+            } else {
+                $segments[] = $token;
+            }
+        }
+
+        return $segments;
+    }
+
+    /**
+     * Texte simple et formules $…$.
      *
      * @return list<array{t: string}|array{m: string}>
      */
-    public function segments(string $text): array
+    private function mathSegments(string $text): array
     {
         $segments = [];
         $plain = '';
