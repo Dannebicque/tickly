@@ -1,0 +1,108 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Aide{% endblock %}
+
+{% block body %}
+    <twig:PageHead title="Aide" lead="Une épreuve suit toujours la même ligne de 7 étapes, de l'écriture du sujet aux notes. Vous pouvez revenir à une étape à tout moment." />
+
+    <div class="help">
+        <nav class="help__toc panel" aria-labelledby="sommaire-titre">
+            <h2 id="sommaire-titre">Sommaire</h2>
+            <ul>
+                <li><a href="#demarrer">Démarrer</a></li>
+                {% for step in steps %}
+                    <li><a href="#etape-{{ step.value }}">{{ step.number }}. {{ step.label }}</a></li>
+                {% endfor %}
+                <li><a href="#depot-accueil">Déposer des scans depuis l'accueil</a></li>
+                <li><a href="#eleves">Listes d'élèves</a></li>
+                <li><a href="#donnees">Vos données</a></li>
+            </ul>
+        </nav>
+
+        <div class="help__body prose">
+            <section id="demarrer" aria-labelledby="demarrer-titre">
+                <h2 id="demarrer-titre">Démarrer</h2>
+                <ol>
+                    <li>Créez une épreuve : son titre, sa date, et si vous voulez la liste d'élèves de la classe.</li>
+                    <li>Écrivez les questions, réglez la mise en page et le barème, puis générez les copies.</li>
+                    <li>Après l'épreuve, scannez les copies et déposez le fichier. Tickly lit les cases et vous montre seulement ce qui est douteux.</li>
+                    <li>Vérifiez, rattachez chaque copie à son élève, et récupérez les notes.</li>
+                </ol>
+                <p>Pour réutiliser une épreuve avec une autre classe ou l'an prochain : ouvrez « Modifier », puis « Dupliquer l'épreuve ».</p>
+            </section>
+
+            <section id="etape-questions" aria-labelledby="etape-questions-titre">
+                <h2 id="etape-questions-titre">1. Questions</h2>
+                <p>Trois façons d'écrire le sujet, qui donnent le même résultat :</p>
+                <ul>
+                    <li><b>Formulaire guidé</b> : une question à la fois, avec l'aperçu de la copie.</li>
+                    <li><b>Texte</b> : rapide à taper ou à coller. <code>#</code> ouvre une question, <code>+</code> une bonne réponse, <code>-</code> une mauvaise.</li>
+                    <li><b>LaTeX</b> : pour reprendre des sujets d'Auto Multiple Choice.</li>
+                </ul>
+                <p>Trois types de question : une seule réponse, plusieurs réponses possibles, ou réponse rédigée (notée à la main sur la copie, dans une zone réservée à l'enseignant). Les formules s'écrivent entre <code>$…$</code>. Vous pouvez aussi importer un sujet au format AMC-TXT ou GIFT (Moodle).</p>
+                <p>Tout est enregistré au fur et à mesure.</p>
+            </section>
+
+            <section id="etape-mise-en-page" aria-labelledby="etape-mise-en-page-titre">
+                <h2 id="etape-mise-en-page-titre">2. Mise en page</h2>
+                <ul>
+                    <li><b>Mélange</b> : questions et réponses dans un ordre différent sur chaque copie, pour limiter la copie sur le voisin. Les parties et les textes communs restent d'un bloc.</li>
+                    <li><b>Feuille réponse</b> : séparée (sujet d'un côté, feuille à cases de l'autre) ou cases dans le sujet.</li>
+                    <li><b>Numéro d'élève</b> : de 4 à 12 chiffres, que l'élève coche en haut de sa copie.</li>
+                    <li><b>Barème</b> : pénalité pour une mauvaise réponse, règle des questions à plusieurs réponses, note sur 20 arrondie ou total des points.</li>
+                </ul>
+            </section>
+
+            <section id="etape-impression" aria-labelledby="etape-impression-titre">
+                <h2 id="etape-impression-titre">3. Impression</h2>
+                <p>Choisissez le nombre de copies, avec quelques copies de réserve, puis générez-les. Chaque copie porte son numéro et un QR code sur chaque page : l'ordre d'impression et d'agrafage n'a pas d'importance.</p>
+                <ul>
+                    <li>Imprimez à 100 %, sans « ajuster à la page ».</li>
+                    <li>Le <b>corrigé</b> donne les bonnes réponses du sujet et les lettres à cocher sur chaque copie.</li>
+                    <li>Après la génération, le sujet est figé. Si vous le modifiez, il faudra générer et imprimer à nouveau toutes les copies : ne mélangez jamais d'anciennes et de nouvelles copies.</li>
+                </ul>
+            </section>
+
+            <section id="etape-scans" aria-labelledby="etape-scans-titre">
+                <h2 id="etape-scans-titre">4. Scans</h2>
+                <p>Scannez les copies à 200 ou 300 ppp, en noir et blanc ou en niveaux de gris. Déposez un ou plusieurs PDF ou images : jusqu'à {{ maxFiles }} fichiers de {{ maxSize }} chacun. La lecture se fait en arrière-plan : vous pouvez quitter la page.</p>
+                <p>Une page un peu de travers, à l'envers ou en paysage est redressée. Un fichier mal lu peut être relu ou supprimé.</p>
+            </section>
+
+            <section id="etape-verification" aria-labelledby="etape-verification-titre">
+                <h2 id="etape-verification-titre">5. Vérification</h2>
+                <p>Tickly ne vous montre que les cases douteuses : une coche légère ou une case à moitié remplie. Pour chacune, vous voyez l'extrait de la copie et vous décidez : cochée ou non.</p>
+                <p>Consigne aux élèves : <b>noircir entièrement la case</b>. Une simple coche (✓) est toujours à vérifier.</p>
+            </section>
+
+            <section id="etape-identification" aria-labelledby="etape-identification-titre">
+                <h2 id="etape-identification-titre">6. Identification</h2>
+                <p>Chaque copie est rapprochée d'un élève de la liste grâce au numéro coché. Le nom écrit à la main s'affiche en extrait pour contrôler. Les cas à régler (numéro incomplet, deux copies pour un même élève) sont mis en avant ; vous choisissez l'élève à la main. Marquez les absents, puis validez.</p>
+            </section>
+
+            <section id="etape-notes" aria-labelledby="etape-notes-titre">
+                <h2 id="etape-notes-titre">7. Notes</h2>
+                <p>Les notes suivent le barème et se mettent à jour si vous le changez. Exportez-les en CSV pour votre tableur ou votre logiciel de vie scolaire.</p>
+                <p>Chaque <b>copie annotée</b> se télécharge en PDF : coche sur une bonne réponse, croix sur une erreur, cercle autour d'une bonne réponse oubliée, points dans la marge et note en bas de la première page. Toutes les copies annotées sont aussi disponibles en un seul PDF.</p>
+            </section>
+
+            <section id="depot-accueil" aria-labelledby="depot-accueil-titre">
+                <h2 id="depot-accueil-titre">Déposer des scans depuis l'accueil</h2>
+                <p>Un seul scan peut mélanger plusieurs épreuves : déposez-le depuis « Déposer des scans ». Chaque page rejoint son épreuve grâce à son QR code. Une page sans QR code lisible est mise de côté : vous indiquez l'épreuve, la copie et la page.</p>
+            </section>
+
+            <section id="eleves" aria-labelledby="eleves-titre">
+                <h2 id="eleves-titre">Listes d'élèves</h2>
+                <p>Importez un fichier CSV ou collez les cellules de votre tableur : numéro, nom et prénom. Les fichiers Excel ou LibreOffice s'enregistrent d'abord en CSV. Une liste se corrige ensuite à la main (élève parti, nouvel arrivant) et sert à plusieurs épreuves.</p>
+            </section>
+
+            <section id="donnees" aria-labelledby="donnees-titre">
+                <h2 id="donnees-titre">Vos données</h2>
+                <ul>
+                    <li>Les scans montrent l'écriture et le numéro des élèves : ils sont effacés {{ retentionMonths }} mois après leur dépôt, avec un e-mail {{ warningDays }} jours avant. Les réponses lues, l'identification et les notes restent.</li>
+                    <li>Vous pouvez supprimer une épreuve, une liste, ou votre compte et toutes ses données depuis « Compte ».</li>
+                </ul>
+            </section>
+        </div>
+    </div>
+{% endblock %}

@@ -1,0 +1,17 @@
+/* Aide en ligne : sommaire à gauche (collé en haut sur grand écran), texte à droite */
+.help { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.help__toc { position: sticky; top: 16px; }
+.help__toc ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.help__toc a { display: inline-block; padding: 6px 0; }
+.help__body { max-width: 72ch; }
+.help__body section { scroll-margin-top: 16px; padding-bottom: var(--space-5); border-bottom: 1px solid var(--color-line); margin-bottom: var(--space-5); }
+.help__body section:last-child { border-bottom: 0; }
+.help__body h2 { margin-bottom: 8px; }
+.help__body p, .help__body ul, .help__body ol { margin: 0 0 10px; line-height: 1.6; }
+.help__body ul, .help__body ol { padding-left: 22px; }
+.help__body code { font-family: var(--font-mono); background: var(--color-panel); padding: 1px 5px; border-radius: 4px; }
+
+@media (max-width: 860px) {
+  .help { grid-template-columns: 1fr; }
+  .help__toc { position: static; }
+}

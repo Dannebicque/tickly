@@ -35,6 +35,7 @@ final class PagesTest extends WebTestCase
         yield 'connexion' => ['/connexion'];
         yield 'inscription' => ['/inscription'];
         yield 'mot de passe oublié' => ['/mot-de-passe-oublie'];
+        yield 'aide' => ['/aide'];
 
         foreach (['derivation', 'r101', 'thermo', 'guerre-froide'] as $slug) {
             foreach (ExamStep::cases() as $step) {
@@ -46,7 +47,7 @@ final class PagesTest extends WebTestCase
     #[DataProvider('pages')]
     public function testPageIsAccessibleAtFirstGlance(string $url): void
     {
-        $client = \in_array($url, ['/connexion', '/inscription', '/mot-de-passe-oublie'], true) ? static::createClient() : self::createLoggedInClient(withDemo: true);
+        $client = \in_array($url, ['/connexion', '/inscription', '/mot-de-passe-oublie', '/aide'], true) ? static::createClient() : self::createLoggedInClient(withDemo: true);
         $crawler = $client->request('GET', $url);
 
         self::assertResponseIsSuccessful();
