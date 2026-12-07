@@ -51,8 +51,31 @@
                 {% if not copiesReady %}
                     <twig:Alert type="info"><p>Après la génération, le sujet est figé. Modifier une question ensuite demandera de générer et d'imprimer à nouveau.</p></twig:Alert>
                 {% endif %}
+                {% if regenerate %}
+                    <twig:Alert class="regenerate-warning">
+                        <p><b>Générer à nouveau remplace le PDF des copies et le corrigé.</b></p>
+                        <ul>
+                            <li>Sujet et mise en page inchangés : mêmes numéros, même mélange. Les copies déjà imprimées restent valables.</li>
+                            <li>Sujet ou mise en page modifiés : les copies déjà imprimées ne correspondent plus. Réimprimez toutes les copies et ne mélangez pas les anciennes avec les nouvelles.</li>
+                            {% if scanFileCount > 0 %}
+                                <li>{{ scanFileCount }} fichier{{ scanFileCount > 1 ? 's' }} de scans {{ scanFileCount > 1 ? 'sont déjà déposés' : 'est déjà déposé' }}. S'ils viennent d'anciennes copies d'un sujet modifié, les notes seront fausses : supprimez-les à l'étape Scans et déposez les nouvelles copies.</li>
+                            {% endif %}
+                        </ul>
+                    </twig:Alert>
+                {% endif %}
                 {{ form_start(form, {attr: {novalidate: 'novalidate', 'aria-labelledby': 'generer-titre'}}) }}
                     {{ form_row(form.copies) }}
+                    {% if form.understood is defined %}
+                        {% set understood = form.understood %}
+                        {% set invalid = understood.vars.errors|length > 0 %}
+                        <div class="field">
+                            <label class="option">
+                                {{ form_widget(understood, {attr: invalid ? {'aria-invalid': 'true', 'aria-describedby': understood.vars.id ~ '_error1'} : {}}) }}
+                                <span><b>{{ understood.vars.label }}</b></span>
+                            </label>
+                            {{ form_errors(understood) }}
+                        </div>
+                    {% endif %}
                     <div class="row">
                         <button class="btn{{ copiesReady ? '' : ' btn--primary' }}" type="submit">{{ copiesReady ? 'Générer à nouveau' : 'Générer les copies' }}</button>
                         <a class="btn btn--ghost" href="{{ path('app_exam_sample_copy', {slug: exam.slug}) }}">Voir la copie n° 1<span class="sr-only"> (PDF)</span></a>

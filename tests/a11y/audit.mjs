@@ -43,6 +43,7 @@ const PAGES = [
     ...STEPS.map((step) => `/epreuves/derivation/${step}`),
     '/epreuves/thermo/verification',
     '/epreuves/thermo/impression',
+    '/epreuves/derivation/impression?erreurs=1',
     '/epreuves/derivation/identification?filtre=sans-copie',
     '/epreuves/derivation/identification?filtre=a-regler',
     '/epreuves/derivation/identification/copies/44',

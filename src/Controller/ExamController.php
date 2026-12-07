@@ -328,7 +328,8 @@ final class ExamController extends AbstractController
         $exam = $this->find($user, $slug);
         $exam->getSettings()->copies ??= CopyBuilder::DEFAULT_COPIES;
         $copyCount = CopyBuilder::copyCount($exam); // avant la saisie, pour décrire les copies déjà générées
-        $form = $this->createForm(GenerateCopiesFormType::class, $exam);
+        $regenerate = $exam->isDone(ExamStep::Print);
+        $form = $this->createForm(GenerateCopiesFormType::class, $exam, ['regenerate' => $regenerate]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -369,6 +370,8 @@ final class ExamController extends AbstractController
             'questionCount' => \count($questions),
             'openCount' => \count(array_filter($questions, static fn (Question $q): bool => QuestionType::Open === $q->getType())),
             'withoutAnswer' => $withoutAnswer,
+            'regenerate' => $regenerate,
+            'scanFileCount' => $regenerate ? \count($this->scanFiles->findByExam($exam)) : 0,
         ], $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK);
     }
 
