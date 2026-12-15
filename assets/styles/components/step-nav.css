@@ -1,0 +1,42 @@
+/*
+ * Barre « étape précédente / étape suivante » des écrans d'une épreuve.
+ * Collée au bas de la fenêtre pendant le défilement (sticky, pas fixed) : en fin de page
+ * elle reprend sa place au-dessus du pied de page sans le masquer.
+ */
+main:has(> .step-nav) { padding-bottom: 0; }
+/* L'élément focalisé au clavier n'est jamais caché sous la barre (WCAG 2.4.11) */
+html:has(main > .step-nav) { scroll-padding-bottom: calc(var(--target-min) + 40px); }
+
+.step-nav {
+  position: sticky; bottom: 0; z-index: 5;
+  margin-top: var(--space-6);
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-line);
+  box-shadow: 0 -8px 16px -14px color-mix(in srgb, var(--color-ink) 45%, transparent);
+}
+.step-nav__inner { display: flex; align-items: center; gap: 8px 16px; padding-block: 12px; }
+.step-nav__where { font-size: var(--text-sm); color: var(--color-muted); }
+.step-nav__prev + .step-nav__where { margin-inline: auto; }
+.step-nav__where:first-child { margin-right: auto; }
+.step-nav__next { margin-left: auto; }
+.step-nav__where + .step-nav__next { margin-left: 0; }
+.step-nav__count { font-weight: 500; }
+.step-nav__short { display: none; }
+
+/* Petit écran : libellés courts à l'œil, libellés complets gardés pour les lecteurs d'écran */
+@media (max-width: 700px) {
+  .step-nav__where { display: none; }
+  .step-nav .step-nav__next { margin-left: auto; }
+  .step-nav__long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .step-nav__short { display: inline; }
+}
+/* Fenêtre basse (zoom 200 %, téléphone à l'horizontale) : la barre reprend sa place en fin de page */
+@media (max-height: 560px) {
+  .step-nav { position: static; box-shadow: none; }
+  html:has(main > .step-nav) { scroll-padding-bottom: 0; }
+}
+@media print {
+  .step-nav { display: none; }
+}
+/* Exemple du design system : dans la page, pas collée */
+.panel > .step-nav { position: static; margin: 0; }

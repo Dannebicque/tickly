@@ -1,9 +1,7 @@
 {% extends 'exam/_layout.html.twig' %}
 
 {% block body %}
-    <twig:PageHead title="Mise en page et barème" lead="Les réglages par défaut conviennent à la plupart des épreuves.">
-        <a class="btn" href="{{ path('app_exam_impression', {slug: exam.slug}) }}">Étape suivante : impression</a>
-    </twig:PageHead>
+    <twig:PageHead title="Mise en page et barème" lead="Les réglages par défaut conviennent à la plupart des épreuves." />
 
     {% if lock.isLocked(exam) %}
         {{ include('exam/_lock_notice.html.twig') }}

@@ -90,4 +90,23 @@ final class PagesTest extends WebTestCase
         self::assertSelectorTextContains('.metro a[aria-current="step"]', 'Scans');
         self::assertCount(4, $crawler->filter('.metro li.is-done'));
     }
+
+    public function testStepNavLinksPreviousAndNextSteps(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true);
+        $crawler = $client->request('GET', '/epreuves/derivation/scans');
+
+        $nav = $crawler->filter('nav.step-nav');
+        self::assertCount(1, $nav);
+        self::assertSame('/epreuves/derivation/impression', $nav->filter('a[rel="prev"]')->attr('href'));
+        self::assertSame('/epreuves/derivation/verification', $nav->filter('a[rel="next"]')->attr('href'));
+        self::assertStringContainsString('Étape suivante : vérification', $nav->filter('a[rel="next"]')->text());
+
+        // Première et dernière étapes : pas de précédente, puis retour aux épreuves
+        $crawler = $client->request('GET', '/epreuves/derivation/questions');
+        self::assertCount(0, $crawler->filter('nav.step-nav a[rel="prev"]'));
+        $crawler = $client->request('GET', '/epreuves/derivation/notes');
+        self::assertCount(0, $crawler->filter('nav.step-nav a[rel="next"]'));
+        self::assertSame('/epreuves', $crawler->filter('nav.step-nav .step-nav__next')->attr('href'));
+    }
 }

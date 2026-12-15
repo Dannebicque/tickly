@@ -1,0 +1,36 @@
+{#
+  Barre « étape précédente / étape suivante » au bas des écrans d'une épreuve.
+  Collée au bas de la fenêtre tant que la page défile, elle s'arrête au-dessus du pied de page ;
+  html { scroll-padding-bottom } garde l'élément focalisé au-dessus d'elle.
+  Les étapes ne sont jamais bloquées : les liens restent actifs, le bouton suivant passe
+  en couleur d'action quand l'étape affichée est terminée.
+  pending : nombre de points à traiter par étape (clé = valeur de l'enum), comme la ligne d'étapes.
+#}
+{% props exam, current, pending = {} %}
+{% set previous = current.previous %}
+{% set next = current.next %}
+{% set count = next ? (pending[next.value] ?? 0) : 0 %}
+<nav class="step-nav" aria-label="Étape précédente et suivante">
+    <div class="wrap step-nav__inner">
+        {% if previous %}
+            <a class="btn step-nav__prev" href="{{ path(previous.route, {slug: exam.slug}) }}" rel="prev">
+                <twig:Icon name="arrow-left" />
+                <span class="step-nav__long">Étape précédente : {{ previous.label|lower }}</span>
+                <span class="step-nav__short" aria-hidden="true">Précédente</span>
+            </a>
+        {% endif %}
+        <p class="step-nav__where" aria-hidden="true">Étape {{ current.number }} sur {{ enum('App\\Exam\\ExamStep').count() }}</p>
+        {% if next %}
+            <a class="btn step-nav__next{{ exam.isDone(current) ? ' btn--primary' }}" href="{{ path(next.route, {slug: exam.slug}) }}" rel="next">
+                <span class="step-nav__long">Étape suivante : {{ next.label|lower }}{% if count > 0 %}<span class="step-nav__count">, {{ count|fr_number }} point{{ count > 1 ? 's' }} à traiter</span>{% endif %}</span>
+                <span class="step-nav__short" aria-hidden="true">Suivante{% if count > 0 %} ({{ count|fr_number }}){% endif %}</span>
+                <twig:Icon name="arrow-right" />
+            </a>
+        {% else %}
+            <a class="btn step-nav__next" href="{{ path('app_exam_index') }}">
+                <span>Toutes les épreuves</span>
+                <twig:Icon name="arrow-right" />
+            </a>
+        {% endif %}
+    </div>
+</nav>

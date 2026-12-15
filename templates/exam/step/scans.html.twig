@@ -1,11 +1,7 @@
 {% extends 'exam/_layout.html.twig' %}
 
 {% block body %}
-    <twig:PageHead title="Scans des copies" lead="Déposez les PDF du copieur. Les pages sont reconnues par leur QR code, dans n'importe quel ordre.">
-        {% if summary.pagesRecognized > 0 %}
-            <a class="btn btn--primary" href="{{ path('app_exam_verification', {slug: exam.slug}) }}">Étape suivante : {{ summary.toReview > 0 ? 'vérifier ' ~ summary.toReview|fr_number ~ ' point' ~ (summary.toReview > 1 ? 's') : 'vérification' }}</a>
-        {% endif %}
-    </twig:PageHead>
+    <twig:PageHead title="Scans des copies" lead="Déposez les PDF du copieur. Les pages sont reconnues par leur QR code, dans n'importe quel ordre." />
 
     {% if nextErasure %}
         <twig:Alert type="warn">

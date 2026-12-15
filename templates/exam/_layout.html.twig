@@ -1,4 +1,4 @@
-{# Gabarit commun aux 7 étapes : fil d'Ariane, titre de l'épreuve, ligne d'étapes. #}
+{# Gabarit commun aux 7 étapes : fil d'Ariane, titre de l'épreuve, ligne d'étapes, barre précédente / suivante. #}
 {% extends 'base.html.twig' %}
 
 {% block title %}{{ step.title }} – {{ exam.title }}{% endblock %}
@@ -22,4 +22,8 @@
             <twig:Stepper :exam="exam" :current="step" :pending="pending|default({})" />
         </div>
     </div>
+{% endblock %}
+
+{% block main_end %}
+    <twig:StepNav :exam="exam" :current="step" :pending="pending|default({})" />
 {% endblock %}

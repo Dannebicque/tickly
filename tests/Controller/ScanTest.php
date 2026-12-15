@@ -67,7 +67,7 @@ final class ScanTest extends WebTestCase
         self::assertAnySelectorTextContains('.card li', '1 point à trancher');
         self::assertAnySelectorTextContains('.card li', 'salle-B.pdf page 4');
         self::assertAnySelectorTextContains('.card li', '1 page sans QR code');
-        self::assertSelectorTextContains('.page-head .btn--primary', 'vérifier 1 point');
+        self::assertSelectorTextContains('.step-nav a.btn--primary[rel="next"]', 'Étape suivante : vérification');
 
         $exam = $this->exam($teacher);
         self::assertTrue($exam->isDone(ExamStep::Scans));
