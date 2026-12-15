@@ -287,11 +287,60 @@ final class ExamControllerTest extends WebTestCase
 
         $client->request('GET', '/epreuves/a-renommer/supprimer');
         self::assertSelectorTextContains('h1', 'Supprimer « Nouveau titre » ?');
-        $client->submitForm('Supprimer définitivement');
+        self::assertSelectorTextContains('.card--danger', 'le sujet (0 question)');
+        self::assertSelectorTextContains('#delete_exam_form_title_help', 'Recopiez « Nouveau titre » pour confirmer.');
+
+        // Nom oublié ou différent : rien n'est effacé, l'erreur mène au champ
+        $client->submitForm('Supprimer définitivement l\'épreuve', ['delete_exam_form[title]' => '']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorExists('[role="alert"] a[href="#delete_exam_form_title"]');
+        $client->submitForm('Supprimer définitivement l\'épreuve', ['delete_exam_form[title]' => 'Autre titre']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('#delete_exam_form_title_error1', 'ne correspond pas');
+        self::assertNotNull(static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($teacher, 'a-renommer'));
+
+        // Casse et espaces en trop ne comptent pas
+        $client->submitForm('Supprimer définitivement l\'épreuve', ['delete_exam_form[title]' => '  nouveau   TITRE ']);
         self::assertResponseRedirects('/epreuves', 303);
         $client->followRedirect();
-        self::assertSelectorTextContains('[role="status"]', 'supprimée');
+        self::assertSelectorTextContains('[role="status"]', 'Épreuve « Nouveau titre » supprimée');
         self::assertNull(static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($teacher, 'a-renommer'));
+    }
+
+    public function testOnlyTheOwnerCanDeleteAnExam(): void
+    {
+        $client = self::createLoggedInClient(teacher: $teacher);
+        $this->persistExam($teacher, 'a-garder');
+
+        $client->loginUser(self::createTeacher('M. Martin'));
+        $client->request('GET', '/epreuves/a-garder/supprimer');
+        self::assertResponseStatusCodeSame(404);
+        $client->request('POST', '/epreuves/a-garder/supprimer', ['delete_exam_form' => ['title' => 'Épreuve a-garder', '_token' => 'x']]);
+        self::assertResponseStatusCodeSame(404);
+        self::assertNotNull(static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($teacher, 'a-garder'));
+    }
+
+    public function testDeletionNeedsAValidToken(): void
+    {
+        $client = self::createLoggedInClient(teacher: $teacher);
+        $this->persistExam($teacher, 'a-proteger');
+
+        $client->request('POST', '/epreuves/a-proteger/supprimer', ['delete_exam_form' => ['title' => 'Épreuve a-proteger', '_token' => 'jeton-invalide']]);
+        self::assertResponseStatusCodeSame(422);
+        self::assertAnySelectorTextContains('[role="alert"]', 'La demande a expiré');
+        self::assertNotNull(static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($teacher, 'a-proteger'));
+    }
+
+    public function testDangerZoneLeadsToTheConfirmation(): void
+    {
+        $client = self::createLoggedInClient(teacher: $teacher);
+        $this->persistExam($teacher, 'zone');
+
+        $crawler = $client->request('GET', '/epreuves/zone/modifier');
+        self::assertSelectorTextContains('section.card--danger h2', 'Zone de danger');
+        $client->click($crawler->selectLink('Supprimer l\'épreuve…')->link());
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', 'Supprimer « Épreuve zone » ?');
     }
 
     private function persistExam(User $owner, string $slug): Exam

@@ -10,6 +10,7 @@ use App\Entity\ScanFile;
 use App\Entity\ScanPage;
 use App\Entity\User;
 use App\Exam\Appendices;
+use App\Exam\ExamDeletion;
 use App\Exam\ExamDuplicator;
 use App\Exam\ExamImages;
 use App\Exam\ExamLock;
@@ -19,6 +20,7 @@ use App\Exam\InvalidSubjectException;
 use App\Exam\MultipleChoiceRule;
 use App\Exam\QuestionType;
 use App\Exam\SubjectMapper;
+use App\Form\DeleteExamFormType;
 use App\Form\ExamFormType;
 use App\Form\GenerateCopiesFormType;
 use App\Form\ImportFormType;
@@ -209,28 +211,26 @@ final class ExamController extends AbstractController
     }
 
     #[Route('/{slug}/supprimer', name: 'app_exam_delete', methods: ['GET', 'POST'])]
-    public function delete(Request $request, #[CurrentUser] User $user, string $slug): Response
+    public function delete(Request $request, #[CurrentUser] User $user, string $slug, ExamDeletion $deletion): Response
     {
+        // Seul le propriétaire trouve l'épreuve : 404 pour tout autre compte
         $exam = $this->find($user, $slug);
 
-        if ($request->isMethod('POST')) {
-            if (!$this->isCsrfTokenValid('delete-exam-'.$exam->getId(), $request->request->getString('_token'))) {
-                $this->addFlash('warn', 'La demande a expiré. Confirmez à nouveau la suppression.');
-
-                return $this->redirectToRoute('app_exam_delete', ['slug' => $slug], Response::HTTP_SEE_OTHER);
-            }
-            // Les scans (écriture et numéros des élèves) partent avec l'épreuve
-            $this->scanStorage->removeExam($exam);
-            $this->copies->remove($exam);
-            $this->images->remove($exam);
-            $this->entityManager->remove($exam);
-            $this->entityManager->flush();
-            $this->addFlash('ok', \sprintf('Épreuve « %s » supprimée.', $exam->getTitle()));
+        $form = $this->createForm(DeleteExamFormType::class, options: ['exam_title' => $exam->getTitle()]);
+        $form->handleRequest($request);
+        if ($form->isSubmitted() && $form->isValid()) {
+            $title = $exam->getTitle();
+            $deletion->delete($exam);
+            $this->addFlash('ok', \sprintf('Épreuve « %s » supprimée, avec ses copies, scans et notes.', $title));
 
             return $this->redirectToRoute('app_exam_index', status: Response::HTTP_SEE_OTHER);
         }
 
-        return $this->render('exam/delete.html.twig', ['exam' => $exam]);
+        return $this->render('exam/delete.html.twig', [
+            'exam' => $exam,
+            'form' => $form,
+            'summary' => $deletion->summary($exam),
+        ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
     }
 
     #[Route('/{slug}/questions', name: 'app_exam_questions', methods: ['GET'])]

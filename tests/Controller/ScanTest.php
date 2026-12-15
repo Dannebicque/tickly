@@ -13,6 +13,7 @@ use App\Scan\ReadScanFile;
 use App\Scan\ReadScanFileHandler;
 use App\Scan\ScanFileStatus;
 use App\Scan\ScanReaderException;
+use App\Scan\ScanStorage;
 use App\Tests\Support\FakeScanReader;
 use App\Tests\Support\LoggedInClientTrait;
 use Doctrine\ORM\EntityManagerInterface;
@@ -178,14 +179,55 @@ final class ScanTest extends WebTestCase
     public function testDeletingTheExamRemovesItsScans(): void
     {
         $client = $this->clientWithPrintedCopies($teacher);
-        FakeScanReader::willReturn([]);
+        FakeScanReader::willReturn([self::page(1, 'ok', copy: 1, page: 1, image: 'p1.png', review: [['reason' => 'doubtful', 'kind' => 'answer', 'question' => 1, 'answer' => 1]])]);
         $this->upload($client, [self::pdf('salle-A.pdf')]);
         $directory = \dirname(FakeScanReader::$calls[0]['file']);
-        self::assertDirectoryExists($directory);
+        self::assertDirectoryExists($directory.'/pages');
+        $exam = $this->exam($teacher);
+        $layout = $this->layoutPath($exam);
+        $examId = $exam->getId();
 
+        // Le récapitulatif annonce les scans emportés
         $crawler = $client->request('GET', '/epreuves/derivation/supprimer');
-        $client->submit($crawler->selectButton('Supprimer définitivement')->form());
+        self::assertSelectorTextContains('.card--danger', '1 fichier de scans (1 page lue)');
+        self::assertSelectorTextContains('.card--danger', 'les notes et les copies annotées');
+        self::assertSelectorExists('.alert a[href="/epreuves/derivation/notes"]');
 
+        $client->submit($crawler->selectButton('Supprimer définitivement l\'épreuve')->form(), ['delete_exam_form[title]' => $exam->getTitle()]);
+
+        self::assertResponseRedirects('/epreuves', 303);
+        self::assertDirectoryDoesNotExist($directory);
+        self::assertFileDoesNotExist($layout);
+        $connection = static::getContainer()->get(EntityManagerInterface::class)->getConnection();
+        self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM scan_file WHERE exam_id = ?', [$examId]));
+        self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM subject_item WHERE exam_id = ?', [$examId]));
+    }
+
+    public function testExamDeletedDuringTheReadingLeavesNoFiles(): void
+    {
+        $client = $this->clientWithPrintedCopies($teacher);
+        FakeScanReader::willReturn([]);
+        $this->upload($client, [self::pdf('salle-A.pdf')]);
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $exam = $this->exam($teacher);
+        $file = $entityManager->getRepository(ScanFile::class)->findOneBy(['exam' => $exam]);
+        self::assertNotNull($file);
+        $file->requeue();
+        $entityManager->flush();
+        $directory = \dirname(static::getContainer()->get(ScanStorage::class)->path($file));
+
+        // Le worker lit pendant que l'enseignant supprime l'épreuve (autre requête, autre mémoire Doctrine)
+        FakeScanReader::willReturn([self::page(1, 'ok', copy: 1, page: 1, image: 'p1.png', review: [['reason' => 'doubtful', 'kind' => 'answer', 'question' => 1, 'answer' => 1]])]);
+        FakeScanReader::$whileReading = static function () use ($entityManager, $exam, $directory): void {
+            $entityManager->getConnection()->executeStatement('DELETE FROM exam WHERE id = ?', [$exam->getId()]);
+            (new Filesystem())->remove($directory);
+        };
+        static::getContainer()->get(ReadScanFileHandler::class)(new ReadScanFile((int) $file->getId()));
+
+        // Les images écrites par le lecteur ne restent pas sur le disque
+        self::assertDirectoryDoesNotExist($directory);
+        // Message resté dans la file : sans fichier, il ne fait plus rien
+        static::getContainer()->get(ReadScanFileHandler::class)(new ReadScanFile((int) $file->getId()));
         self::assertDirectoryDoesNotExist($directory);
     }
 
@@ -278,12 +320,12 @@ final class ScanTest extends WebTestCase
      *
      * @return array<string, mixed>
      */
-    private static function page(int $filePage, string $status, ?int $copy = null, ?int $page = null, int $boxes = 0, array $review = []): array
+    private static function page(int $filePage, string $status, ?int $copy = null, ?int $page = null, int $boxes = 0, array $review = [], ?string $image = null): array
     {
         return [
             'file' => 'scan.pdf', 'filePage' => $filePage, 'status' => $status, 'copy' => $copy, 'page' => $page,
             'boxes' => array_fill(0, $boxes, ['kind' => 'answer', 'state' => 'empty', 'fill' => 0.0, 'confidence' => 1.0]),
-            'review' => $review, 'confidence' => 'ok' === $status ? 0.9 : null,
+            'review' => $review, 'confidence' => 'ok' === $status ? 0.9 : null, 'image' => $image,
         ];
     }
 

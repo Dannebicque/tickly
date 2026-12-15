@@ -8,6 +8,7 @@ use App\Entity\ScanFile;
 use App\Entity\ScanPage;
 use App\Exam\ExamStep;
 use App\Print\CopyGenerator;
+use App\Repository\ExamRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\Exception\RecoverableMessageHandlingException;
@@ -26,6 +27,7 @@ final readonly class ReadScanFileHandler
         private ScanStorage $storage,
         private ScanReader $reader,
         private CopyGenerator $copies,
+        private ExamRepository $exams,
     ) {
     }
 
@@ -62,6 +64,13 @@ final readonly class ReadScanFileHandler
             }
             $file->markFailed($e->getMessage());
             $this->entityManager->flush();
+
+            return;
+        }
+
+        // Épreuve supprimée pendant la lecture : on retire les images que le lecteur vient d'écrire
+        if (!$this->exams->stillExists($exam)) {
+            $this->storage->removeExam($exam);
 
             return;
         }

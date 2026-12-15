@@ -30,11 +30,15 @@ final class FakeScanReader implements ScanReader
     /** @var list<array{pages: list<array{file: string, page: int}>, output: string}> */
     public static array $splits = [];
 
+    /** Appelé pendant la lecture, après l'écriture des images : simule ce qui arrive entre-temps. */
+    public static ?\Closure $whileReading = null;
+
     /** @param list<array<string, mixed>>|ScanReaderException $pages */
     public static function willReturn(array|ScanReaderException $pages): void
     {
         self::$next = $pages;
         self::$calls = [];
+        self::$whileReading = null;
         self::$annotations = [];
     }
 
@@ -106,6 +110,9 @@ final class FakeScanReader implements ScanReader
             if (null !== $imagesDir && \is_string($page['image'] ?? null)) {
                 (new Filesystem())->dumpFile($imagesDir.'/'.$page['image'], self::PNG);
             }
+        }
+        if (null !== self::$whileReading) {
+            (self::$whileReading)();
         }
 
         return self::$next;

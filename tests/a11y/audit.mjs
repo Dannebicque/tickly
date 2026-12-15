@@ -24,6 +24,7 @@ const PAGES = [
     '/epreuves/nouvelle?erreurs=1',
     '/epreuves/derivation/modifier',
     '/epreuves/derivation/supprimer',
+    '/epreuves/derivation/supprimer?erreurs=1',
     '/epreuves/derivation/importer',
     '/epreuves/derivation/importer?erreurs=1',
     '/eleves',
