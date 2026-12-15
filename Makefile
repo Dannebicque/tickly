@@ -155,6 +155,10 @@ db: ## Crée la base, joue les migrations, crée et remplit le compte de démons
 	$(CONSOLE) app:demo:charger $(DEMO_EMAIL)
 	$(CONSOLE) app:admin:promouvoir $(DEMO_EMAIL)
 
+e-mails-essai: ## Envoie un exemplaire de chaque e-mail : make e-mails-essai EMAIL=vous@exemple.fr (Mailpit en développement)
+	@test -n "$(EMAIL)" || (echo "Indiquez l'adresse : make e-mails-essai EMAIL=vous@exemple.fr" && exit 1)
+	$(CONSOLE) app:e-mails:essai $(EMAIL)
+
 super-admin: ## Donne le rôle super-admin à un compte : make super-admin EMAIL=prenom.nom@exemple.fr
 	@test -n "$(EMAIL)" || (echo "Indiquez le compte : make super-admin EMAIL=prenom.nom@exemple.fr" && exit 1)
 	$(CONSOLE) app:admin:promouvoir $(EMAIL)

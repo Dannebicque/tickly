@@ -17,6 +17,9 @@ const BASE_URL = process.env.BASE_URL ?? 'http://127.0.0.1:6600';
 const EMAIL = process.env.A11Y_EMAIL ?? 'demo@tickly.test';
 const PASSWORD = process.env.A11Y_PASSWORD ?? 'demonstration-tickly';
 const PUBLIC_PAGES = ['/', '/aide', '/connexion', '/inscription', '/inscription?erreurs=1', '/mot-de-passe-oublie', '/mot-de-passe-oublie?erreurs=1', '/mot-de-passe/nouveau', '/verifier-adresse/1'];
+// Prévisualisation des e-mails : en développement seulement (auditée si la route répond, pas en CI où l'app tourne en prod)
+const EMAILS = ['email_verification', 'password_reset', 'retention_warning', 'access_granted', 'access_granted_open', 'access_reminder'];
+const DEV_PAGES = ['/dev/e-mails', ...EMAILS.map((name) => `/dev/e-mails/${name}`)];
 const STEPS = ['questions', 'mise-en-page', 'impression', 'scans', 'verification', 'identification', 'notes'];
 const PAGES = [
     '/epreuves',
@@ -117,11 +120,18 @@ async function logIn(page) {
     });
 }
 
+const probe = await browser.newPage();
+const devAvailable = (await probe.goto(`${BASE_URL}/dev/e-mails`))?.status() === 200;
+await probe.close();
+if (!devAvailable) {
+    console.log('Prévisualisation des e-mails absente (application hors développement) : non auditée.');
+}
+
 for (const colorScheme of ['light', 'dark']) {
     const context = await browser.newContext({ colorScheme, reducedMotion: 'reduce' });
     const page = await context.newPage();
 
-    for (const path of [...PUBLIC_PAGES, 'connexion', ...PAGES]) {
+    for (const path of [...PUBLIC_PAGES, ...(devAvailable ? DEV_PAGES : []), 'connexion', ...PAGES]) {
         if (path === 'connexion') {
             await logIn(page);
             continue;

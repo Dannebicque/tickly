@@ -1,0 +1,36 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}E-mails (développement){% endblock %}
+
+{% block body %}
+    <twig:PageHead title="E-mails" lead="Chaque e-mail envoyé par Tickly, rendu comme à l'envoi avec des données d'exemple. Le thème sombre suit celui de votre système." />
+
+    {% if missing is not empty %}
+        <twig:Alert>
+            <p><strong>Pied des e-mails incomplet.</strong> Ces variables d'environnement sont vides, leurs lignes n'apparaissent pas : {{ missing|join(', ') }}. Renseignez-les avant la mise en production (docs/e-mails.md).</p>
+        </twig:Alert>
+    {% endif %}
+
+    <div class="scroll-x">
+        <table>
+            <caption class="sr-only">E-mails envoyés par Tickly</caption>
+            <thead><tr><th scope="col">E-mail</th><th scope="col">Objet</th><th scope="col">Sorte</th><th scope="col">Expéditeur</th><th scope="col">Voir</th></tr></thead>
+            <tbody>
+                {% for email in emails %}
+                    <tr>
+                        <td>{{ email.description }}</td>
+                        <td>{{ email.subject }}</td>
+                        <td>{{ email.category == 'information' ? 'Information' : 'Service' }}</td>
+                        <td>{{ email.from }}{% if email.replyTo %}<br>Réponses : {{ email.replyTo }}{% endif %}</td>
+                        <td>
+                            <a href="{{ path('app_dev_email_html', {name: email.name}) }}">HTML<span class="sr-only"> : {{ email.description }}</span></a>
+                            · <a href="{{ path('app_dev_email_text', {name: email.name}) }}">Texte<span class="sr-only"> : {{ email.description }}</span></a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <p class="note">Pour les voir dans une vraie messagerie : <code>make e-mails-essai EMAIL=vous@exemple.fr</code> (Mailpit en développement, http://localhost:6603).</p>
+{% endblock %}
