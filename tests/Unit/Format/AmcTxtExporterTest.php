@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Format;
 
 use App\Entity\Exam;
 use App\Entity\User;
+use App\Exam\AnswerSheet;
 use App\Exam\MultipleChoiceRule;
 use App\Exam\SubjectMapper;
 use App\Format\AmcTxtExporter;
@@ -83,5 +84,27 @@ final class AmcTxtExporterTest extends TestCase
 
         self::assertStringContainsString('# Barème non exporté : « plafond=arrondi(POINTS) » non exporté.', $text);
         self::assertStringContainsString('**{formula="(2)-(0.5)*(NBC-NB+NM)",p=0} Q', $text);
+    }
+
+    public function testOrderSettingsAndStyleRoundTrip(): void
+    {
+        $exam = new Exam(new User(), 'Partiel');
+        $exam->getSettings()->answerSheet = AnswerSheet::Inline;
+        $exam->getSettings()->idDigits = 6;
+        (new SubjectMapper())->replace($exam, [
+            ['k' => 'sec', 't' => 'Partie 3', 'x' => 'Cochez *un seul* niveau.', 'o' => true],
+            ['k' => 'q', 'ty' => 'u', 'p' => 1, 'e' => 'Votre **niveau** ?', 'o' => true, 'a' => [['t' => '0', 'ok' => false], ['t' => '4', 'ok' => true]]],
+        ]);
+        $text = (new AmcTxtExporter())->export($exam);
+
+        self::assertStringContainsString("Code: 6\nShuffleQuestions: 1\nSeparateAnswerSheet: 0\n", $text);
+        self::assertStringContainsString("*([shuffle=false] [*Partie 3*] Cochez [_un seul_] niveau.\n", $text);
+        self::assertStringContainsString('*[ordered]{b=1,m=0} Votre [*niveau*] ?', $text);
+
+        $result = (new AmcTxtImporter())->parse($text);
+        self::assertSame(['k' => 'sec', 't' => 'Partie 3', 'x' => 'Cochez *un seul* niveau.', 'o' => true], $result->items[0]);
+        self::assertSame('Votre **niveau** ?', $result->items[1]['e']);
+        self::assertTrue($result->items[1]['o']);
+        self::assertSame(['shuffleQuestions' => false, 'answerSheet' => 'inline', 'idDigits' => 6], $result->settings);
     }
 }

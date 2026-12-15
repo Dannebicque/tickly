@@ -46,13 +46,14 @@ final class AmcTxtImporterTest extends TestCase
     public function testGroupsQuestionsAndAnswersAreRead(): void
     {
         $result = (new AmcTxtImporter())->parse(self::SAMPLE);
-        $items = $result->items;
+        self::assertSame(['k' => 'sec', 't' => '', 'x' => 'Répondez aux questions. Une seule réponse juste par question.'], $result->items[0], 'Presentation : imprimée en tête du sujet');
+        $items = \array_slice($result->items, 1);
 
         self::assertSame(['sec', 'q', 'q', 'q', 'q', 'q'], array_column($items, 'k'));
         self::assertSame('Les capitales', $items[0]['t']);
 
         self::assertSame('u', $items[1]['ty']);
-        self::assertSame('Quelle est la capitale du Cameroun ?', $items[1]['e'], 'Mise en forme AMC retirée');
+        self::assertSame('Quelle est la **capitale** du Cameroun ?', $items[1]['e'], 'Mise en forme AMC traduite');
         self::assertSame([['t' => 'Yaoundé', 'ok' => true], ['t' => 'Douala', 'ok' => false]], $items[1]['a']);
 
         self::assertSame(2.0, $items[2]['p'], 'b=2 donne les points');
@@ -81,7 +82,7 @@ final class AmcTxtImporterTest extends TestCase
     public function testScoringIsKept(): void
     {
         $result = (new AmcTxtImporter())->parse(self::SAMPLE);
-        $items = $result->items;
+        $items = \array_slice($result->items, 1);
 
         self::assertSame('juste=2, faux=-1', $items[2]['s']);
         self::assertSame('points=-2', $items[2]['a'][1]['s']);
@@ -160,5 +161,60 @@ final class AmcTxtImporterTest extends TestCase
             ['line' => 13, 'message' => 'question sans réponse proposée (lignes commençant par + ou -).'],
         ], $result->notes);
         self::assertSame('Q3', $result->items[2]['e'], 'Un énoncé réduit à son numéro est gardé');
+    }
+
+    /**
+     * Partiel AMC-TXT écrit en LaTeX (tests/Fixtures/import/amc-latex-style.txt) : retour d'un enseignant,
+     * mise en forme LaTeX imprimée telle quelle, ordre des réponses et feuille réponse non respectés.
+     */
+    public function testLatexPartialIsReadLikeAmc(): void
+    {
+        $result = (new AmcTxtImporter())->parse((string) file_get_contents(__DIR__.'/../../Fixtures/import/amc-latex-style.txt'));
+        $items = $result->items;
+
+        self::assertSame(['sec', 'sec', 'q', 'q', 'sec', 'q', 'q', 'q', 'q', 'sec', 'q'], array_column($items, 'k'));
+        self::assertSame(['k' => 'sec', 't' => '', 'x' => 'Partiel — 10 points : définitions (2), QCM (4), auto-évaluation (4).'], $items[0], 'Presentation en tête du sujet');
+
+        // Mise en forme : \textbf, \emph, \texttt traduits ; titre et consigne du groupe séparés
+        self::assertSame('Partie 1 · Définitions (2 pts)', $items[1]['t']);
+        self::assertSame('Rédigez les définitions. Une définition *complète* indique la nature et le but.', $items[1]['x']);
+        self::assertSame('Rédigez la définition d\'un **répertoire** (1 pt).', $items[2]['e']);
+        self::assertSame('Que désigne le raccourci `~` dans un chemin ?', $items[5]['e']);
+        self::assertSame('Quelle est la différence entre `>` et `>>` ?', $items[6]['e']);
+        self::assertSame('`>` écrase, `>>` ajoute à la fin.', $items[6]['a'][1]['t']);
+        self::assertSame('Que fait `a && b` ?', $items[7]['e']);
+        self::assertSame('r--', $items[8]['a'][0]['t']);
+        self::assertSame("Cochez le niveau qui vous correspond, puis citez un exemple.\nExemple concret :", $items[10]['e'], 'Mise en page retirée, sauts de ligne gardés');
+
+        // Ordre : groupes shuffle=false, question ordered
+        self::assertTrue($items[1]['o'] ?? false, 'Partie 1 : shuffle=false');
+        self::assertArrayNotHasKey('o', $items[4], 'Partie 2 : shuffle=true');
+        self::assertTrue($items[9]['o'] ?? false, 'Partie 3 : shuffle=false');
+        self::assertSame('Partie 3 · Auto-évaluation (4 pts)', $items[9]['t'], 'Titre entièrement en gras : sans astérisques');
+        self::assertTrue($items[10]['o'] ?? false, 'Question ordered : réponses dans l\'ordre');
+        self::assertSame(['0 — Je ne me suis pas impliqué·e.', '1 — J\'ai suivi, en retrait.'], array_column(\array_slice($items[10]['a'], 0, 2), 't'));
+        self::assertSame(4.0, $items[10]['p']);
+
+        // Réglages de l'épreuve : réponses dans le sujet, mélange par groupe, numéro à 8 chiffres
+        self::assertSame(['shuffleQuestions' => true, 'answerSheet' => 'inline', 'idDigits' => 8], $result->settings);
+        self::assertSame(['single' => 'vide=0, juste=1, faux=-0.2, incoherent=0'], $result->scoring);
+
+        $warnings = implode("\n", $result->warnings);
+        self::assertStringContainsString('2 traits (\rule) non repris', $warnings);
+        self::assertStringContainsString('Mise en page LaTeX retirée (Tickly met la copie en page lui-même) : \vspace (3), \noindent (3), \newpage.', $warnings);
+        self::assertStringContainsString('Réglages AMC sans équivalent, non repris : L-OpenReserved, LaTeX-BeginDocument, Title, NameFieldLines, NameFieldLinespace, AnswerSheetTitle.', $warnings);
+        self::assertStringNotContainsString('CompleteMulti', $warnings, 'CompleteMulti: 0 : rien à signaler');
+        self::assertSame([], $result->notes);
+    }
+
+    public function testUnknownLatexAndAmcOptionsAreReported(): void
+    {
+        $result = (new AmcTxtImporter())->parse("*[indicative] Combien \\foo{font} \\textbf{deux} ?\n+ 2\n- 3\n\n** Lesquels ?\n+ a\n+ b\n");
+
+        self::assertSame('Combien font **deux** ?', $result->items[0]['e']);
+        self::assertContains('Commandes LaTeX inconnues, retirées (leur texte est gardé) : \foo. Relisez les énoncés concernés.', $result->warnings);
+        self::assertContains('Options AMC non reprises : indicative (1).', $result->warnings);
+        self::assertStringContainsString('CompleteMulti', implode("\n", $result->warnings), 'AMC ajoute « Aucune de ces réponses » par défaut');
+        self::assertSame([], $result->settings, 'Sans en-tête, les réglages de l\'épreuve ne changent pas');
     }
 }
