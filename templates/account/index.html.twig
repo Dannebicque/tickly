@@ -47,10 +47,15 @@
             <p style="margin-top: 8px">Numéro d'élève de 4 à 12 chiffres, réglé pour chaque épreuve. Formule établissement et connexion par l'ENT prévues après la v1.</p>
             {% if is_granted('ROLE_SUPER_ADMIN') %}
                 <h2 style="margin-top: 20px">Administration</h2>
-                <p style="margin-top: 8px">Vous êtes super-admin de cette instance. <a href="{{ path('app_admin') }}">Ouvrir l'administration</a> : inscrits, accès offerts, journal.</p>
+                <p style="margin-top: 8px">Vous êtes super-admin de cette instance. <a href="{{ path('app_admin') }}">Ouvrir l'administration</a> : tableau de bord, inscrits, santé du service, journal.</p>
             {% endif %}
             <h2 style="margin-top: 20px">Données</h2>
             <p style="margin-top: 8px">Les scans sont effacés 6 mois après leur dépôt, avec un e-mail 14 jours avant ; les notes restent.</p>
+            <form method="post" action="{{ path('app_account_export') }}" style="margin-top: 12px">
+                <input type="hidden" name="_token" value="{{ csrf_token('account-export') }}">
+                <button class="btn" type="submit">Télécharger mes données</button>
+            </form>
+            <p class="note" style="margin-top: 4px">Une archive ZIP : vos sujets au format texte, leurs images, vos notes et vos listes d'élèves. Les scans et les PDF se téléchargent depuis chaque épreuve.</p>
             <p style="margin-top: 12px"><a href="{{ path('app_account_delete') }}">Supprimer mon compte et toutes mes données</a></p>
         </div>
     </div>
