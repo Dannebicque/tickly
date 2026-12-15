@@ -46,6 +46,47 @@ final class ScanSummaryTest extends TestCase
         self::assertTrue($summary->hasResults());
     }
 
+    public function testMissingPagesOfTheCopiesReceived(): void
+    {
+        $exam = new Exam(new User(), 'Dérivation');
+        // Copies de 3 pages, la 3e sans case (verso blanc) ; une copie de réserve n° 4
+        $answerPages = [1 => [1, 2], 2 => [1, 2], 3 => [1, 2], 4 => [1, 2]];
+        $first = $this->file($exam, 'salle-A.pdf', [
+            ['status' => 'ok', 'copy' => 1, 'page' => 1],
+            ['status' => 'ok', 'copy' => 1, 'page' => 2],
+            ['status' => 'ok', 'copy' => 2, 'page' => 2],
+            ['status' => 'unaligned', 'copy' => 3, 'page' => 1],
+            ['status' => 'ok', 'copy' => 3, 'page' => 3],
+        ]);
+
+        $summary = ScanSummary::of([$first], $answerPages);
+
+        self::assertSame([
+            ['copy' => 2, 'missing' => [1], 'unreadable' => []],
+            ['copy' => 3, 'missing' => [2], 'unreadable' => [1]],
+        ], $summary->incomplete);
+        self::assertSame(3, $summary->missingPageCount());
+        self::assertSame([4], $summary->notReceived);
+
+        // La page perdue arrive dans un second envoi, la page illisible est scannée à nouveau
+        $second = $this->file($exam, 'retrouvees.pdf', [
+            ['status' => 'ok', 'copy' => 2, 'page' => 1],
+            ['status' => 'ok', 'copy' => 3, 'page' => 1],
+        ]);
+        $summary = ScanSummary::of([$first, $second], $answerPages);
+
+        self::assertSame([['copy' => 3, 'missing' => [2], 'unreadable' => []]], $summary->incomplete);
+        self::assertSame(1, $summary->missingPageCount());
+    }
+
+    public function testMissingPagesNeedTheLayout(): void
+    {
+        $summary = ScanSummary::of([$this->file(new Exam(new User()), 'a.pdf', [['status' => 'ok', 'copy' => 1, 'page' => 1]])]);
+
+        self::assertSame([], $summary->incomplete);
+        self::assertNull($summary->notReceived);
+    }
+
     public function testNothingReceived(): void
     {
         $summary = ScanSummary::of([]);

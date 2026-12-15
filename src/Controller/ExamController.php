@@ -40,6 +40,7 @@ use App\Identification\ExamIdentifier;
 use App\Identification\IdentityMode;
 use App\Print\CopyBuilder;
 use App\Print\CopyGenerator;
+use App\Print\CopyLayout;
 use App\Repository\ExamRepository;
 use App\Repository\ScanDepositRepository;
 use App\Repository\ScanFileRepository;
@@ -626,12 +627,27 @@ final class ExamController extends AbstractController
         }
 
         $files = $this->scanFiles->findByExam($exam);
+        $summary = ScanSummary::of($files, CopyLayout::fromFile($this->copies->storedLayout($exam))?->answerPages());
+        // Élève de chaque copie incomplète, et élèves de la liste sans aucune copie, quand la liste d'élèves le dit déjà
+        $students = [];
+        $withoutCopy = null;
+        if ($summary->copiesReceived > 0 && null !== $identified = $this->identifier->identify($exam)) {
+            // Les élèves déclarés absents à l'identification ne sont plus attendus
+            $withoutCopy = \count(array_diff_key($identified['identification']->withoutCopy, $exam->getAbsences()));
+            foreach ($identified['identification']->copies as $copy => $identity) {
+                if (null !== $identity->student && \in_array($identity->mode, [IdentityMode::Auto, IdentityMode::Manual], true)) {
+                    $students[$copy] = $identity->student->getFullName();
+                }
+            }
+        }
 
         return $this->step($exam, ExamStep::Scans, [
             'form' => $form,
             'copiesReady' => $copiesReady,
             'files' => $files,
-            'summary' => ScanSummary::of($files),
+            'summary' => $summary,
+            'students' => $students,
+            'withoutCopy' => $withoutCopy,
             'copyCount' => CopyBuilder::copyCount($exam),
             'nextErasure' => ScanRetention::nextErasure($files),
             // Fichier en attente depuis longtemps : le worker ou le service de lecture est peut-être arrêté
