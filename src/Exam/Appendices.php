@@ -96,7 +96,7 @@ final class Appendices
                 $item instanceof Question => [$item->getStatement(), ...array_map(static fn ($a): string => $a->getText(), $item->getAnswers()->getValues())],
                 $item instanceof SharedText => [$item->getHeading(), $item->getBody()],
                 $item instanceof Appendix => [$item->getTitle(), $item->getBody()],
-                $item instanceof Section => [$item->getTitle()],
+                $item instanceof Section => [$item->getTitle(), $item->getIntro()],
                 default => [],
             };
             $where = $item instanceof Question ? \sprintf('La question %d', ++$number) : 'Le sujet';

@@ -117,4 +117,16 @@ final class TicklyTextTest extends TestCase
         // Sans clé : tirée du titre
         self::assertSame('cartes-du-monde', $format->parse('=== Cartes du monde')->items[0]['id']);
     }
+
+    public function testOrderAndSectionInstructionsRoundTrip(): void
+    {
+        $text = "## Auto-évaluation {dans l'ordre; barème unique: juste=2}\nCochez **un seul** niveau.\n\n# Votre niveau ? {4 pts, dans l'ordre}\n- 0\n+ 4";
+        $format = new TicklyText();
+        $items = $format->parse($text)->items;
+
+        self::assertSame(['k' => 'sec', 't' => 'Auto-évaluation', 'x' => 'Cochez **un seul** niveau.', 'o' => true, 'ss' => 'juste=2'], $items[0]);
+        self::assertTrue($items[1]['o']);
+        self::assertSame($text, $format->serialize($items));
+        self::assertArrayNotHasKey('x', $format->parse("## Partie\n# Q\n+ a")->items[0], 'Pas de consigne : pas de clé x');
+    }
 }

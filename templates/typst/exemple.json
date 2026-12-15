@@ -26,7 +26,8 @@
                         {
                             "t": "Partie A : calcul de dérivées"
                         }
-                    ]
+                    ],
+                    "x": []
                 },
                 {
                     "k": "q",
@@ -166,7 +167,8 @@
                         {
                             "t": "Partie B : étude d'une fonction"
                         }
-                    ]
+                    ],
+                    "x": []
                 },
                 {
                     "k": "grp",
@@ -660,7 +662,8 @@
                         {
                             "t": "Partie A : calcul de dérivées"
                         }
-                    ]
+                    ],
+                    "x": []
                 },
                 {
                     "k": "q",
@@ -800,7 +803,8 @@
                         {
                             "t": "Partie B : étude d'une fonction"
                         }
-                    ]
+                    ],
+                    "x": []
                 },
                 {
                     "k": "grp",

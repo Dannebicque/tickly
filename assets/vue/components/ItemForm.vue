@@ -10,6 +10,18 @@
                 <input id="item-section-title" v-model="item.t" type="text" aria-describedby="item-section-hint" @input="editor.touch()">
                 <p id="item-section-hint" class="hint">Imprimé en tête du bloc. Au mélange, les questions restent dans leur section et les sections gardent leur ordre.</p>
             </div>
+            <div class="field">
+                <label for="item-section-intro">Consigne (facultatif)</label>
+                <textarea id="item-section-intro" v-model="item.x" aria-describedby="item-section-intro-hint" @input="editor.touch()"></textarea>
+                <p id="item-section-intro-hint" class="hint">Imprimée sous le titre, avant les questions. Par exemple : « Une seule bonne réponse par question. »</p>
+            </div>
+            <label class="option" style="margin-bottom: 16px">
+                <input v-model="item.o" type="checkbox" aria-describedby="item-section-order-hint" @change="editor.touch()">
+                <span>
+                    <b>Garder les questions de cette section dans l'ordre</b>
+                    <span id="item-section-order-hint" class="option__desc">Même si l'épreuve mélange les questions. Utile pour des questions qui se suivent.</span>
+                </span>
+            </label>
             <details class="panel scoring-details" :open="Boolean(item.ss || item.sm)">
                 <summary><b>Barème de la section</b><span v-if="item.ss || item.sm" class="badge" style="margin-left: 8px">Réglé</span></summary>
                 <p class="hint" style="margin: 4px 0 12px">Facultatif : s'applique aux questions qui suivent cette section, en plus du barème de l'épreuve. <a :href="helpUrl">Tous les réglages</a></p>
@@ -80,7 +92,7 @@
             <div class="field">
                 <label for="item-statement">Énoncé</label>
                 <textarea id="item-statement" v-model="item.e" aria-describedby="item-statement-hint" @input="editor.touch()"></textarea>
-                <p id="item-statement-hint" class="hint">Formules entre $…$, par exemple $x^2$. Code dans la phrase entre accents graves, <code>`x = 1`</code> ; bloc de code entre deux lignes <code>```</code>, la première peut donner le langage : <code>```python</code>.</p>
+                <p id="item-statement-hint" class="hint">Formules entre $…$, par exemple $x^2$. Gras entre <code>**…**</code>, italique entre <code>*…*</code>. Code dans la phrase entre accents graves, <code>`x = 1`</code> ; bloc de code entre deux lignes <code>```</code>, la première peut donner le langage : <code>```python</code>.</p>
                 <p v-for="problem in [...imageProblems(itemTexts(item), images.names), ...referenceProblems(itemTexts(item), letters)]" :key="problem" class="field-error">{{ capitalize(problem) }}.</p>
             </div>
 
@@ -133,6 +145,13 @@
                 <button v-if="item.a.length < LETTERS.length" ref="addAnswerButton" class="btn btn--sm" type="button" @click="addAnswer">+ Ajouter une réponse</button>
                 <p v-else class="hint">{{ LETTERS.length }} réponses au plus, de A à {{ LETTERS.at(-1) }}.</p>
                 <p v-if="!item.a.some((a) => a.ok)" class="field-error" style="margin-top: 8px">Cochez au moins une bonne réponse.</p>
+                <label class="option" style="margin-top: 12px">
+                    <input v-model="item.o" type="checkbox" aria-describedby="item-answers-order-hint" @change="editor.touch()">
+                    <span>
+                        <b>Garder les réponses dans cet ordre</b>
+                        <span id="item-answers-order-hint" class="option__desc">Même si l'épreuve mélange les réponses. Utile pour une échelle (0 à 4) ou « aucune de ces réponses ».</span>
+                    </span>
+                </label>
             </fieldset>
 
             <ImageInsert :key="`image-${editor.state.selected}`" :targets="questionTargets" />

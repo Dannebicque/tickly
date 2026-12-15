@@ -149,3 +149,12 @@ test('les annexes passent par le format texte, et les renvois suivent leur clé'
     editor.renameAppendix(editor.state.items[2], 'le-programme');
     assert.equal(editor.state.items[2].id, 'le-programme-2');
 });
+
+test('ordre fixe et consigne de section passent par le format texte (comme TicklyText.php)', () => {
+    const text = "## Auto-évaluation {dans l'ordre; barème unique: juste=2}\nCochez **un seul** niveau.\n\n# Votre niveau ? {4 pts, dans l'ordre}\n- 0\n+ 4";
+    const items = parseText(text);
+    assert.deepEqual(items[0], { k: 'sec', t: 'Auto-évaluation', x: 'Cochez **un seul** niveau.', o: true, ss: 'juste=2' });
+    assert.equal(items[1].o, true);
+    assert.equal(toText(items), text);
+    assert.equal('x' in parseText('## Partie\n# Q\n+ a')[0], false);
+});
