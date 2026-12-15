@@ -112,6 +112,12 @@
         <div class="panel"><twig:Stepper :exam="demo_exam" :current="demo_step" :pending="{verification: 7}" /></div>
     </section>
 
+    <section class="stack" aria-labelledby="ds-step-nav" style="margin-top: 32px">
+        <h2 id="ds-step-nav">Barre précédente / suivante</h2>
+        <p class="note">Au bas de chaque étape d'une épreuve, collée au bas de la fenêtre pendant le défilement et posée au-dessus du pied de page en fin de page. Le bouton suivant passe en couleur d'action quand l'étape est terminée, sans jamais bloquer. Elle reprend sa place dans la page quand la fenêtre est basse (zoom, téléphone à l'horizontale).</p>
+        <div class="panel"><twig:StepNav :exam="demo_exam" :current="demo_step" :pending="{identification: 2}" /></div>
+    </section>
+
     <section class="stack" aria-labelledby="ds-data" style="margin-top: 32px">
         <h2 id="ds-data">Données</h2>
         <ul class="kpis">

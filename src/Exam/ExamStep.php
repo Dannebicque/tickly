@@ -77,6 +77,18 @@ enum ExamStep: string
         return $this->index() + 1;
     }
 
+    /** Étape d'avant, null pour la première. */
+    public function previous(): ?self
+    {
+        return self::cases()[$this->index() - 1] ?? null;
+    }
+
+    /** Étape d'après, null pour la dernière. */
+    public function next(): ?self
+    {
+        return self::cases()[$this->index() + 1] ?? null;
+    }
+
     public static function count(): int
     {
         return \count(self::cases());
