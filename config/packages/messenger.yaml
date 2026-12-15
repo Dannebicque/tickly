@@ -1,4 +1,4 @@
-# Tâches de fond : lecture des scans par le worker (`messenger:consume async`).
+# Tâches de fond du worker (`messenger:consume async`) : lecture des scans, PDF des copies et du corrigé.
 framework:
     messenger:
         failure_transport: failed
@@ -16,6 +16,8 @@ framework:
         routing:
             App\Scan\ReadScanFile: async
             App\Deposit\SortScanDeposit: async
+            # Copies et corrigé : Typst peut demander plusieurs minutes pour des centaines de copies
+            App\Print\GeneratePrintDocument: async
 
 when@test:
     framework:

@@ -33,7 +33,7 @@ make install
 | `php`      | FrankenPHP (Caddy + PHP 8.4, Alpine) et Typst en version figée |
 | `node`     | Serveur Vite (Symfony Reprise) avec rechargement à chaud, port 6601 |
 | `database` | PostgreSQL 17, port 6602 sur la machine (comptes, épreuves ; base `tickly_test` recréée à chaque lancement des tests) |
-| `worker`   | Tâches de fond : lecture et tri des scans, conservation des scans chaque nuit (Messenger + Scheduler) |
+| `worker`   | Tâches de fond : génération des copies et du corrigé, lecture et tri des scans, conservation des scans chaque nuit (Messenger + Scheduler) |
 | `scanner`  | Lecteur des scans (Python, OpenCV), service interne |
 | `mailpit`  | Reçoit les e-mails envoyés en développement, port 6603 |
 

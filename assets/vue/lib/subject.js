@@ -12,7 +12,8 @@
 
 import { richTokens } from './richText.js';
 
-export const LETTERS = 'ABCDEFGHIJ';
+/** Une lettre par réponse : 26 réponses au plus (SubjectMapper::MAX_ANSWERS). */
+export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 export const TYPE_LABELS = { u: 'Une réponse', m: 'Plusieurs réponses', o: 'Réponse rédigée' };
 

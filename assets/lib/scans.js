@@ -22,6 +22,31 @@ export function describeFiles(files) {
     return list.length === 1 ? `1 fichier choisi : ${names}.` : `${list.length} fichiers choisis : ${names}.`;
 }
 
+/** Même fichier choisi deux fois : même nom, même taille, même date. */
+function sameFile(a, b) {
+    return a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+}
+
+/**
+ * Ajoute des fichiers à ceux déjà choisis, sans doublon et sans dépasser la limite d'un envoi.
+ * Renvoie les fichiers gardés et le nombre de fichiers écartés faute de place.
+ */
+export function mergeFiles(current, added, max) {
+    const files = [...current];
+    let refused = 0;
+    for (const file of added) {
+        if (files.some((kept) => sameFile(kept, file))) {
+            continue;
+        }
+        if (files.length >= max) {
+            refused++;
+            continue;
+        }
+        files.push(file);
+    }
+    return { files, refused };
+}
+
 export const FIRST_DELAY = 3000;
 export const MAX_DELAY = 30000;
 

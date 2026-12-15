@@ -24,7 +24,7 @@ use App\Grading\Rules\RuleException;
  */
 final class ScoringPreview
 {
-    private const string LETTERS = 'ABCDEFGHIJ';
+    private const string LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
     /** @return list<Preview> une réponse unique, puis plusieurs réponses */
     public function of(Exam $exam, ?Scoring $scoring = null): array

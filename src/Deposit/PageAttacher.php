@@ -8,6 +8,7 @@ use App\Entity\Exam;
 use App\Entity\ScanDeposit;
 use App\Print\CopyBuilder;
 use App\Print\CopyGenerator;
+use App\Print\CopyLayout;
 use App\Scan\ReadScanFile;
 use App\Scan\ScanReader;
 use App\Scan\ScanReaderException;
@@ -39,40 +40,7 @@ final readonly class PageAttacher
      */
     public function pagesPerCopy(Exam $exam): ?array
     {
-        $path = $this->copies->storedLayout($exam);
-        $layout = null !== $path ? json_decode((string) file_get_contents($path), true) : null;
-        if (!\is_array($layout) || !\is_array($layout['copies'] ?? null) || !\is_array($layout['boxes'] ?? null)) {
-            return null;
-        }
-
-        $starts = [];
-        foreach ($layout['copies'] as $copy) {
-            // Typst donne le numéro de copie tel qu'imprimé (« 0012 ») : comme scanner/tickly_scanner/layout.py
-            if (\is_array($copy) && is_numeric($copy['copy'] ?? null) && is_numeric($copy['page'] ?? null)) {
-                $starts[(int) $copy['page']] = (int) $copy['copy'];
-            }
-        }
-        if ([] === $starts) {
-            return null;
-        }
-        ksort($starts);
-        $counts = array_fill_keys(array_values($starts), 1);
-        foreach ($layout['boxes'] as $box) {
-            $absolute = \is_array($box) && is_numeric($box['page'] ?? null) ? (int) $box['page'] : 0;
-            $copy = null;
-            $first = 0;
-            foreach ($starts as $start => $number) {
-                if ($start > $absolute) {
-                    break;
-                }
-                [$first, $copy] = [$start, $number];
-            }
-            if (null !== $copy) {
-                $counts[$copy] = max($counts[$copy], $absolute - $first + 1);
-            }
-        }
-
-        return $counts;
+        return CopyLayout::fromFile($this->copies->storedLayout($exam))?->pagesPerCopy();
     }
 
     /**
