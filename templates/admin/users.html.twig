@@ -1,0 +1,76 @@
+{% extends 'admin/_layout.html.twig' %}
+
+{% block title %}Inscrits{% endblock %}
+
+{% set params = {q: query ?: null, filtre: filter != enum('App\\Admin\\UserFilter').All ? filter.value : null, tri: sort.value, ordre: descending ? 'desc' : 'asc'} %}
+
+{% block body %}
+    <twig:PageHead title="Inscrits" lead="Les comptes de cette instance, avec des nombres seulement : aucune épreuve ni aucun élève n'est visible d'ici." />
+
+    <form method="get" action="{{ path('app_admin_users') }}" class="admin-filters" role="search" aria-label="Rechercher un inscrit">
+        <div class="field">
+            <label for="admin-q">Nom ou adresse e-mail</label>
+            <input type="search" id="admin-q" name="q" value="{{ query }}" maxlength="100" spellcheck="false">
+        </div>
+        <div class="field">
+            <label for="admin-filtre">Afficher</label>
+            <select id="admin-filtre" name="filtre">
+                {% for f in enum('App\\Admin\\UserFilter').cases %}
+                    <option value="{{ f.value }}" {{ f == filter ? 'selected' }}>{{ f.label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <input type="hidden" name="tri" value="{{ sort.value }}">
+        <input type="hidden" name="ordre" value="{{ descending ? 'desc' : 'asc' }}">
+        <button class="btn" type="submit">Rechercher</button>
+    </form>
+
+    <p role="status" class="note" style="margin: 0 0 8px">
+        {{ total|fr_number }} compte{{ total > 1 ? 's' }}{% if query or filter != enum('App\\Admin\\UserFilter').All %} trouvé{{ total > 1 ? 's' }}{% endif %}.
+    </p>
+
+    {% if rows is empty %}
+        <p>Aucun compte ne correspond. <a href="{{ path('app_admin_users') }}">Afficher tous les inscrits</a></p>
+    {% else %}
+        <div class="scroll-x">
+            <table class="admin-table">
+                <caption class="sr-only">Inscrits, triés par {{ {nom: 'nom', email: 'adresse e-mail', inscription: 'date d\'inscription', connexion: 'dernière connexion', epreuves: 'nombre d\'épreuves'}[sort.value] }}, ordre {{ descending ? 'décroissant' : 'croissant' }}</caption>
+                <thead>
+                    <tr>
+                        {% for column, label in {nom: 'Nom', email: 'Adresse e-mail', inscription: 'Inscription', connexion: 'Dernière connexion', epreuves: 'Épreuves'} %}
+                            {% set current = sort.value == column %}
+                            {% set colSort = enum('App\\Admin\\UserSort').from(column) %}
+                            {% set nextDesc = current ? not descending : colSort.defaultDescending %}
+                            <th scope="col" {% if column == 'epreuves' %}class="num"{% endif %} {% if current %}aria-sort="{{ descending ? 'descending' : 'ascending' }}"{% endif %}>
+                                <a class="sort-link" href="{{ path('app_admin_users', params|merge({tri: column, ordre: nextDesc ? 'desc' : 'asc', page: null})) }}">
+                                    {{ label }}<span class="sr-only">{{ current ? ', trié ' ~ (descending ? 'décroissant' : 'croissant') }} : trier {{ nextDesc ? 'décroissant' : 'croissant' }}</span>{% if current %}<span class="sort-link__arrow" aria-hidden="true">{{ descending ? '↓' : '↑' }}</span>{% endif %}
+                                </a>
+                            </th>
+                        {% endfor %}
+                        <th scope="col">État</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                        {% set account = row.user %}
+                        <tr>
+                            <td><a href="{{ path('app_admin_user', {id: account.id}) }}">{{ account.displayName }}</a></td>
+                            <td>{{ account.email }}</td>
+                            <td>{{ account.createdAt|fr_date }}</td>
+                            <td>{{ account.lastLoginAt|fr_date('jamais') }}</td>
+                            <td class="num">{{ row.exams|fr_number }}</td>
+                            <td>{{ include('admin/_status.html.twig') }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {{ include('admin/_pager.html.twig', {route: 'app_admin_users', label: 'des inscrits'}) }}
+    {% endif %}
+
+    <twig:DesignNotes>
+        <li>Tri par liens (sans JavaScript), <code>aria-sort</code> sur la colonne triée et légende du tableau qui rappelle le tri.</li>
+        <li>Seul le nombre d'épreuves est lu, par un <code>COUNT</code> : aucun titre ni aucun élève (test <code>AdminIsolationTest</code>).</li>
+        <li>« Actif » : connecté dans les 30 derniers jours. Les comptes jamais connectés sont rangés en dernier.</li>
+    </twig:DesignNotes>
+{% endblock %}

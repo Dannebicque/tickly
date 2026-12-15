@@ -1,0 +1,73 @@
+{% extends 'admin/_layout.html.twig' %}
+
+{% block title %}{{ account.displayName }} – Inscrits{% endblock %}
+
+{% block body %}
+    <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+        <ol>
+            <li><a href="{{ path('app_admin_users') }}">Inscrits</a></li>
+            <li aria-current="page">{{ account.displayName }}</li>
+        </ol>
+    </nav>
+    <twig:PageHead title="{{ account.displayName }}" />
+
+    <div class="grid-2">
+        <section class="panel" aria-labelledby="compte-titre">
+            <h2 id="compte-titre">Compte</h2>
+            <dl class="identity">
+                <dt>Adresse e-mail</dt><dd>{{ account.email }} ({{ account.emailVerified ? 'confirmée' : 'à confirmer' }})</dd>
+                <dt>Inscription</dt><dd>{{ account.createdAt|fr_date }}</dd>
+                <dt>Dernière connexion</dt><dd>{{ account.lastLoginAt|fr_date('jamais') }}</dd>
+                <dt>Épreuves</dt><dd>{{ exams|fr_number }}</dd>
+                <dt>État</dt><dd>{{ account.suspended ? 'Suspendu' : (account.emailVerified ? 'Ouvert' : 'Ouvert, adresse à confirmer') }}{{ account.superAdmin ? ', super-admin' }}</dd>
+                {% if account.suspended %}
+                    <dt>Suspendu le</dt><dd>{{ account.suspendedAt|fr_date }}</dd>
+                    <dt>Motif</dt><dd>{{ account.suspensionReason }}</dd>
+                {% endif %}
+            </dl>
+            <p class="note" style="margin-top: 12px">Le contenu des épreuves, les copies et les élèves de ce compte ne sont pas accessibles depuis l'administration.</p>
+        </section>
+
+        <section class="panel" aria-labelledby="actions-titre">
+            <h2 id="actions-titre">Actions</h2>
+            {% if account.suspended %}
+                <p style="margin-top: 8px">Ce compte ne peut plus se connecter. Ses épreuves et ses scans sont conservés.</p>
+                <form method="post" action="{{ path('app_admin_user_reinstate', {id: account.id}) }}" style="margin-top: 12px">
+                    <input type="hidden" name="_token" value="{{ csrf_token('reinstate-' ~ account.id) }}">
+                    <button class="btn btn--primary" type="submit">Réactiver le compte</button>
+                </form>
+            {% elseif account.id == app.user.id %}
+                <p style="margin-top: 8px">C'est votre compte : il ne peut pas être suspendu d'ici.</p>
+            {% elseif account.superAdmin %}
+                <p style="margin-top: 8px">Un super-admin ne se suspend pas d'ici. Retirez-lui d'abord le rôle en console : <code>app:admin:retirer {{ account.email }}</code>.</p>
+            {% else %}
+                <p style="margin-top: 8px">Suspendre empêche la connexion sans rien effacer. La personne est déconnectée à sa prochaine page.</p>
+                <p style="margin-top: 12px"><a class="btn" href="{{ path('app_admin_user_suspend', {id: account.id}) }}">Suspendre le compte</a></p>
+            {% endif %}
+        </section>
+    </div>
+
+    <section aria-labelledby="historique-titre" style="margin-top: 24px">
+        <h2 id="historique-titre">Historique</h2>
+        {% if history is empty %}
+            <p class="note" style="margin-top: 8px">Aucune action d'administration sur ce compte.</p>
+        {% else %}
+            <div class="scroll-x">
+                <table>
+                    <caption class="sr-only">Actions d'administration sur ce compte, les plus récentes d'abord</caption>
+                    <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Par</th><th scope="col">Motif</th></tr></thead>
+                    <tbody>
+                        {% for entry in history %}
+                            <tr>
+                                <td>{{ entry.occurredAt|fr_date }}</td>
+                                <td>{{ entry.action.label }}</td>
+                                <td>{{ entry.actorLabel }}</td>
+                                <td>{{ entry.details.motif ?? '' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+{% endblock %}

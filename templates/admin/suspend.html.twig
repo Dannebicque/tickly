@@ -1,0 +1,26 @@
+{% extends 'admin/_layout.html.twig' %}
+
+{% block title %}{{ form.vars.submitted and not form.vars.valid ? 'Erreur : ' }}Suspendre {{ account.displayName }}{% endblock %}
+
+{% block body %}
+    <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+        <ol>
+            <li><a href="{{ path('app_admin_users') }}">Inscrits</a></li>
+            <li><a href="{{ path('app_admin_user', {id: account.id}) }}">{{ account.displayName }}</a></li>
+            <li aria-current="page">Suspendre</li>
+        </ol>
+    </nav>
+    <div style="max-width: 640px">
+        <h1 tabindex="-1">Suspendre le compte de {{ account.displayName }} ?</h1>
+        <p class="lead">{{ account.email }} ne pourra plus se connecter et sera déconnecté à sa prochaine page. Ses épreuves, ses scans et ses notes sont conservés. Vous pourrez réactiver le compte à tout moment.</p>
+
+        {{ include('form/_error_summary.html.twig') }}
+        {{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}
+            {{ form_row(form.reason) }}
+            <div class="row" style="margin-top: var(--space-4)">
+                <button class="btn btn--danger" type="submit">Suspendre le compte</button>
+                <a class="btn" href="{{ path('app_admin_user', {id: account.id}) }}">Annuler</a>
+            </div>
+        {{ form_end(form) }}
+    </div>
+{% endblock %}

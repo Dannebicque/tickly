@@ -1,0 +1,9 @@
+{# État d'un compte en toutes lettres (jamais par la couleur seule). #}
+{% if account.suspended %}
+    <twig:Badge>Suspendu</twig:Badge>
+{% elseif not account.emailVerified %}
+    <twig:Badge>Adresse à confirmer</twig:Badge>
+{% else %}
+    <twig:Badge type="ok">Ouvert</twig:Badge>
+{% endif %}
+{% if account.superAdmin %} <twig:Badge type="accent">Super-admin</twig:Badge>{% endif %}

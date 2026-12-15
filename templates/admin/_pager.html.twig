@@ -1,0 +1,10 @@
+{# Pagination : params = paramètres de la page courante, sans « page ». #}
+{% if pages > 1 %}
+    <nav class="pager" aria-label="Pages{{ label is defined ? ' ' ~ label }}">
+        <ul>
+            {% if page > 1 %}<li><a class="btn btn--sm" href="{{ path(route, params|merge({page: page - 1})) }}" rel="prev">Page précédente</a></li>{% endif %}
+            <li><span>Page {{ page }} sur {{ pages }}</span></li>
+            {% if page < pages %}<li><a class="btn btn--sm" href="{{ path(route, params|merge({page: page + 1})) }}" rel="next">Page suivante</a></li>{% endif %}
+        </ul>
+    </nav>
+{% endif %}
