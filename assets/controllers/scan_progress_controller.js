@@ -2,8 +2,8 @@ import { Controller } from '@hotwired/stimulus';
 import { FIRST_DELAY, nextDelay } from '../lib/scans.js';
 
 /*
- * Étape Scans : tant qu'un fichier attend sa lecture, recharge la liste des fichiers
- * (Turbo Frame) à intervalle croissant. Le texte du bilan n'est annoncé (role="status")
+ * Étapes Scans et Impression : tant qu'un fichier attend sa lecture ou qu'un PDF se prépare,
+ * recharge la zone (Turbo Frame) à intervalle croissant. Le texte du bilan n'est annoncé (role="status")
  * que lorsqu'il change, jamais à chaque actualisation.
  */
 export default class extends Controller {

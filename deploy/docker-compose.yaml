@@ -49,7 +49,8 @@ services:
       - "traefik.http.middlewares.tickly-headers.headers.frameDeny=true"
       - "traefik.http.middlewares.tickly-headers.headers.contentSecurityPolicy=default-src 'self'; script-src 'self' 'sha256-CZBUdkHLPbg1Mies1VxR9mP9fe9ZGPIizCZoepD0hto='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 
-  # Tâches de fond : lecture des scans (Messenger) et conservation des scans chaque nuit
+  # Tâches de fond : génération des copies et du corrigé (Typst, même image que php), lecture des scans
+  # (Messenger) et conservation des scans chaque nuit
   worker:
     image: tickly:latest
     restart: unless-stopped
