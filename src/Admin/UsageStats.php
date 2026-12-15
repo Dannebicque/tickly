@@ -94,7 +94,9 @@ final readonly class UsageStats
     }
 
     /**
-     * Usages d'un compte sur les 12 derniers mois.
+     * Usages d'un compte sur les 12 derniers mois. Lu en base à chaque appel.
+     *
+     * @phpstan-impure
      *
      * @return array<string, int> par UsageKind
      */

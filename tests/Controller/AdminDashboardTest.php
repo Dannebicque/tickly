@@ -21,7 +21,6 @@ use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
-use Symfony\Component\Messenger\Transport\TransportInterface;
 
 /**
  * Tableau de bord d'usage et santé du service : chiffres globaux, tâches en échec, place occupée.
@@ -169,7 +168,6 @@ final class AdminDashboardTest extends WebTestCase
     private function failTask(string $error): string
     {
         $transport = static::getContainer()->get('messenger.transport.failed');
-        self::assertInstanceOf(TransportInterface::class, $transport);
         self::assertInstanceOf(ListableReceiverInterface::class, $transport);
         $transport->send(new Envelope(new AnonymizeOldUsage(), [
             new ErrorDetailsStamp(\RuntimeException::class, 0, $error),
