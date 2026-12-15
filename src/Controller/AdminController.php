@@ -7,6 +7,8 @@ namespace App\Controller;
 use App\Account\Plan\AccessGrantMailer;
 use App\Admin\AdminAction;
 use App\Admin\AdminAudit;
+use App\Admin\ServiceHealth;
+use App\Admin\UsageStats;
 use App\Admin\UserDirectory;
 use App\Admin\UserFilter;
 use App\Admin\UserSort;
@@ -18,6 +20,7 @@ use App\Form\SuspendAccountFormType;
 use App\Repository\AccessGrantRepository;
 use App\Repository\AdminAuditEntryRepository;
 use App\Twig\FormatExtension;
+use App\Usage\UsageKind;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -42,9 +45,13 @@ final class AdminController extends AbstractController
     private const int AUDIT_PER_PAGE = 50;
 
     #[Route('', name: 'app_admin', methods: ['GET'])]
-    public function index(): Response
+    public function dashboard(UsageStats $stats): Response
     {
-        return $this->redirectToRoute('app_admin_users');
+        return $this->render('admin/dashboard.html.twig', [
+            'totals' => $stats->totals(),
+            'months' => $stats->monthly(),
+            'kinds' => UsageKind::cases(),
+        ]);
     }
 
     #[Route('/inscrits', name: 'app_admin_users', methods: ['GET'])]
@@ -77,11 +84,13 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/inscrits/{id}', name: 'app_admin_user', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
-    public function user(User $account, UserDirectory $directory, AdminAuditEntryRepository $audit, AccessGrantRepository $grants): Response
+    public function user(User $account, UserDirectory $directory, AdminAuditEntryRepository $audit, AccessGrantRepository $grants, UsageStats $stats): Response
     {
         return $this->render('admin/user.html.twig', [
             'account' => $account,
             'exams' => $directory->examCount($account),
+            'usage' => $stats->forUser($account),
+            'kinds' => UsageKind::cases(),
             'history' => $audit->forTarget($account),
             'grant' => $grants->activeFor($account),
             'grants' => $grants->historyFor($account),
@@ -243,6 +252,56 @@ final class AdminController extends AbstractController
     private function frDay(\DateTimeImmutable $day): string
     {
         return (new FormatExtension())->frDate($day);
+    }
+
+    #[Route('/sante', name: 'app_admin_health', methods: ['GET'])]
+    public function health(ServiceHealth $health): Response
+    {
+        return $this->render('admin/health.html.twig', [
+            'queue' => $health->queue(),
+            'failed' => $health->failedTasks(),
+            'storage' => $health->storage(),
+            'staleMinutes' => ServiceHealth::STALE_MINUTES,
+        ]);
+    }
+
+    #[Route('/sante/espace', name: 'app_admin_health_storage', methods: ['POST'])]
+    public function refreshStorage(Request $request, ServiceHealth $health): Response
+    {
+        if ($this->isCsrfTokenValid('admin-storage', $request->getPayload()->getString('_token'))) {
+            $health->storage(refresh: true);
+            $this->addFlash('ok', 'La place occupée est mesurée à nouveau.');
+        }
+
+        return $this->redirectToRoute('app_admin_health', [], Response::HTTP_SEE_OTHER);
+    }
+
+    #[Route('/sante/taches/{id}/{action}', name: 'app_admin_health_task', requirements: ['id' => Requirement::DIGITS, 'action' => 'relancer|abandonner'], methods: ['POST'])]
+    public function task(
+        string $id,
+        string $action,
+        Request $request,
+        #[CurrentUser] User $admin,
+        ServiceHealth $health,
+        AdminAudit $audit,
+        EntityManagerInterface $entityManager,
+    ): Response {
+        if (!$this->isCsrfTokenValid('admin-task-'.$id, $request->getPayload()->getString('_token'))) {
+            $this->addFlash('error', 'Le formulaire a expiré. Envoyez-le à nouveau.');
+
+            return $this->redirectToRoute('app_admin_health', [], Response::HTTP_SEE_OTHER);
+        }
+        $retry = 'relancer' === $action;
+        $task = $retry ? $health->retry($id) : $health->discard($id);
+        if (null === $task) {
+            $this->addFlash('warn', 'Cette tâche n\'est plus en échec : elle a déjà été relancée ou abandonnée.');
+        } else {
+            $audit->record($admin, $retry ? AdminAction::RetryTask : AdminAction::DiscardTask, null, ['tache' => $task->label, 'erreur' => $task->error]);
+            $entityManager->flush();
+            $this->addFlash('ok', $retry ? \sprintf('Tâche relancée : %s.', $task->label) : \sprintf('Tâche abandonnée : %s.', $task->label));
+        }
+
+        return $this->redirectToRoute('app_admin_health', [], Response::HTTP_SEE_OTHER);
     }
 
     /** Raison de refuser la suspension, ou null si elle est permise. */

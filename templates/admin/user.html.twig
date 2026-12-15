@@ -19,13 +19,16 @@
                 <dt>Inscription</dt><dd>{{ account.createdAt|fr_date }}</dd>
                 <dt>Dernière connexion</dt><dd>{{ account.lastLoginAt|fr_date('jamais') }}</dd>
                 <dt>Épreuves</dt><dd>{{ exams|fr_number }}</dd>
+                {% for kind in kinds|filter(k => k.value != 'epreuve-creee') %}
+                    <dt>{{ kind.label }}<span class="sr-only">, 12 derniers mois</span></dt><dd>{{ usage[kind.value]|fr_number }}</dd>
+                {% endfor %}
                 <dt>État</dt><dd>{{ account.suspended ? 'Suspendu' : (account.emailVerified ? 'Ouvert' : 'Ouvert, adresse à confirmer') }}{{ account.superAdmin ? ', super-admin' }}</dd>
                 {% if account.suspended %}
                     <dt>Suspendu le</dt><dd>{{ account.suspendedAt|fr_date }}</dd>
                     <dt>Motif</dt><dd>{{ account.suspensionReason }}</dd>
                 {% endif %}
             </dl>
-            <p class="note" style="margin-top: 12px">Le contenu des épreuves, les copies et les élèves de ce compte ne sont pas accessibles depuis l'administration.</p>
+            <p class="note" style="margin-top: 12px">Usages sur les 12 derniers mois. Le contenu des épreuves, les copies et les élèves de ce compte ne sont pas accessibles depuis l'administration.</p>
         </section>
 
         <div>

@@ -28,14 +28,14 @@
         <div class="scroll-x">
             <table>
                 <caption class="sr-only">Actions d'administration, les plus récentes d'abord</caption>
-                <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Compte</th><th scope="col">Par</th><th scope="col">Motif</th></tr></thead>
+                <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Compte ou tâche</th><th scope="col">Par</th><th scope="col">Motif</th></tr></thead>
                 <tbody>
                     {% for entry in entries %}
                         <tr>
                             <td>{{ entry.occurredAt|fr_date }}, {{ entry.occurredAt|date('H\\hi', 'Europe/Paris') }}</td>
                             <td>{{ entry.action.label }}</td>
                             <td>
-                                {% if entry.target %}<a href="{{ path('app_admin_user', {id: entry.target.id}) }}">{{ entry.targetEmail }}</a>{% else %}{{ entry.targetEmail }} (compte supprimé){% endif %}
+                                {% if entry.target %}<a href="{{ path('app_admin_user', {id: entry.target.id}) }}">{{ entry.targetEmail }}</a>{% elseif entry.targetEmail %}{{ entry.targetEmail }} (compte supprimé){% else %}{{ entry.details.tache ?? '' }}{% endif %}
                             </td>
                             <td>{{ entry.actorLabel }}</td>
                             <td>{{ entry.details.motif ?? '' }}</td>

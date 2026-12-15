@@ -54,6 +54,8 @@ const PAGES = [
     '/epreuves/derivation/identification/copies/44',
     '/epreuves/thermo/identification',
     // Administration : le compte de démonstration est super-admin (make db)
+    '/admin',
+    '/admin/sante',
     '/admin/inscrits',
     '/admin/inscrits?premiere=1',
     '/admin/journal',
