@@ -20,6 +20,9 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[UniqueEntity(fields: ['email'], message: 'Un compte existe déjà avec cette adresse e-mail.')]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    /** Administration de l'instance : inscrits, suspensions. Donné seulement en console (app:admin:promouvoir). */
+    public const string ROLE_SUPER_ADMIN = 'ROLE_SUPER_ADMIN';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -57,6 +60,17 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $passwordResetExpiresAt = null;
+
+    /** Dernière connexion réussie (formulaire ou « Rester connecté »). */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $lastLoginAt = null;
+
+    /** Compte suspendu par un super-admin : la connexion est refusée. */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $suspendedAt = null;
+
+    #[ORM\Column(length: 200, nullable: true)]
+    private ?string $suspensionReason = null;
 
     public function __construct()
     {
@@ -138,6 +152,60 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function markEmailVerified(\DateTimeImmutable $at = new \DateTimeImmutable()): void
     {
         $this->emailVerifiedAt ??= $at;
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return \in_array(self::ROLE_SUPER_ADMIN, $this->roles, true);
+    }
+
+    public function grantSuperAdmin(): void
+    {
+        if (!$this->isSuperAdmin()) {
+            $this->roles[] = self::ROLE_SUPER_ADMIN;
+        }
+    }
+
+    public function revokeSuperAdmin(): void
+    {
+        $this->roles = array_values(array_filter($this->roles, static fn (string $role): bool => self::ROLE_SUPER_ADMIN !== $role));
+    }
+
+    public function getLastLoginAt(): ?\DateTimeImmutable
+    {
+        return $this->lastLoginAt;
+    }
+
+    public function recordLogin(\DateTimeImmutable $at = new \DateTimeImmutable()): void
+    {
+        $this->lastLoginAt = $at;
+    }
+
+    public function isSuspended(): bool
+    {
+        return null !== $this->suspendedAt;
+    }
+
+    public function getSuspendedAt(): ?\DateTimeImmutable
+    {
+        return $this->suspendedAt;
+    }
+
+    public function getSuspensionReason(): ?string
+    {
+        return $this->suspensionReason;
+    }
+
+    public function suspend(string $reason, \DateTimeImmutable $at = new \DateTimeImmutable()): void
+    {
+        $this->suspendedAt = $at;
+        $this->suspensionReason = trim($reason);
+    }
+
+    public function reinstate(): void
+    {
+        $this->suspendedAt = null;
+        $this->suspensionReason = null;
     }
 
     public function getPasswordResetExpiresAt(): ?\DateTimeImmutable

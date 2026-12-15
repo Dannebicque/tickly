@@ -1,0 +1,47 @@
+{% extends 'admin/_layout.html.twig' %}
+
+{% block title %}{{ form.vars.submitted and not form.vars.valid ? 'Erreur : ' }}Offrir un accès complet à {{ account.displayName }}{% endblock %}
+
+{% block body %}
+    <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+        <ol>
+            <li><a href="{{ path('app_admin_users') }}">Inscrits</a></li>
+            <li><a href="{{ path('app_admin_user', {id: account.id}) }}">{{ account.displayName }}</a></li>
+            <li aria-current="page">{{ current ? 'Changer la durée' : 'Offrir un accès complet' }}</li>
+        </ol>
+    </nav>
+    <div style="max-width: 640px">
+        <h1 tabindex="-1">{{ current ? 'Changer l\'accès complet de ' : 'Offrir un accès complet à ' }}{{ account.displayName }}</h1>
+        <p class="lead">Sans abonnement, {{ account.email }} n'a plus de limite de sujets, sans fin ou jusqu'à l'échéance choisie. À l'échéance, le compte revient à l'offre gratuite, sans rien perdre.</p>
+        {% if current %}
+            <twig:Alert type="info"><p>Un accès est déjà en cours {{ current.expiresOn ? 'jusqu\'au ' ~ current.expiresOn|fr_date : 'sans fin' }}. Le nouveau le remplace à partir d'aujourd'hui.</p></twig:Alert>
+        {% endif %}
+
+        {{ include('form/_error_summary.html.twig') }}
+        {{ form_start(form, {attr: {novalidate: 'novalidate', style: 'margin-top: 16px'}}) }}
+            {{ form_row(form.reason) }}
+            <fieldset class="field" aria-describedby="{{ form.duration.vars.id }}_help">
+                <legend>{{ form.duration.vars.label }}</legend>
+                <div class="chips">
+                    {% for choice in form.duration %}
+                        <label>{{ form_widget(choice) }} {{ choice.vars.label }}</label>
+                    {% endfor %}
+                </div>
+                <p class="hint" id="{{ form.duration.vars.id }}_help">{{ form.duration.vars.help }}</p>
+                {{ form_errors(form.duration) }}
+            </fieldset>
+            {{ form_row(form.until, {row_attr: {class: 'field--date'}}) }}
+            <div class="field">
+                <label class="option">
+                    {{ form_widget(form.notify, {attr: {'aria-describedby': form.notify.vars.id ~ '_help'}}) }}
+                    <span><b>{{ form.notify.vars.label }} {{ account.displayName }}</b></span>
+                </label>
+                <p class="hint" id="{{ form.notify.vars.id }}_help">{{ form.notify.vars.help }}</p>
+            </div>
+            <div class="row" style="margin-top: var(--space-4)">
+                <button class="btn btn--primary" type="submit">{{ current ? 'Remplacer l\'accès' : 'Offrir l\'accès complet' }}</button>
+                <a class="btn" href="{{ path('app_admin_user', {id: account.id}) }}">Annuler</a>
+            </div>
+        {{ form_end(form) }}
+    </div>
+{% endblock %}

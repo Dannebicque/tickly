@@ -49,6 +49,12 @@ const PAGES = [
     '/epreuves/derivation/identification?filtre=a-regler',
     '/epreuves/derivation/identification/copies/44',
     '/epreuves/thermo/identification',
+    // Administration : le compte de démonstration est super-admin (make db)
+    '/admin/inscrits',
+    '/admin/inscrits?premiere=1',
+    '/admin/journal',
+    '/admin/inscrits?offrir=1',
+    '/admin/inscrits?offrir=erreurs',
 ];
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -57,7 +63,8 @@ let failures = 0;
 /**
  * Ouvre la page. « ?erreurs=1 » envoie le formulaire vide pour auditer l'affichage des erreurs ;
  * « ?modifier=1 » ouvre la modification de la première liste (« modifier=erreurs » l'envoie avec un nom vide) ;
- * « ?mdp=1 » envoie vide le formulaire du mot de passe (compte) ; « ?apercu=1 » colle une liste d'élèves et affiche son aperçu ; « ?premiere=1 » ouvre le premier lien du tableau.
+ * « ?mdp=1 » envoie vide le formulaire du mot de passe (compte) ; « ?apercu=1 » colle une liste d'élèves et affiche son aperçu ; « ?premiere=1 » ouvre le premier lien du tableau ;
+ * « ?offrir=1 » ouvre le formulaire d'accès complet du premier inscrit (« offrir=erreurs » l'envoie vide).
  */
 async function open(page, path) {
     const [url, query] = path.split('?');
@@ -80,6 +87,15 @@ async function open(page, path) {
         if (query === 'modifier=erreurs') {
             await page.locator('main tbody input[type="text"]').first().fill('');
             await page.getByRole('button', { name: 'Enregistrer la liste' }).click();
+            await page.waitForLoadState('networkidle');
+        }
+    } else if (query?.startsWith('offrir=')) {
+        // Formulaire « Offrir un accès complet » du premier inscrit (« offrir=erreurs » l'envoie sans motif)
+        await page.locator('main tbody a').first().click();
+        await page.getByRole('link', { name: /Offrir un accès complet|Changer la durée/ }).click();
+        await page.waitForLoadState('networkidle');
+        if (query === 'offrir=erreurs') {
+            await page.locator('main form button[type="submit"]').first().click();
             await page.waitForLoadState('networkidle');
         }
     } else if (query === 'premiere=1') {

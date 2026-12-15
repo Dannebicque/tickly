@@ -1,0 +1,26 @@
+{% extends 'admin/_layout.html.twig' %}
+
+{% block title %}{{ form.vars.submitted and not form.vars.valid ? 'Erreur : ' }}Retirer l'accès complet de {{ account.displayName }}{% endblock %}
+
+{% block body %}
+    <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+        <ol>
+            <li><a href="{{ path('app_admin_users') }}">Inscrits</a></li>
+            <li><a href="{{ path('app_admin_user', {id: account.id}) }}">{{ account.displayName }}</a></li>
+            <li aria-current="page">Retirer l'accès complet</li>
+        </ol>
+    </nav>
+    <div style="max-width: 640px">
+        <h1 tabindex="-1">Retirer l'accès complet de {{ account.displayName }} ?</h1>
+        <p class="lead">L'accès offert {{ current.expiresOn ? 'jusqu\'au ' ~ current.expiresOn|fr_date : 'sans fin' }} s'arrête maintenant : le compte revient à l'offre gratuite. Ses épreuves restent.</p>
+
+        {{ include('form/_error_summary.html.twig') }}
+        {{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}
+            {{ form_row(form.reason) }}
+            <div class="row" style="margin-top: var(--space-4)">
+                <button class="btn btn--danger" type="submit">Retirer l'accès complet</button>
+                <a class="btn" href="{{ path('app_admin_user', {id: account.id}) }}">Annuler</a>
+            </div>
+        {{ form_end(form) }}
+    </div>
+{% endblock %}

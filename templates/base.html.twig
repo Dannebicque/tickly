@@ -5,6 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>{% block title %}{% endblock %} · Tickly</title>
         <meta name="description" content="Tickly : créer, imprimer et corriger des QCM papier depuis le navigateur.">
+        {% block meta %}{% endblock %}
         <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
         {# Applique le thème choisi avant l'affichage, pour éviter un flash clair en mode sombre.
            Script autorisé par son empreinte dans la CSP de deploy/docker-compose.yaml : à recalculer s'il change. #}
@@ -38,7 +39,12 @@
                 {% endif %}
                 <div class="topbar__end">
                     {% if app.user %}
-                        <p class="quota"><span class="meter" aria-hidden="true"><i style="width: 67%"></i></span><span>2 générations sur 3<span class="sr-only"> ce mois-ci</span></span></p>
+                        {% set plan = account_plan(app.user) %}
+                        {% if plan.full %}
+                            <p class="quota"><span>{{ plan.source }}{% if plan.until %}<span class="sr-only"> jusqu'au {{ plan.until|fr_date }} inclus</span>{% endif %}</span></p>
+                        {% else %}
+                            <p class="quota"><span class="meter" aria-hidden="true"><i style="width: 67%"></i></span><span>2 générations sur 3<span class="sr-only"> ce mois-ci</span></span></p>
+                        {% endif %}
                     {% endif %}
                     <a class="btn btn--sm btn--ghost" href="{{ path('app_help') }}" {% if app.current_route == 'app_help' %}aria-current="page"{% endif %}>Aide</a>
                     <button type="button" class="btn btn--sm btn--ghost" data-action="theme#toggle" data-theme-target="button" aria-pressed="false">
@@ -74,7 +80,7 @@
         <footer class="site-footer">
             <div class="wrap row" style="justify-content: space-between">
                 <p>Version en développement : prototype complet, les écrans seront affinés.</p>
-                <p><a href="{{ path('app_help') }}">Aide</a> · <a href="{{ path('app_design_system') }}">Design system</a> · <a href="https://github.com/Dannebicque/tickly">Code source (AGPL-3.0)</a></p>
+                <p>{% if is_granted('ROLE_SUPER_ADMIN') %}<a href="{{ path('app_admin') }}">Administration</a> · {% endif %}<a href="{{ path('app_help') }}">Aide</a> · <a href="{{ path('app_design_system') }}">Design system</a> · <a href="https://github.com/Dannebicque/tickly">Code source (AGPL-3.0)</a></p>
             </div>
         </footer>
     </body>

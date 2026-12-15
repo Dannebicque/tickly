@@ -1,0 +1,49 @@
+{% extends 'admin/_layout.html.twig' %}
+
+{% block title %}Journal d'administration{% endblock %}
+
+{% set params = {action: action ? action.value : null} %}
+
+{% block body %}
+    <twig:PageHead title="Journal d'administration" lead="Chaque action d'administration, en console ou depuis ces écrans. Le journal ne se modifie pas." />
+
+    <form method="get" action="{{ path('app_admin_audit') }}" class="admin-filters">
+        <div class="field">
+            <label for="audit-action">Action</label>
+            <select id="audit-action" name="action">
+                <option value="">Toutes les actions</option>
+                {% for a in enum('App\\Admin\\AdminAction').cases %}
+                    <option value="{{ a.value }}" {{ a == action ? 'selected' }}>{{ a.label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button class="btn" type="submit">Filtrer</button>
+    </form>
+
+    <p role="status" class="note" style="margin: 0 0 8px">{{ total|fr_number }} action{{ total > 1 ? 's' }}.</p>
+
+    {% if total == 0 %}
+        <p>Aucune action pour l'instant.</p>
+    {% else %}
+        <div class="scroll-x">
+            <table>
+                <caption class="sr-only">Actions d'administration, les plus récentes d'abord</caption>
+                <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Compte</th><th scope="col">Par</th><th scope="col">Motif</th></tr></thead>
+                <tbody>
+                    {% for entry in entries %}
+                        <tr>
+                            <td>{{ entry.occurredAt|fr_date }}, {{ entry.occurredAt|date('H\\hi', 'Europe/Paris') }}</td>
+                            <td>{{ entry.action.label }}</td>
+                            <td>
+                                {% if entry.target %}<a href="{{ path('app_admin_user', {id: entry.target.id}) }}">{{ entry.targetEmail }}</a>{% else %}{{ entry.targetEmail }} (compte supprimé){% endif %}
+                            </td>
+                            <td>{{ entry.actorLabel }}</td>
+                            <td>{{ entry.details.motif ?? '' }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {{ include('admin/_pager.html.twig', {route: 'app_admin_audit', label: 'du journal'}) }}
+    {% endif %}
+{% endblock %}

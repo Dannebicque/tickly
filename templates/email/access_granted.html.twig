@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <title>Un accès complet à Tickly vous est offert</title>
+</head>
+<body style="font-family: system-ui, sans-serif; font-size: 16px; line-height: 1.5;">
+    <p>Bonjour {{ user.displayName }},</p>
+    <p>Un accès complet à Tickly vous est offert, <strong>{{ grant.expiresOn ? 'jusqu\'au ' ~ grant.expiresOn|fr_date ~ ' inclus' : 'sans limite de durée' }}</strong>. Vous n'avez pas de limite de sujets et rien à payer.</p>
+    {% if grant.expiresOn %}<p>À cette date, votre compte reviendra à l'offre gratuite. Vos épreuves, vos listes d'élèves et vos notes restent. Un rappel vous sera envoyé 14 jours avant.</p>{% endif %}
+    <p><a href="{{ url('app_exam_index') }}">Ouvrir mes épreuves</a></p>
+    <p>Tickly</p>
+</body>
+</html>

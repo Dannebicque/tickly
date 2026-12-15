@@ -29,16 +29,26 @@
             </section>
         </div>
         <div class="panel">
-            <h2>Offre gratuite</h2>
-            <p style="margin-top: 8px">3 générations d'épreuve par mois, copies corrigées sans limite.</p>
-            <div class="progress" style="margin: 14px 0 6px" role="img" aria-label="2 générations utilisées sur 3"><i style="width: 67%"></i></div>
-            <p>2 générations sur 3, compteur remis à zéro le 1<sup>er</sup> janvier.</p>
+            {% set plan = account_plan(app.user) %}
+            {% if plan.full %}
+                <h2>{{ plan.source }}</h2>
+                <p style="margin-top: 8px">Pas de limite de sujets, {{ plan.until ? 'jusqu\'au ' ~ plan.until|fr_date ~ ' inclus' : 'sans limite de durée' }}.{% if plan.until %} Ensuite, votre compte revient à l'offre gratuite : vos épreuves restent.{% endif %}</p>
+            {% else %}
+                <h2>Offre gratuite</h2>
+                <p style="margin-top: 8px">3 générations d'épreuve par mois, copies corrigées sans limite.</p>
+                <div class="progress" style="margin: 14px 0 6px" role="img" aria-label="2 générations utilisées sur 3"><i style="width: 67%"></i></div>
+                <p>2 générations sur 3, compteur remis à zéro le 1<sup>er</sup> janvier.</p>
+            {% endif %}
             <h2 style="margin-top: 20px">Abonnement personnel</h2>
             <ul style="padding-left: 20px"><li>Générations illimitées</li><li>Export tableur et copies annotées en PDF</li></ul>
             <p class="note">Prix fixé après mesure des coûts d'hébergement.</p>
             <button class="btn btn--primary" type="button" style="margin-top: 12px" disabled>Passer à l'abonnement</button>
             <h2 style="margin-top: 20px">Établissement</h2>
             <p style="margin-top: 8px">Numéro d'élève de 4 à 12 chiffres, réglé pour chaque épreuve. Formule établissement et connexion par l'ENT prévues après la v1.</p>
+            {% if is_granted('ROLE_SUPER_ADMIN') %}
+                <h2 style="margin-top: 20px">Administration</h2>
+                <p style="margin-top: 8px">Vous êtes super-admin de cette instance. <a href="{{ path('app_admin') }}">Ouvrir l'administration</a> : inscrits, accès offerts, journal.</p>
+            {% endif %}
             <h2 style="margin-top: 20px">Données</h2>
             <p style="margin-top: 8px">Les scans sont effacés 6 mois après leur dépôt, avec un e-mail 14 jours avant ; les notes restent.</p>
             <p style="margin-top: 12px"><a href="{{ path('app_account_delete') }}">Supprimer mon compte et toutes mes données</a></p>
@@ -47,6 +57,6 @@
 
     <twig:DesignNotes>
         <li>Deux formulaires séparés (nom, mot de passe), chacun avec son récapitulatif d'erreurs. Changer le mot de passe déconnecte les autres appareils et garde celui-ci connecté.</li>
-        <li>Quota et abonnement relèvent des modules de l'offre hébergée (hors du cœur AGPL) : cet écran n'en montre que la place, avec des valeurs d'exemple.</li>
+        <li>Quota et abonnement relèvent des modules de l'offre hébergée (hors du cœur AGPL) : cet écran n'en montre que la place, avec des valeurs d'exemple. L'accès complet offert par un super-admin, lui, est réel (<code>AccountPlans</code>, point d'extension <code>PlanProviderInterface</code>).</li>
     </twig:DesignNotes>
 {% endblock %}

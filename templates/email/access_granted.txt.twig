@@ -1,0 +1,10 @@
+Bonjour {{ user.displayName }},
+
+Un accès complet à Tickly vous est offert, {{ grant.expiresOn ? 'jusqu\'au ' ~ grant.expiresOn|fr_date ~ ' inclus' : 'sans limite de durée' }}. Vous n'avez pas de limite de sujets et rien à payer.
+{% if grant.expiresOn %}
+À cette date, votre compte reviendra à l'offre gratuite. Vos épreuves, vos listes d'élèves et vos notes restent. Un rappel vous sera envoyé 14 jours avant.
+{% endif %}
+
+Ouvrir mes épreuves : {{ url('app_exam_index') }}
+
+Tickly
