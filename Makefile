@@ -40,7 +40,7 @@ PW_IMAGE   = mcr.microsoft.com/playwright:v$(PW_VERSION)-noble
 c ?=
 
 .PHONY: help install image-prod image-prod-check doctor build up down restart ps logs logs-php logs-scans worker-restart vite sh sh-node \
-	console composer npm vendor node_modules assets watch db db-reset \
+	console composer npm vendor node_modules assets watch db db-reset super-admin \
 	test test-php test-js test-scanner cs cs-fix lint stan qa a11y a11y-host copie ci reset
 
 ##@ Premiers pas
@@ -153,6 +153,11 @@ db: ## Crée la base, joue les migrations, crée et remplit le compte de démons
 	$(CONSOLE) doctrine:migrations:migrate --no-interaction --allow-no-migration
 	$(CONSOLE) app:compte:creer $(DEMO_EMAIL) --nom="Compte de démonstration" --mot-de-passe="$(DEMO_PASSWORD)" --si-absent
 	$(CONSOLE) app:demo:charger $(DEMO_EMAIL)
+	$(CONSOLE) app:admin:promouvoir $(DEMO_EMAIL)
+
+super-admin: ## Donne le rôle super-admin à un compte : make super-admin EMAIL=prenom.nom@exemple.fr
+	@test -n "$(EMAIL)" || (echo "Indiquez le compte : make super-admin EMAIL=prenom.nom@exemple.fr" && exit 1)
+	$(CONSOLE) app:admin:promouvoir $(EMAIL)
 
 db-reset: ## Supprime et recrée la base
 	$(CONSOLE) doctrine:database:drop --force --if-exists

@@ -80,6 +80,12 @@ Créer un compte sans passer par le site :
 docker compose exec php bin/console app:compte:creer prenom.nom@exemple.fr --nom="Prénom Nom"
 ```
 
+Donner le rôle super-admin à un compte existant (administration sur `/admin`, après une connexion par mot de passe) ; `app:admin:retirer` le retire :
+
+```bash
+docker compose exec php bin/console app:admin:promouvoir prenom.nom@exemple.fr
+```
+
 Tester l'envoi d'e-mails :
 
 ```bash
