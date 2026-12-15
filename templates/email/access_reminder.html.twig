@@ -1,14 +1,14 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="utf-8">
-    <title>Votre accès complet à Tickly prend bientôt fin</title>
-</head>
-<body style="font-family: system-ui, sans-serif; font-size: 16px; line-height: 1.5;">
+{% extends 'email/base.html.twig' %}
+{% import 'email/_macros.html.twig' as mail %}
+
+{% block preheader %}Vos épreuves, vos listes d'élèves et vos notes restent.{% endblock %}
+{% block heading %}Votre accès complet prend bientôt fin{% endblock %}
+
+{% block body %}
     <p>Bonjour {{ user.displayName }},</p>
     <p>L'accès complet à Tickly qui vous a été offert prend fin le <strong>{{ grant.expiresOn|fr_date }}</strong> au soir.</p>
     <p>Ensuite, votre compte revient à l'offre gratuite : vos épreuves, vos listes d'élèves et vos notes restent. Pour prolonger l'accès, contactez la personne qui vous l'a offert.</p>
-    <p><a href="{{ url('app_account') }}">Voir mon compte</a></p>
-    <p>Tickly</p>
-</body>
-</html>
+    {{ mail.button(url('app_account'), 'Voir mon compte', false) }}
+{% endblock %}
+
+{% block reason %}Vous recevez ce message parce qu'un accès complet à Tickly vous a été offert jusqu'au {{ grant.expiresOn|fr_date }}.{% endblock %}

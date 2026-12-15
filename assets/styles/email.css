@@ -1,0 +1,312 @@
+/*
+ * Tickly : feuille de style des e-mails (templates/email/base.html.twig).
+ *
+ * Exception à la règle des jetons : les messageries ignorent les variables CSS et light-dark().
+ * Les valeurs ci-dessous sont COPIÉES de assets/styles/tokens.css ; changez-les ensemble.
+ * Les règles simples sont incorporées aux balises à l'envoi (filtre inline_css), les règles
+ * @media (mode sombre, petit écran) restent dans <style> pour les messageries qui les lisent.
+ *
+ * Clair : fond #f4f6f9 (--color-panel), carte #ffffff (--color-bg), encre #121418,
+ *         texte secondaire #4a5260 (7,27:1 sur le fond), accent #5b2fc9 (7,79:1).
+ * Sombre : fond #0e1116, carte #161b22, encre #e8eaee, texte secondaire #a9b1be (8,01:1 sur
+ *          la carte), accent #b9a3ff (8,03:1), texte du bouton #0b1020 (8,79:1 sur l'accent).
+ */
+
+:root {
+  color-scheme: light dark;
+  supported-color-schemes: light dark;
+}
+
+body,
+.page {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  background-color: #f4f6f9;
+  color: #121418;
+  -webkit-text-size-adjust: 100%;
+  -ms-text-size-adjust: 100%;
+}
+
+/* Figtree si elle est installée, sinon la police système : aucune police chargée à distance */
+body,
+td,
+p,
+li,
+h1 {
+  font-family: Figtree, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+table {
+  border-collapse: collapse;
+  mso-table-lspace: 0pt;
+  mso-table-rspace: 0pt;
+}
+
+img {
+  border: 0;
+  outline: none;
+  text-decoration: none;
+  -ms-interpolation-mode: bicubic;
+}
+
+.preheader {
+  display: none;
+  max-height: 0;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  font-size: 1px;
+  line-height: 1px;
+  mso-hide: all;
+  color: #f4f6f9;
+}
+
+.outer {
+  padding: 24px 12px;
+}
+
+.container {
+  width: 100%;
+  max-width: 600px;
+}
+
+/* En-tête : symbole (tuile du favicon, lisible sur fond clair comme sombre) + mot en texte réel */
+.header {
+  padding: 0 4px 16px 4px;
+}
+
+.brand {
+  color: #121418;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.brand-symbol {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+
+.wordmark {
+  padding-left: 12px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 40px;
+  letter-spacing: -0.02em;
+  color: #121418;
+  text-transform: lowercase;
+}
+
+.card {
+  padding: 32px;
+  background-color: #ffffff;
+  border: 1px solid #dde2e8;
+  border-radius: 14px;
+  color: #121418;
+}
+
+h1 {
+  margin: 0 0 16px 0;
+  font-size: 24px;
+  line-height: 1.3;
+  font-weight: 800;
+  color: #121418;
+}
+
+p {
+  margin: 0 0 16px 0;
+  font-size: 16px;
+  line-height: 1.55;
+  color: #121418;
+}
+
+ul {
+  margin: 0 0 16px 0;
+  padding: 0 0 0 24px;
+}
+
+li {
+  margin: 0 0 8px 0;
+  font-size: 16px;
+  line-height: 1.55;
+  color: #121418;
+}
+
+a {
+  color: #5b2fc9;
+  text-decoration: underline;
+}
+
+strong {
+  font-weight: 700;
+}
+
+/* Bouton « à toute épreuve » : la cellule porte le fond (Outlook), le lien porte la zone cliquable */
+.button-cell {
+  border-radius: 10px;
+  background-color: #5b2fc9;
+}
+
+.button {
+  display: inline-block;
+  padding: 12px 24px;
+  border: 1px solid #5b2fc9;
+  border-radius: 10px;
+  background-color: #5b2fc9;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.button-wrap {
+  padding: 8px 0 24px 0;
+}
+
+.fallback {
+  font-size: 14px;
+  color: #4a5260;
+}
+
+.fallback-link {
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  color: #5b2fc9;
+}
+
+/* Encadré (validité d'un lien, « si vous n'êtes pas à l'origine… ») : trait gauche + titre, pas d'état par la couleur */
+.notice {
+  padding: 12px 16px;
+  background-color: #f4f6f9;
+  border-left: 4px solid #7d8797;
+  border-radius: 6px;
+}
+
+.notice p {
+  margin: 0;
+  font-size: 15px;
+}
+
+.notice-gap {
+  height: 16px;
+  font-size: 0;
+  line-height: 0;
+}
+
+.signature {
+  margin: 8px 0 0 0;
+}
+
+.footer {
+  padding: 24px 4px 0 4px;
+}
+
+.footer p {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #4a5260;
+}
+
+.footer a {
+  color: #4a5260;
+}
+
+@media screen and (max-width: 620px) {
+  .outer {
+    padding: 16px 8px !important;
+  }
+
+  .card {
+    padding: 24px 20px !important;
+  }
+
+  h1 {
+    font-size: 22px !important;
+  }
+
+  .button {
+    display: block !important;
+    text-align: center !important;
+  }
+}
+
+/* Mode sombre : Apple Mail, Outlook macOS/iOS, Thunderbird… (prefers-color-scheme),
+   Outlook.com (attributs data-ogsc / data-ogsb). Gmail applique sa propre inversion. */
+@media (prefers-color-scheme: dark) {
+  body,
+  .page,
+  .outer {
+    background-color: #0e1116 !important;
+    color: #e8eaee !important;
+  }
+
+  .card {
+    background-color: #161b22 !important;
+    border-color: #2b323c !important;
+  }
+
+  h1,
+  p,
+  li,
+  .brand,
+  .wordmark,
+  .card {
+    color: #e8eaee !important;
+  }
+
+  a,
+  .fallback-link {
+    color: #b9a3ff !important;
+  }
+
+  .button-cell,
+  .button {
+    background-color: #b9a3ff !important;
+    border-color: #b9a3ff !important;
+    color: #0b1020 !important;
+  }
+
+  .notice {
+    background-color: #0e1116 !important;
+    border-left-color: #a9b1be !important;
+  }
+
+  .fallback,
+  .footer p,
+  .footer a {
+    color: #a9b1be !important;
+  }
+
+  .preheader {
+    color: #0e1116 !important;
+  }
+}
+
+[data-ogsc] h1,
+[data-ogsc] p,
+[data-ogsc] li,
+[data-ogsc] .wordmark {
+  color: #e8eaee !important;
+}
+
+[data-ogsc] a {
+  color: #b9a3ff !important;
+}
+
+[data-ogsc] .button {
+  color: #0b1020 !important;
+}
+
+[data-ogsb] .button-cell,
+[data-ogsb] .button {
+  background-color: #b9a3ff !important;
+}
+
+[data-ogsc] .fallback,
+[data-ogsc] .footer p,
+[data-ogsc] .footer a {
+  color: #a9b1be !important;
+}

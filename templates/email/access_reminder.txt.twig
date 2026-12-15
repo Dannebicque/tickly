@@ -1,3 +1,8 @@
+{% extends 'email/base.txt.twig' %}
+
+{% block heading %}Votre accès complet prend bientôt fin{% endblock %}
+
+{% block body -%}
 Bonjour {{ user.displayName }},
 
 L'accès complet à Tickly qui vous a été offert prend fin le {{ grant.expiresOn|fr_date }} au soir.
@@ -5,5 +10,6 @@ L'accès complet à Tickly qui vous a été offert prend fin le {{ grant.expires
 Ensuite, votre compte revient à l'offre gratuite : vos épreuves, vos listes d'élèves et vos notes restent. Pour prolonger l'accès, contactez la personne qui vous l'a offert.
 
 Voir mon compte : {{ url('app_account') }}
+{%- endblock %}
 
-Tickly
+{% block reason %}Vous recevez ce message parce qu'un accès complet à Tickly vous a été offert jusqu'au {{ grant.expiresOn|fr_date }}.{% endblock %}

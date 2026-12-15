@@ -1,14 +1,16 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="utf-8">
-    <title>Confirmez votre adresse e-mail Tickly</title>
-</head>
-<body style="font-family: system-ui, sans-serif; font-size: 16px; line-height: 1.5;">
+{% extends 'email/base.html.twig' %}
+{% import 'email/_macros.html.twig' as mail %}
+
+{% block preheader %}Un clic pour confirmer votre adresse. Le lien est valable {{ days }} jours.{% endblock %}
+{% block heading %}Confirmez votre adresse e-mail{% endblock %}
+
+{% block body %}
     <p>Bonjour {{ user.displayName }},</p>
-    <p>Bienvenue sur Tickly. Pour confirmer que cette adresse est bien la vôtre, ouvrez ce lien dans les {{ days }} jours :</p>
-    <p><a href="{{ link }}">Confirmer mon adresse</a></p>
-    <p>Elle servira à vous envoyer un nouveau mot de passe si vous l'oubliez, et les avis d'effacement des scans. Si vous n'avez pas créé de compte, ignorez ce message.</p>
-    <p>Tickly</p>
-</body>
-</html>
+    <p>Bienvenue sur Tickly. Pour confirmer que cette adresse est bien la vôtre, ouvrez ce lien :</p>
+    {{ mail.button(link, 'Confirmer mon adresse') }}
+    {{ mail.notice('Valable ' ~ days ~ ' jours.', 'Passé ce délai, demandez un nouveau lien depuis votre compte.') }}
+    <p>Votre adresse servira à vous envoyer un nouveau mot de passe si vous l'oubliez, et les avis d'effacement des scans.</p>
+    {{ mail.notice('Vous n\'avez pas créé de compte ?', 'Ignorez ce message : sans confirmation, l\'adresse n\'est pas validée.') }}
+{% endblock %}
+
+{% block reason %}Vous recevez ce message parce qu'un compte Tickly vient d'être créé avec cette adresse.{% endblock %}

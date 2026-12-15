@@ -1,14 +1,18 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="utf-8">
-    <title>Un accès complet à Tickly vous est offert</title>
-</head>
-<body style="font-family: system-ui, sans-serif; font-size: 16px; line-height: 1.5;">
+{% extends 'email/base.html.twig' %}
+{% import 'email/_macros.html.twig' as mail %}
+
+{% set duration = grant.expiresOn ? 'jusqu\'au ' ~ grant.expiresOn|fr_date ~ ' inclus' : 'sans limite de durée' %}
+
+{% block preheader %}Plus de limite de sujets, rien à payer, {{ duration }}.{% endblock %}
+{% block heading %}Un accès complet à Tickly vous est offert{% endblock %}
+
+{% block body %}
     <p>Bonjour {{ user.displayName }},</p>
-    <p>Un accès complet à Tickly vous est offert, <strong>{{ grant.expiresOn ? 'jusqu\'au ' ~ grant.expiresOn|fr_date ~ ' inclus' : 'sans limite de durée' }}</strong>. Vous n'avez pas de limite de sujets et rien à payer.</p>
-    {% if grant.expiresOn %}<p>À cette date, votre compte reviendra à l'offre gratuite. Vos épreuves, vos listes d'élèves et vos notes restent. Un rappel vous sera envoyé 14 jours avant.</p>{% endif %}
-    <p><a href="{{ url('app_exam_index') }}">Ouvrir mes épreuves</a></p>
-    <p>Tickly</p>
-</body>
-</html>
+    <p>Un accès complet à Tickly vous est offert, <strong>{{ duration }}</strong>. Vous n'avez pas de limite de sujets et rien à payer.</p>
+    {% if grant.expiresOn %}
+        <p>À cette date, votre compte reviendra à l'offre gratuite. Vos épreuves, vos listes d'élèves et vos notes restent. Un rappel vous sera envoyé 14 jours avant.</p>
+    {% endif %}
+    {{ mail.button(url('app_exam_index'), 'Ouvrir mes épreuves', false) }}
+{% endblock %}
+
+{% block reason %}Vous recevez ce message parce qu'un administrateur de Tickly vous a offert un accès complet.{% endblock %}

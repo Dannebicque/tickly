@@ -1,6 +1,12 @@
 twig:
     file_name_pattern: '*.twig'
     form_themes: ['form/tickly_theme.html.twig']
+    paths:
+        # E-mails : feuille de style (incorporée aux balises) et images jointes au message
+        '%kernel.project_dir%/assets/styles': styles
+        '%kernel.project_dir%/assets/images': images
+    globals:
+        mail_identity: '@App\Mail\MailIdentity'
 
 when@test:
     twig:

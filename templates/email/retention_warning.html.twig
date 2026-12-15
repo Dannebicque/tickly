@@ -1,10 +1,10 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="utf-8">
-    <title>Des scans de copies seront bientôt effacés</title>
-</head>
-<body style="font-family: system-ui, sans-serif; font-size: 16px; line-height: 1.5;">
+{% extends 'email/base.html.twig' %}
+{% import 'email/_macros.html.twig' as mail %}
+
+{% block preheader %}Téléchargez les notes dont vous avez besoin avant le {{ first|fr_date }}.{% endblock %}
+{% block heading %}Des scans de copies seront bientôt effacés{% endblock %}
+
+{% block body %}
     <p>Bonjour {{ owner.displayName }},</p>
     <p>Tickly garde les scans des copies {{ months }} mois après leur dépôt : ils montrent l'écriture et le numéro de vos élèves. Les scans ci-dessous seront effacés à partir du <strong>{{ first|fr_date }}</strong>.</p>
     <ul>
@@ -15,9 +15,10 @@
             <li><a href="{{ url('app_deposit_index') }}">Dépôt « {{ deposit.originalName }} »</a> (pages à rattacher à la main)</li>
         {% endfor %}
     </ul>
-    <p><strong>Ce qui reste</strong> : les réponses lues, vos décisions de vérification, l'identification des élèves et les notes.<br>
-        <strong>Ce qui part</strong> : les fichiers déposés et les images des pages.</p>
+    <p><strong>Ce qui reste :</strong> les réponses lues, vos décisions de vérification, l'identification des élèves et les notes.<br>
+        <strong>Ce qui part :</strong> les fichiers déposés et les images des pages.</p>
     <p>Si vous avez besoin des notes, téléchargez-les avant cette date depuis l'étape Notes de chaque épreuve.</p>
-    <p>Tickly</p>
-</body>
-</html>
+    {{ mail.button(url('app_exam_index'), 'Ouvrir mes épreuves', false) }}
+{% endblock %}
+
+{% block reason %}Vous recevez ce message parce que des scans déposés sur votre compte Tickly arrivent au terme de leur durée de conservation ({{ months }} mois).{% endblock %}

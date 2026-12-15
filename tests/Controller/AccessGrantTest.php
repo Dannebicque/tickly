@@ -174,7 +174,7 @@ final class AccessGrantTest extends WebTestCase
         $email = self::getMailerMessage();
         self::assertNotNull($email);
         self::assertEmailAddressContains($email, 'To', $soon->getUser()->getEmail());
-        self::assertEmailHeaderSame($email, 'Subject', 'Tickly : votre accès complet prend fin le '.(new FormatExtension())->frDate($today->modify('+10 days')));
+        self::assertEmailHeaderSame($email, 'Subject', 'Votre accès complet à Tickly prend fin le '.(new FormatExtension())->frDate($today->modify('+10 days')));
 
         self::assertSame(0, $handler(new RemindExpiringAccess()), 'Une seule fois.');
     }

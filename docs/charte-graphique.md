@@ -109,6 +109,7 @@ Toutes sous licence libre SIL OFL 1.1, servies par [Fontsource](https://fontsour
 
 - **En-tête de l'application** : symbole 28 px + « Tickly » en Figtree 800, bouton principal violet. En sombre, repères violet clair et coche surligneur (automatique via les jetons).
 - **Copie imprimée** : symbole monochrome 6 mm dans l'en-tête, Libertinus Serif pour les énoncés, aucun aplat de couleur.
+- **E-mails** : tuile du favicon (PNG 40 px, joint au message) suivie de « Tickly » en texte réel, Figtree puis police système, bouton principal violet. Les messageries ignorant les jetons, `assets/styles/email.css` en recopie les valeurs claires et sombres (mêmes ratios). Détails : [e-mails.md](e-mails.md).
 - **Favicon** : `public/favicon.svg` = `tickly-favicon.svg`, lisible sur onglets clairs et sombres.
 - **Carte de partage** (1200 × 630) : fond violet `#5b2fc9`, logo blanc en haut à gauche, accroche en Figtree 800 blanc (7,79:1), un repère d'angle surligneur en bas à droite comme motif.
 

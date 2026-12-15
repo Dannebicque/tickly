@@ -1,10 +1,19 @@
+{% extends 'email/base.txt.twig' %}
+
+{% set duration = grant.expiresOn ? 'jusqu\'au ' ~ grant.expiresOn|fr_date ~ ' inclus' : 'sans limite de durée' %}
+
+{% block heading %}Un accès complet à Tickly vous est offert{% endblock %}
+
+{% block body -%}
 Bonjour {{ user.displayName }},
 
-Un accès complet à Tickly vous est offert, {{ grant.expiresOn ? 'jusqu\'au ' ~ grant.expiresOn|fr_date ~ ' inclus' : 'sans limite de durée' }}. Vous n'avez pas de limite de sujets et rien à payer.
+Un accès complet à Tickly vous est offert, {{ duration }}. Vous n'avez pas de limite de sujets et rien à payer.
 {% if grant.expiresOn %}
+
 À cette date, votre compte reviendra à l'offre gratuite. Vos épreuves, vos listes d'élèves et vos notes restent. Un rappel vous sera envoyé 14 jours avant.
 {% endif %}
 
 Ouvrir mes épreuves : {{ url('app_exam_index') }}
+{%- endblock %}
 
-Tickly
+{% block reason %}Vous recevez ce message parce qu'un administrateur de Tickly vous a offert un accès complet.{% endblock %}

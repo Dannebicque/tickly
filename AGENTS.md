@@ -59,6 +59,7 @@ La CI (`.github/workflows/ci.yaml`) lance tout cela, a11y comprise : une PR doit
 - Twig par défaut ; îlot Vue seulement pour un état client riche (éditeur, aperçu, vérification), données passées par props.
 - Tout nouvel écran : ajouté à `tests/Controller/PagesTest.php` et à `tests/a11y/audit.mjs`. Toute logique JS pure : un test `*.test.js`.
 - Typst : ne changez pas la version sans valider à nouveau le rendu de la copie. Les repères ArUco et le QR de la copie ne se touchent pas sans test de lecture (`scanner/tests`, `make test-scanner`). Le format du QR est partagé par `App\Print\PageCode` et `scanner/tickly_scanner/pagecode.py` : changez les deux ensemble.
+- E-mails : `App\Mail\TicklyEmail` (transactionnel ou information), gabarits `templates/email/<nom>.html.twig` et `.txt.twig` qui étendent `email/base.*`, ajoutés à `App\Mail\MailPreviews` (prévisualisation `/dev/e-mails`, tests). Voir [docs/e-mails.md](docs/e-mails.md).
 - Open core : pas de dépendance du cœur vers les modules de l'offre hébergée (facturation, quotas, comptes établissement).
 
 ## Pièges connus

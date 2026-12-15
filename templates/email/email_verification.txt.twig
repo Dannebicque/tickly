@@ -1,8 +1,18 @@
+{% extends 'email/base.txt.twig' %}
+
+{% block heading %}Confirmez votre adresse e-mail{% endblock %}
+
+{% block body -%}
 Bonjour {{ user.displayName }},
 
-Bienvenue sur Tickly. Pour confirmer que cette adresse est bien la vôtre, ouvrez ce lien dans les {{ days }} jours :
+Bienvenue sur Tickly. Pour confirmer que cette adresse est bien la vôtre, ouvrez ce lien :
 {{ link }}
 
-Elle servira à vous envoyer un nouveau mot de passe si vous l'oubliez, et les avis d'effacement des scans. Si vous n'avez pas créé de compte, ignorez ce message.
+Valable {{ days }} jours. Passé ce délai, demandez un nouveau lien depuis votre compte.
 
-Tickly
+Votre adresse servira à vous envoyer un nouveau mot de passe si vous l'oubliez, et les avis d'effacement des scans.
+
+Vous n'avez pas créé de compte ? Ignorez ce message : sans confirmation, l'adresse n'est pas validée.
+{%- endblock %}
+
+{% block reason %}Vous recevez ce message parce qu'un compte Tickly vient d'être créé avec cette adresse.{% endblock %}

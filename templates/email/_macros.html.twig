@@ -1,0 +1,36 @@
+{#
+    Briques des e-mails HTML (voir email/base.html.twig).
+#}
+
+{# Bouton d'action « à toute épreuve », suivi du lien en clair pour qui ne peut pas cliquer. #}
+{% macro button(url, label, fallback = true) %}
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+            <td class="button-wrap">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                        <td class="button-cell" align="center">
+                            <a class="button" href="{{ url }}">{{ label }}</a>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+    {% if fallback %}
+        <p class="fallback">Le bouton ne fonctionne pas ? Copiez ce lien dans votre navigateur :<br>
+            <a class="fallback-link" href="{{ url }}">{{ url }}</a></p>
+    {% endif %}
+{% endmacro %}
+
+{# Encadré : un titre en gras puis le texte. L'information ne passe jamais par la seule couleur. #}
+{% macro notice(title, text) %}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+            <td class="notice">
+                <p><strong>{{ title }}</strong> {{ text }}</p>
+            </td>
+        </tr>
+        <tr><td class="notice-gap">&nbsp;</td></tr>
+    </table>
+{% endmacro %}
