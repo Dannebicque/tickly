@@ -9,7 +9,7 @@
 
         {% if error %}
             <twig:Alert type="error" role="alert" style="margin-top: 16px">
-                <p><b>{{ error }}</b> Vérifiez votre saisie, puis réessayez.</p>
+                <p><b>{{ error }}</b> {{ hint }}</p>
             </twig:Alert>
         {% endif %}
 

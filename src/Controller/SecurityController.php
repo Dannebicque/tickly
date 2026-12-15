@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Account\EmailVerification;
 use App\Entity\User;
 use App\Form\RegistrationFormType;
+use App\Security\AccountSuspendedException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -33,12 +34,14 @@ final class SecurityController extends AbstractController
         $message = match (true) {
             null === $error => null,
             $error instanceof TooManyLoginAttemptsAuthenticationException => 'Trop de tentatives de connexion. Patientez une minute, puis réessayez.',
+            $error instanceof AccountSuspendedException => 'Ce compte est suspendu.',
             default => 'Adresse e-mail ou mot de passe incorrect.',
         };
 
         return $this->render('security/login.html.twig', [
             'last_email' => $authenticationUtils->getLastUsername(),
             'error' => $message,
+            'hint' => $error instanceof AccountSuspendedException ? 'Pour en connaître la raison ou le faire réactiver, écrivez à l\'administrateur de Tickly.' : 'Vérifiez votre saisie, puis réessayez.',
         ], new Response(status: null === $message ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }
 

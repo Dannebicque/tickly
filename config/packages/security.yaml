@@ -16,6 +16,9 @@ security:
         main:
             lazy: true
             provider: app_user_provider
+            # Refuse la connexion d'un compte suspendu (App\Security\UserChecker)
+            user_checker: App\Security\UserChecker
+            # Pas de switch_user : un super-admin ne doit jamais pouvoir ouvrir les épreuves d'un autre compte.
             form_login:
                 login_path: app_login
                 check_path: app_login
@@ -39,6 +42,8 @@ security:
     access_control:
         - { path: ^/(connexion|inscription|aide|design-system|mot-de-passe-oublie|mot-de-passe/.+|verifier-adresse/\d+)$, roles: PUBLIC_ACCESS }
         - { path: ^/(epreuves|eleves|compte), roles: ROLE_USER }
+        # Administration : le rôle est vérifié ici, la connexion par mot de passe dans AdminController
+        - { path: ^/admin, roles: ROLE_SUPER_ADMIN }
 
 when@test:
     security:
