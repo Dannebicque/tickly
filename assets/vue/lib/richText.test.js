@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { richTokens, richToHtml } from './richText.js';
+import { latexText } from './latexFormat.js';
+import { emphasisSpans, richTokens, richToHtml } from './richText.js';
 
 test('le code est repéré en bloc et dans la phrase, sans être lu comme une formule', () => {
     const text = 'Que vaut `len("$a$")` ?\n```Python\nx = 1  # $\nprint(x)\n```\nFin $x^2$';
@@ -40,4 +41,13 @@ test('les images envoyées s’affichent avec leur texte alternatif', async () =
     assert.deepEqual(richTokens('![x](https://exemple.fr/a.png)'), [{ t: '![x](https://exemple.fr/a.png)' }]);
     assert.equal(richToHtml('![A "B"](0123456789abcdef.png)', { imageUrl: (n) => `/img/${n}` }), '<img class="paper-img" src="/img/0123456789abcdef.png" alt="A &quot;B&quot;">');
     assert.equal(richToHtml('![Courbe](0123456789abcdef.png)'), '<span class="paper-img-missing">[image : Courbe]</span>');
+});
+
+test('gras et italique, hors formules et sans couper 2*3*4', () => {
+    assert.deepEqual(emphasisSpans('Un **mot** et *un autre*.'), [['Un ', ''], ['mot', 'b'], [' et ', ''], ['un autre', 'i'], ['.', '']]);
+    assert.deepEqual(emphasisSpans('2*3*4 et a * b'), [['2*3*4 et a * b', '']]);
+    assert.deepEqual(emphasisSpans('Soit **$a*b*c$ positif**'), [['Soit ', ''], ['$a*b*c$ positif', 'b']]);
+    assert.deepEqual(emphasisSpans('\\*pas\\* en italique'), [['*pas* en italique', '']]);
+    assert.equal(richToHtml('Le **mot** <b>'), 'Le <strong>mot</strong> &lt;b&gt;');
+    assert.equal(latexText('Un **mot** et *un autre*'), 'Un \\textbf{mot} et \\emph{un autre}');
 });

@@ -14,6 +14,7 @@ namespace App\Exam;
  *   `x = 1`          code dans la phrase
  *   ![description](0123456789abcdef.png)   image envoyée avec l'épreuve (ExamImages), texte alternatif obligatoire
  *   [annexe:programme]                     renvoi à une annexe du sujet, imprimé « annexe A » (Appendices)
+ *   **gras**, *italique*                   dans le texte (emphasis()), hors formules ; \* pour un astérisque
  *
  * Le reste est du texte, avec ses formules $…$. Le code n'est jamais lu comme une formule.
  */
@@ -63,6 +64,44 @@ final class RichText
         }
 
         return $tokens;
+    }
+
+    /**
+     * Découpe un texte (hors code) en morceaux simples, en gras (**…**) ou en italique (*…*).
+     * Les formules $…$ ne sont jamais coupées : un astérisque y reste un astérisque.
+     * Un astérisque collé à une lettre ou un chiffre (2*3*4) n'ouvre ni ne ferme rien ; \* en écrit un.
+     * Même règle que emphasisSpans() de assets/vue/lib/richText.js.
+     *
+     * @return list<array{string, ''|'b'|'i'}> texte et style de chaque morceau
+     */
+    public static function emphasis(string $text): array
+    {
+        if (!str_contains($text, '*')) {
+            return [[$text, '']];
+        }
+        // Formules et astérisques échappés masqués (même longueur) : ils ne servent jamais de délimiteurs
+        $masked = (string) preg_replace_callback('/(?<!\\\\)\$[^$]*(?<!\\\\)\$|\\\\\*/u', static fn (array $m): string => str_repeat("\x01", \strlen($m[0])), $text);
+        $pattern = '/\*\*(?=\S)([^\n]+?)(?<=\S)\*\*|(?<![\p{L}\p{N}*\x01])\*(?=[^\s*])([^\n*]+?)(?<=\S)\*(?![\p{L}\p{N}*])/u';
+        preg_match_all($pattern, $masked, $matches, \PREG_SET_ORDER | \PREG_OFFSET_CAPTURE | \PREG_UNMATCHED_AS_NULL);
+
+        $spans = [];
+        $offset = 0;
+        $plain = static fn (string $part): string => str_replace('\\*', '*', $part);
+        foreach ($matches as $m) {
+            $start = (int) $m[0][1];
+            if ($start > $offset) {
+                $spans[] = [$plain(substr($text, $offset, $start - $offset)), ''];
+            }
+            $bold = null !== $m[1][0];
+            $inner = $bold ? $m[1] : $m[2];
+            $spans[] = [$plain(substr($text, (int) $inner[1], \strlen((string) $inner[0]))), $bold ? 'b' : 'i'];
+            $offset = $start + \strlen((string) $m[0][0]);
+        }
+        if ($offset < \strlen($text)) {
+            $spans[] = [$plain(substr($text, $offset)), ''];
+        }
+
+        return $spans;
     }
 
     /** La ligne ouvre ou ferme-t-elle un bloc de code ? */
