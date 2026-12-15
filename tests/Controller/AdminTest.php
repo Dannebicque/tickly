@@ -79,8 +79,10 @@ final class AdminTest extends WebTestCase
 
         $crawler = $client->request('GET', '/admin/inscrits?tri=nom&ordre=asc');
         self::assertSelectorExists('th[aria-sort="ascending"] a:contains("Nom")');
-        self::assertSelectorExists('nav a[aria-current="page"]:contains("Administration")');
+        self::assertSelectorExists('footer a[href="/admin"]:contains("Administration")');
         self::assertSelectorExists('meta[name="robots"][content="noindex, nofollow"]');
+        $client->request('GET', '/compte');
+        self::assertSelectorExists('main a[href="/admin"]:contains("Ouvrir l\'administration")');
 
         $client->request('GET', '/admin/inscrits/'.$other->getId());
         self::assertResponseIsSuccessful();

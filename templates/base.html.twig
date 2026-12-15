@@ -34,9 +34,6 @@
                             <li><a href="{{ path('app_deposit_index') }}" {% if section == 'deposits' %}aria-current="page"{% endif %}>Déposer des scans</a></li>
                             <li><a href="{{ path('app_student_list_index') }}" {% if section == 'students' %}aria-current="page"{% endif %}>Listes d'élèves</a></li>
                             <li><a href="{{ path('app_account') }}" {% if section == 'app_account' %}aria-current="page"{% endif %}>Compte</a></li>
-                            {% if is_granted('ROLE_SUPER_ADMIN') %}
-                                <li><a href="{{ path('app_admin') }}" {% if app.current_route starts with 'app_admin' %}aria-current="page"{% endif %}>Administration</a></li>
-                            {% endif %}
                         </ul>
                     </nav>
                 {% endif %}
@@ -83,7 +80,7 @@
         <footer class="site-footer">
             <div class="wrap row" style="justify-content: space-between">
                 <p>Version en développement : prototype complet, les écrans seront affinés.</p>
-                <p><a href="{{ path('app_help') }}">Aide</a> · <a href="{{ path('app_design_system') }}">Design system</a> · <a href="https://github.com/Dannebicque/tickly">Code source (AGPL-3.0)</a></p>
+                <p>{% if is_granted('ROLE_SUPER_ADMIN') %}<a href="{{ path('app_admin') }}">Administration</a> · {% endif %}<a href="{{ path('app_help') }}">Aide</a> · <a href="{{ path('app_design_system') }}">Design system</a> · <a href="https://github.com/Dannebicque/tickly">Code source (AGPL-3.0)</a></p>
             </div>
         </footer>
     </body>
