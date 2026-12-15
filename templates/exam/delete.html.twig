@@ -1,16 +1,63 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Supprimer – {{ exam.title }}{% endblock %}
+{% block title %}{{ form.vars.submitted and not form.vars.valid ? 'Erreur : ' }}Supprimer – {{ exam.title }}{% endblock %}
 
 {% block body %}
+    {% set s = summary %}
     <div style="max-width: 640px">
+        <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+            <ol>
+                <li><a href="{{ path('app_exam_index') }}">Épreuves</a></li>
+                <li><a href="{{ path(exam.currentStep.route, {slug: exam.slug}) }}">{{ exam.title }}</a></li>
+                <li><a href="{{ path('app_exam_edit', {slug: exam.slug}) }}">Modifier</a></li>
+                <li aria-current="page">Supprimer</li>
+            </ol>
+        </nav>
         <h1 tabindex="-1">Supprimer « {{ exam.title }} » ?</h1>
-        <p class="lead">Le sujet ({{ exam.questions|length }} question{{ exam.questions|length > 1 ? 's' }}) et ses réglages seront effacés. Cette action est définitive.</p>
+        <p class="lead">Cette action est définitive : rien ne pourra être récupéré.</p>
 
-        <form method="post" action="{{ path('app_exam_delete', {slug: exam.slug}) }}" class="row" style="margin-top: var(--space-5)">
-            <input type="hidden" name="_token" value="{{ csrf_token('delete-exam-' ~ exam.id) }}">
-            <button class="btn btn--danger" type="submit">Supprimer définitivement</button>
-            <a class="btn" href="{{ path('app_exam_edit', {slug: exam.slug}) }}">Annuler</a>
-        </form>
+        <section class="card card--danger" aria-labelledby="supprime-titre" style="margin-top: var(--space-5)">
+            <h2 id="supprime-titre"><twig:Icon name="warning" size="22" /> Ce qui sera effacé</h2>
+            <ul class="deletion-list">
+                <li>le sujet ({{ s.questions }} question{{ s.questions > 1 ? 's' }}{% if s.images > 0 %}, {{ s.images }} image{{ s.images > 1 ? 's' }}{% endif %}), la mise en page et le barème ;</li>
+                {% if s.generatedCopies > 0 %}
+                    <li>les {{ s.generatedCopies }} copies générées et le corrigé ;</li>
+                {% endif %}
+                {% if s.scanFiles > 0 %}
+                    <li>{{ s.scanFiles }} fichier{{ s.scanFiles > 1 ? 's' }} de scans ({{ s.scanPages }} page{{ s.scanPages > 1 ? 's' }} lue{{ s.scanPages > 1 ? 's' }}) et les vérifications faites ;</li>
+                {% endif %}
+                {% if s.identifications > 0 %}
+                    <li>l'identification des copies ({{ s.identifications }} choix enregistré{{ s.identifications > 1 ? 's' }}) ;</li>
+                {% endif %}
+                {% if s.hasGrades %}
+                    <li>les notes et les copies annotées ;</li>
+                {% endif %}
+                <li>le titre, la date et les réglages de l'épreuve.</li>
+            </ul>
+            {% if s.pendingReadings > 0 %}
+                <p style="margin-top: 12px">La lecture de {{ s.pendingReadings }} fichier{{ s.pendingReadings > 1 ? 's' }} de scans, en attente ou en cours, sera arrêtée.</p>
+            {% endif %}
+        </section>
+
+        <h2 style="margin-top: var(--space-5)">Ce qui est gardé</h2>
+        <ul class="deletion-list">
+            {% if exam.studentList %}
+                <li>la liste d'élèves « {{ exam.studentList.name }} », utilisable pour vos autres épreuves ;</li>
+            {% endif %}
+            <li>vos autres épreuves et les fichiers déposés depuis la page Dépôts.</li>
+        </ul>
+
+        {% if s.hasGrades %}
+            <twig:Alert style="margin-top: var(--space-4)"><p>Besoin des notes ? <a href="{{ path('app_exam_notes', {slug: exam.slug}) }}">Téléchargez-les d'abord à l'étape Notes</a>.</p></twig:Alert>
+        {% endif %}
+
+        <div style="margin-top: var(--space-5)">{{ include('form/_error_summary.html.twig') }}</div>
+        {{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}
+            {{ form_row(form.title) }}
+            <div class="row" style="margin-top: var(--space-4)">
+                <button class="btn btn--danger" type="submit">Supprimer définitivement l'épreuve</button>
+                <a class="btn" href="{{ path('app_exam_edit', {slug: exam.slug}) }}">Annuler</a>
+            </div>
+        {{ form_end(form) }}
     </div>
 {% endblock %}

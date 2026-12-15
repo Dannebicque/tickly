@@ -34,10 +34,11 @@
             </form>
         </div>
 
-        <div class="panel" style="margin-top: var(--space-4)">
-            <h2>Supprimer l'épreuve</h2>
-            <p>Le sujet et ses réglages seront effacés.</p>
-            <a class="btn btn--sm" href="{{ path('app_exam_delete', {slug: exam.slug}) }}" style="margin-top: 12px">Supprimer l'épreuve…</a>
-        </div>
+        <section class="card card--danger" aria-labelledby="zone-danger-titre" style="margin-top: var(--space-6)">
+            <h2 id="zone-danger-titre"><twig:Icon name="warning" size="22" /> Zone de danger</h2>
+            <h3 style="margin-top: var(--space-4)">Supprimer l'épreuve</h3>
+            <p style="margin-top: 4px">Le sujet, les copies générées, les scans, l'identification et les notes seront effacés, sans retour possible. Un récapitulatif vous sera montré avant de confirmer.</p>
+            <a class="btn btn--danger" href="{{ path('app_exam_delete', {slug: exam.slug}) }}" style="margin-top: 12px">Supprimer l'épreuve…</a>
+        </section>
     </div>
 {% endblock %}

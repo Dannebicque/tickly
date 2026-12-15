@@ -77,7 +77,7 @@ final class ExamImageTest extends WebTestCase
         self::assertSame([$name], $images->names($copy));
 
         $client->request('GET', '/epreuves/'.$slug.'/supprimer');
-        $client->submitForm('Supprimer définitivement');
+        $client->submitForm('Supprimer définitivement l\'épreuve', ['delete_exam_form[title]' => $copy->getTitle()]);
         self::assertSame([], $images->names($copy));
     }
 

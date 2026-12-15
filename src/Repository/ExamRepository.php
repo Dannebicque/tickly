@@ -40,4 +40,13 @@ final class ExamRepository extends ServiceEntityRepository
     {
         return null !== $this->findOneByOwnerAndSlug($owner, $slug);
     }
+
+    /** L'épreuve est-elle encore en base ? Lu en base, sans la mémoire de Doctrine (suppression par une autre requête). */
+    public function stillExists(Exam $exam): bool
+    {
+        return null !== $exam->getId() && 0 < (int) $this->getEntityManager()
+            ->createQuery(\sprintf('SELECT COUNT(e.id) FROM %s e WHERE e.id = :id', Exam::class))
+            ->setParameter('id', $exam->getId())
+            ->getSingleScalarResult();
+    }
 }

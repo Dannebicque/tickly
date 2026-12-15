@@ -32,3 +32,11 @@
 .identity dt { font-weight: 600; }
 .identity dd { margin: 0; overflow-wrap: anywhere; }
 .panel > summary { cursor: pointer; padding-block: 10px; }
+
+/* Zone de danger : actions définitives (suppression), bordure et titre en couleur d'erreur.
+   Le titre et l'icône disent aussi le danger : jamais la couleur seule. */
+.card--danger { border: 2px solid var(--color-err); }
+.card--danger > :is(h2, h3):first-child { display: flex; align-items: center; gap: 8px; color: var(--color-err); }
+.card--danger > :is(h2, h3):first-child svg { flex: none; }
+.deletion-list { padding-left: 20px; margin: 8px 0 0; }
+.deletion-list li + li { margin-top: 4px; }

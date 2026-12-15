@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace App\Account;
 
 use App\Entity\User;
-use App\Exam\ExamImages;
-use App\Print\CopyGenerator;
+use App\Exam\ExamDeletion;
 use App\Repository\ExamRepository;
 use App\Scan\ScanStorage;
 use Doctrine\ORM\EntityManagerInterface;
@@ -22,8 +21,7 @@ final readonly class AccountDeletion
     public function __construct(
         private ExamRepository $exams,
         private ScanStorage $scans,
-        private CopyGenerator $copies,
-        private ExamImages $images,
+        private ExamDeletion $examDeletion,
         private EntityManagerInterface $entityManager,
     ) {
     }
@@ -31,9 +29,7 @@ final readonly class AccountDeletion
     public function delete(User $user): void
     {
         foreach ($this->exams->findBy(['owner' => $user]) as $exam) {
-            $this->scans->removeExam($exam);
-            $this->copies->remove($exam);
-            $this->images->remove($exam);
+            $this->examDeletion->removeFiles($exam);
         }
         $this->scans->removeOwnerDeposits($user);
 
