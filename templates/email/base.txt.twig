@@ -1,0 +1,27 @@
+{#- Gabarit commun des e-mails en texte brut : même plan que email/base.html.twig.
+    Twig retire le saut de ligne qui suit une balise de bloc : {{ nl }} remet les lignes vides. -#}
+{% set nl %}
+
+{% endset %}
+{% block heading %}{{ email.subject }}{% endblock %}{{ nl ~ nl }}
+{%- block body %}{% endblock %}{{ nl }}
+L'équipe Tickly
+
+{{ '-- ' }}
+{% block reason %}{% endblock %}{{ nl }}
+{% if category == 'information' -%}
+Vous ne souhaitez plus recevoir ces nouvelles ? Se désinscrire en un clic : {{ unsubscribe_url }}
+{%- else -%}
+C'est un message de service lié à votre compte : il ne contient pas de publicité et ne propose donc pas de désinscription.
+{%- endif %}{{ nl }}
+{% if mail_identity.replyTo -%}
+Une question ? Répondez simplement à ce message.
+{%- else -%}
+Ce message part d'une adresse qui ne lit pas les réponses.{% if mail_identity.supportEmail %} Pour nous écrire : {{ mail_identity.supportEmail }}{% endif %}
+{%- endif %}{{ nl }}
+Pas de pixel de suivi ni de lien pisté dans ce message.
+Tickly, création et correction de QCM papier{% if mail_identity.publisherName %}, service édité par {{ mail_identity.publisherName }}{% endif %}{% if mail_identity.publisherAddress %}, {{ mail_identity.publisherAddress }}{% endif %}.
+{% if mail_identity.privacyUrl %}Confidentialité : {{ mail_identity.privacyUrl }}
+{% endif %}
+{%- if mail_identity.legalUrl %}Mentions légales : {{ mail_identity.legalUrl }}
+{% endif %}

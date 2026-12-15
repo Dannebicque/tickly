@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Account;
 
 use App\Entity\User;
+use App\Mail\TicklyEmail;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
@@ -31,8 +31,6 @@ final readonly class PasswordReset
         private EntityManagerInterface $entityManager,
         private MailerInterface $mailer,
         private LoggerInterface $logger,
-        #[Autowire('%env(MAILER_SENDER)%')]
-        private string $sender,
     ) {
     }
 
@@ -52,16 +50,21 @@ final readonly class PasswordReset
         $this->entityManager->flush();
 
         try {
-            $this->mailer->send((new TemplatedEmail())
-                ->from(Address::create($this->sender))
-                ->to(new Address($user->getEmail(), $user->getDisplayName()))
-                ->subject('Choisir un nouveau mot de passe Tickly')
-                ->htmlTemplate('email/password_reset.html.twig')
-                ->textTemplate('email/password_reset.txt.twig')
-                ->context(['user' => $user, 'token' => $token, 'minutes' => self::LIFETIME_MINUTES]));
+            $this->mailer->send($this->email($user, $token));
         } catch (TransportExceptionInterface $e) {
             $this->logger->error('Lien de mot de passe non envoyé à {email} : {error}', ['email' => $user->getEmail(), 'error' => $e->getMessage()]);
         }
+    }
+
+    /** L'e-mail qui porte le lien (aussi pour la prévisualisation). */
+    public function email(User $user, string $token): TemplatedEmail
+    {
+        return TicklyEmail::transactional(
+            new Address($user->getEmail(), $user->getDisplayName()),
+            'Choisissez un nouveau mot de passe Tickly',
+            'password_reset',
+            ['user' => $user, 'token' => $token, 'minutes' => self::LIFETIME_MINUTES],
+        );
     }
 
     /** Le compte que ce lien permet de modifier, s'il est encore valable. */

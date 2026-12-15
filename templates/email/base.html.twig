@@ -1,0 +1,79 @@
+{#
+    Gabarit commun des e-mails HTML (voir docs/e-mails.md).
+    Mise en page en tableaux (600 px), styles incorporés aux balises à l'envoi, mode sombre
+    par prefers-color-scheme, aucune image distante ni pixel de suivi : le symbole est joint au
+    message. Blocs : preheader (aperçu dans la boîte de réception), heading (h1 unique), body,
+    reason (pourquoi la personne reçoit ce message).
+    La version texte suit le même plan : email/base.txt.twig.
+#}
+{%- apply inline_css -%}
+<!DOCTYPE html>
+<html lang="fr" dir="ltr" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="x-apple-disable-message-reformatting">
+    <meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <title>{{ email.subject }}</title>
+    <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
+    <style>{{ source('@styles/email.css')|email_css }}</style>
+</head>
+<body class="page">
+<div role="article" aria-roledescription="e-mail" aria-label="{{ email.subject }}" lang="fr" dir="ltr" class="page">
+    <div class="preheader" aria-hidden="true">{% block preheader %}{% endblock %}{% for i in 1..80 %}&#847;&zwnj;&nbsp;{% endfor %}</div>
+    <table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+            <td class="outer" align="center">
+                <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td><![endif]-->
+                <table role="presentation" class="container" width="100%" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                        <td class="header">
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                                <tr>
+                                    <td><img class="brand-symbol" src="{{ email.image('@images/email/tickly-symbole.png') }}" width="40" height="40" alt=""></td>
+                                    <td class="wordmark"><a class="brand" href="{{ url('app_home') }}">Tickly</a></td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="card">
+                            <h1>{% block heading %}{{ email.subject }}{% endblock %}</h1>
+                            {% block body %}{% endblock %}
+                            <p class="signature">L'équipe Tickly</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="footer">
+                            <p>{% block reason %}{% endblock %}</p>
+                            {% if category == 'information' %}
+                                <p>Vous ne souhaitez plus recevoir ces nouvelles ? <a href="{{ unsubscribe_url }}">Se désinscrire en un clic</a>.</p>
+                            {% else %}
+                                <p>C'est un message de service lié à votre compte : il ne contient pas de publicité et ne propose donc pas de désinscription.</p>
+                            {% endif %}
+                            {% set support = mail_identity.supportEmail %}
+                            {% if mail_identity.replyTo %}
+                                <p>Une question ? Répondez simplement à ce message.</p>
+                            {% else %}
+                                <p>Ce message part d'une adresse qui ne lit pas les réponses.{% if support %} Pour nous écrire : <a href="mailto:{{ support }}">{{ support }}</a>.{% endif %}</p>
+                            {% endif %}
+                            <p>Pas de pixel de suivi ni de lien pisté dans ce message.</p>
+                            {% set publisher = mail_identity.publisherName %}
+                            {% set address = mail_identity.publisherAddress %}
+                            <p>Tickly, création et correction de QCM papier{% if publisher %}, service édité par {{ publisher }}{% endif %}{% if address %}, {{ address }}{% endif %}.
+                                {%- if mail_identity.privacyUrl %} <a href="{{ mail_identity.privacyUrl }}">Confidentialité</a>{% endif %}
+                                {%- if mail_identity.privacyUrl and mail_identity.legalUrl %} ·{% endif %}
+                                {%- if mail_identity.legalUrl %} <a href="{{ mail_identity.legalUrl }}">Mentions légales</a>{% endif %}</p>
+                        </td>
+                    </tr>
+                </table>
+                <!--[if mso]></td></tr></table><![endif]-->
+            </td>
+        </tr>
+    </table>
+</div>
+</body>
+</html>
+{%- endapply -%}

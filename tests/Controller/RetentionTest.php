@@ -50,7 +50,7 @@ final class RetentionTest extends WebTestCase
         $email = self::getMailerMessage();
         self::assertInstanceOf(TemplatedEmail::class, $email);
         self::assertEmailAddressContains($email, 'To', $teacher->getEmail());
-        self::assertEmailHeaderSame($email, 'Subject', 'Tickly : des scans de copies seront effacés à partir du 10 juillet 2026');
+        self::assertEmailHeaderSame($email, 'Subject', 'Des scans de copies seront effacés à partir du 10 juillet 2026');
         self::assertEmailTextBodyContains($email, 'Dérivation, contrôle 2 : 1 fichier, effacé à partir du 10 juillet 2026');
         self::assertEmailTextBodyContains($email, 'Dépôt « paquet.pdf »');
         self::assertEmailTextBodyContains($email, 'Ce qui reste : les réponses lues');

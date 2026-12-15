@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Account;
 
 use App\Entity\User;
+use App\Mail\TicklyEmail;
 use Psr\Log\LoggerInterface;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -31,30 +31,13 @@ final readonly class EmailVerification
         private UrlGeneratorInterface $urls,
         private MailerInterface $mailer,
         private LoggerInterface $logger,
-        #[Autowire('%env(MAILER_SENDER)%')]
-        private string $sender,
     ) {
     }
 
     public function send(User $user): bool
     {
-        $url = $this->urls->generate('app_email_verify', [
-            'id' => $user->getId(),
-            'adresse' => self::emailHash($user),
-        ], UrlGeneratorInterface::ABSOLUTE_URL);
-
         try {
-            $this->mailer->send((new TemplatedEmail())
-                ->from(Address::create($this->sender))
-                ->to(new Address($user->getEmail(), $user->getDisplayName()))
-                ->subject('Confirmez votre adresse e-mail Tickly')
-                ->htmlTemplate('email/email_verification.html.twig')
-                ->textTemplate('email/email_verification.txt.twig')
-                ->context([
-                    'user' => $user,
-                    'link' => $this->signer->sign($url, new \DateInterval(\sprintf('P%dD', self::LIFETIME_DAYS))),
-                    'days' => self::LIFETIME_DAYS,
-                ]));
+            $this->mailer->send($this->email($user));
         } catch (TransportExceptionInterface $e) {
             $this->logger->error('Lien de confirmation non envoyé à {email} : {error}', ['email' => $user->getEmail(), 'error' => $e->getMessage()]);
 
@@ -62,6 +45,26 @@ final readonly class EmailVerification
         }
 
         return true;
+    }
+
+    /** L'e-mail qui porte le lien signé (aussi pour la prévisualisation). */
+    public function email(User $user): TemplatedEmail
+    {
+        $url = $this->urls->generate('app_email_verify', [
+            'id' => $user->getId(),
+            'adresse' => self::emailHash($user),
+        ], UrlGeneratorInterface::ABSOLUTE_URL);
+
+        return TicklyEmail::transactional(
+            new Address($user->getEmail(), $user->getDisplayName()),
+            'Confirmez votre adresse e-mail Tickly',
+            'email_verification',
+            [
+                'user' => $user,
+                'link' => $this->signer->sign($url, new \DateInterval(\sprintf('P%dD', self::LIFETIME_DAYS))),
+                'days' => self::LIFETIME_DAYS,
+            ],
+        );
     }
 
     /** Le lien est-il signé, encore valable, et fait pour l'adresse actuelle de ce compte ? */

@@ -7,6 +7,7 @@ namespace App\Retention;
 use App\Entity\ScanDeposit;
 use App\Entity\ScanFile;
 use App\Entity\User;
+use App\Mail\TicklyEmail;
 use App\Repository\ScanDepositRepository;
 use App\Repository\ScanFileRepository;
 use App\Scan\ScanStorage;
@@ -14,7 +15,6 @@ use App\Twig\FormatExtension;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
@@ -36,8 +36,6 @@ final readonly class ScanPurger
         private EntityManagerInterface $entityManager,
         private MailerInterface $mailer,
         private LoggerInterface $logger,
-        #[Autowire('%env(MAILER_SENDER)%')]
-        private string $sender,
     ) {
     }
 
@@ -82,7 +80,7 @@ final readonly class ScanPurger
                 continue;
             }
             try {
-                $this->mailer->send($this->warning($group['owner'], $group['files'], $group['deposits'], $now));
+                $this->mailer->send($this->warningEmail($group['owner'], $group['files'], $group['deposits'], $now));
             } catch (TransportExceptionInterface $e) {
                 // Rien n'est marqué : l'avertissement repart demain, et l'effacement attend
                 $this->logger->error('Avertissement de conservation non envoyé à {email} : {error}', ['email' => $group['owner']->getEmail(), 'error' => $e->getMessage()]);
@@ -103,10 +101,12 @@ final readonly class ScanPurger
     }
 
     /**
+     * L'avertissement envoyé à un enseignant (aussi pour la prévisualisation).
+     *
      * @param list<ScanFile>    $files
      * @param list<ScanDeposit> $deposits
      */
-    private function warning(User $owner, array $files, array $deposits, \DateTimeImmutable $now): TemplatedEmail
+    public function warningEmail(User $owner, array $files, array $deposits, \DateTimeImmutable $now): TemplatedEmail
     {
         $exams = [];
         foreach ($files as $file) {
@@ -122,18 +122,17 @@ final readonly class ScanPurger
             [...$files, ...$deposits],
         ));
 
-        return (new TemplatedEmail())
-            ->from(Address::create($this->sender))
-            ->to(new Address($owner->getEmail(), $owner->getDisplayName()))
-            ->subject('Tickly : des scans de copies seront effacés à partir du '.(new FormatExtension())->frDate($first))
-            ->htmlTemplate('email/retention_warning.html.twig')
-            ->textTemplate('email/retention_warning.txt.twig')
-            ->context([
+        return TicklyEmail::transactional(
+            new Address($owner->getEmail(), $owner->getDisplayName()),
+            'Des scans de copies seront effacés à partir du '.(new FormatExtension())->frDate($first),
+            'retention_warning',
+            [
                 'owner' => $owner,
                 'exams' => array_values($exams),
                 'deposits' => $deposits,
                 'first' => $first,
                 'months' => ScanRetention::MONTHS,
-            ]);
+            ],
+        );
     }
 }

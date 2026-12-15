@@ -1,3 +1,8 @@
+{% extends 'email/base.txt.twig' %}
+
+{% block heading %}Des scans de copies seront bientôt effacés{% endblock %}
+
+{% block body -%}
 Bonjour {{ owner.displayName }},
 
 Tickly garde les scans des copies {{ months }} mois après leur dépôt : ils montrent l'écriture et le numéro de vos élèves. Les scans ci-dessous seront effacés à partir du {{ first|fr_date }}.
@@ -16,4 +21,7 @@ Ce qui part : les fichiers déposés et les images des pages.
 
 Si vous avez besoin des notes, téléchargez-les avant cette date depuis l'étape Notes de chaque épreuve.
 
-Tickly
+Ouvrir mes épreuves : {{ url('app_exam_index') }}
+{%- endblock %}
+
+{% block reason %}Vous recevez ce message parce que des scans déposés sur votre compte Tickly arrivent au terme de leur durée de conservation ({{ months }} mois).{% endblock %}
