@@ -121,4 +121,44 @@ final class AmcTxtImporterTest extends TestCase
 
         self::assertSame([], $result->items);
     }
+
+    /** Fichier AMC-TXT sans en-tête, tel qu'un enseignant le copie : voir tests/Fixtures/import. */
+    public function testFileWithoutHeaderIsRead(): void
+    {
+        $result = (new AmcTxtImporter())->parse((string) file_get_contents(__DIR__.'/../../Fixtures/import/amc-sans-en-tete.txt'));
+        $items = $result->items;
+
+        self::assertSame(['q', 'q', 'q', 'q', 'grp', 'q', 'q', 'q'], array_column($items, 'k'));
+        self::assertSame([1, 7, 12, 17, 22, 28, 34, 41], $result->lines, 'Ligne de chaque élément dans le fichier');
+        self::assertSame(7, $result->questionCount());
+
+        self::assertSame('Qu\'est-ce qu\'une personne morale ?', $items[0]['e'], 'Numéro « Q1 » et options [columns=3] retirés');
+        self::assertSame('m', $items[0]['ty']);
+        self::assertSame('L\'énoncé continue sur une deuxième ligne, avec « guillemets » et apostrophe’typographique.', $items[2]['e']);
+        self::assertSame('u', $items[3]['ty'], 'Une seule étoile : une seule réponse');
+
+        self::assertSame('Cas pratique', $items[4]['t'], 'Le cas pratique devient un texte commun');
+        self::assertSame("Louis et sa « boîte informatique »\nLouis vient de s’installer à son compte.\nIl n'a aucun associé.", $items[4]['x']);
+        self::assertTrue($items[5]['g']);
+        self::assertTrue($items[6]['g']);
+        self::assertSame('Quels biens sont des immeubles ?', $items[6]['e'], 'Énoncé sur la ligne qui suit les étoiles');
+        self::assertFalse($items[7]['g'], 'Après « *) », les questions ne sont plus rattachées');
+
+        self::assertCount(12, $items[7]['a'], 'Toutes les réponses sont lues, même au-delà de 10');
+        self::assertSame([['line' => 50, 'message' => 'la réponse « SCOOP » est écrite deux fois dans la même question.']], $result->notes);
+        self::assertContains('7 énoncé(s) commençaient par un numéro (Q1, Q2…) : il est retiré, Tickly numérote les questions lui-même.', $result->warnings);
+    }
+
+    public function testIgnoredLinesAreReportedWithTheirNumber(): void
+    {
+        $result = (new AmcTxtImporter())->parse("+ orpheline\n\n* Question A ?\n+ oui\n- non\n*)\nTexte perdu\n\n** Sans réponse juste\n- a\n- b\n\n* Q3\n");
+
+        self::assertSame([
+            ['line' => 1, 'message' => 'réponse placée avant toute question : elle n\'est pas reprise.'],
+            ['line' => 7, 'message' => 'texte hors d\'une question, non repris : « Texte perdu ».'],
+            ['line' => 9, 'message' => 'aucune réponse juste (ligne commençant par +).'],
+            ['line' => 13, 'message' => 'question sans réponse proposée (lignes commençant par + ou -).'],
+        ], $result->notes);
+        self::assertSame('Q3', $result->items[2]['e'], 'Un énoncé réduit à son numéro est gardé');
+    }
 }

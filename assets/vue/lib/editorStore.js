@@ -149,6 +149,7 @@ export function createEditorStore(initialItems, { onChange = () => {} } = {}) {
             touch();
         },
         addAnswer() {
+            if (current().a.length >= LETTERS.length) return;
             current().a.push({ t: '', ok: false });
             touch();
         },
