@@ -6,4 +6,5 @@
 {% else %}
     <twig:Badge type="ok">Ouvert</twig:Badge>
 {% endif %}
-{% if account.superAdmin %} <twig:Badge type="accent">Super-admin</twig:Badge>{% endif %}
+{% if grant ?? null %} <twig:Badge>Accès complet{{ grant.expiresOn ? ' jusqu\'au ' ~ grant.expiresOn|fr_date }}</twig:Badge>{% endif %}
+{% if account.superAdmin %} <twig:Badge>Super-admin</twig:Badge>{% endif %}

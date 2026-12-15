@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Entity\AccessGrant;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -91,6 +92,8 @@ final readonly class UserDirectory
             UserFilter::Inactive => $qb->andWhere('u.lastLoginAt IS NULL OR u.lastLoginAt < :since')->setParameter('since', $since),
             UserFilter::Unverified => $qb->andWhere('u.emailVerifiedAt IS NULL'),
             UserFilter::Suspended => $qb->andWhere('u.suspendedAt IS NOT NULL'),
+            UserFilter::FullAccess => $qb->andWhere('EXISTS (SELECT g.id FROM App\Entity\AccessGrant g WHERE g.user = u AND g.revokedAt IS NULL AND (g.expiresOn IS NULL OR g.expiresOn >= :today))')
+                ->setParameter('today', AccessGrant::today($now)->format('Y-m-d')),
         };
     }
 }

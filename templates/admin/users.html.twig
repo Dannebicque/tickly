@@ -59,7 +59,7 @@
                             <td>{{ account.createdAt|fr_date }}</td>
                             <td>{{ account.lastLoginAt|fr_date('jamais') }}</td>
                             <td class="num">{{ row.exams|fr_number }}</td>
-                            <td>{{ include('admin/_status.html.twig') }}</td>
+                            <td>{{ include('admin/_status.html.twig', {grant: grants[account.id] ?? null}) }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>

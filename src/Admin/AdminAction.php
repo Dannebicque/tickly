@@ -13,6 +13,8 @@ enum AdminAction: string
     case Demote = 'retrait-admin';
     case Suspend = 'suspension';
     case Reinstate = 'reactivation';
+    case GrantAccess = 'acces-offert';
+    case RevokeAccess = 'acces-retire';
 
     public function label(): string
     {
@@ -21,6 +23,8 @@ enum AdminAction: string
             self::Demote => 'Rôle super-admin retiré',
             self::Suspend => 'Compte suspendu',
             self::Reinstate => 'Compte réactivé',
+            self::GrantAccess => 'Accès complet offert',
+            self::RevokeAccess => 'Accès complet retiré',
         };
     }
 }

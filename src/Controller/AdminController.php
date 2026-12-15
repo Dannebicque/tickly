@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Account\Plan\AccessGrantMailer;
 use App\Admin\AdminAction;
 use App\Admin\AdminAudit;
 use App\Admin\UserDirectory;
 use App\Admin\UserFilter;
 use App\Admin\UserSort;
+use App\Entity\AccessGrant;
 use App\Entity\User;
+use App\Form\GrantAccessFormType;
+use App\Form\RevokeAccessFormType;
 use App\Form\SuspendAccountFormType;
+use App\Repository\AccessGrantRepository;
 use App\Repository\AdminAuditEntryRepository;
+use App\Twig\FormatExtension;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -42,7 +48,7 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/inscrits', name: 'app_admin_users', methods: ['GET'])]
-    public function users(Request $request, UserDirectory $directory): Response
+    public function users(Request $request, UserDirectory $directory, AccessGrantRepository $grants): Response
     {
         $query = mb_substr(trim($request->query->getString('q')), 0, 100);
         $filter = UserFilter::tryFrom($request->query->getString('filtre')) ?? UserFilter::All;
@@ -59,6 +65,7 @@ final class AdminController extends AbstractController
 
         return $this->render('admin/users.html.twig', [
             'rows' => $result['rows'],
+            'grants' => $grants->activeForUsers(array_map(static fn ($row): User => $row->user, $result['rows'])),
             'total' => $result['total'],
             'query' => $query,
             'filter' => $filter,
@@ -70,13 +77,95 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/inscrits/{id}', name: 'app_admin_user', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
-    public function user(User $account, UserDirectory $directory, AdminAuditEntryRepository $audit): Response
+    public function user(User $account, UserDirectory $directory, AdminAuditEntryRepository $audit, AccessGrantRepository $grants): Response
     {
         return $this->render('admin/user.html.twig', [
             'account' => $account,
             'exams' => $directory->examCount($account),
             'history' => $audit->forTarget($account),
+            'grant' => $grants->activeFor($account),
+            'grants' => $grants->historyFor($account),
         ]);
+    }
+
+    #[Route('/inscrits/{id}/offrir', name: 'app_admin_user_grant', requirements: ['id' => Requirement::DIGITS], methods: ['GET', 'POST'])]
+    public function grant(
+        User $account,
+        Request $request,
+        #[CurrentUser] User $admin,
+        AccessGrantRepository $grants,
+        AdminAudit $audit,
+        EntityManagerInterface $entityManager,
+        AccessGrantMailer $mailer,
+    ): Response {
+        $current = $grants->activeFor($account);
+        $form = $this->createForm(GrantAccessFormType::class);
+        $form->handleRequest($request);
+        if ($form->isSubmitted() && $form->isValid()) {
+            /** @var array{reason: string, duration: string, until: ?\DateTimeImmutable, notify: bool} $data */
+            $data = $form->getData();
+            $expiresOn = GrantAccessFormType::expiresOn($data['duration'], $data['until']);
+            // Un seul accès en cours : le nouveau remplace l'ancien
+            $current?->revoke($admin->getEmail(), 'Remplacé par un nouvel accès');
+            $grant = new AccessGrant($account, $admin->getEmail(), $data['reason'], $expiresOn, $data['notify']);
+            $entityManager->persist($grant);
+            $audit->record($admin, AdminAction::GrantAccess, $account, [
+                'motif' => $grant->getReason(),
+                'jusqu_au' => $expiresOn?->format('Y-m-d') ?? 'sans fin',
+            ]);
+            $entityManager->flush();
+            $notified = $data['notify'] && !$account->isSuspended() && $mailer->sendGranted($grant);
+            $this->addFlash('ok', \sprintf('%s a un accès complet %s.%s', $account->getDisplayName(), null === $expiresOn ? 'sans fin' : 'jusqu\'au '.$this->frDay($expiresOn).' inclus', $notified ? ' Un e-mail l\'en informe.' : ''));
+            if ($data['notify'] && !$notified) {
+                $this->addFlash('warn', $account->isSuspended()
+                    ? 'Aucun e-mail envoyé : le compte est suspendu.'
+                    : 'L\'e-mail n\'a pas pu partir. L\'accès est bien accordé : prévenez la personne autrement.');
+            }
+
+            return $this->redirectToRoute('app_admin_user', ['id' => $account->getId()], Response::HTTP_SEE_OTHER);
+        }
+
+        return $this->render('admin/grant.html.twig', [
+            'account' => $account,
+            'current' => $current,
+            'form' => $form,
+        ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
+    }
+
+    #[Route('/inscrits/{id}/retirer-acces', name: 'app_admin_user_revoke', requirements: ['id' => Requirement::DIGITS], methods: ['GET', 'POST'])]
+    public function revoke(
+        User $account,
+        Request $request,
+        #[CurrentUser] User $admin,
+        AccessGrantRepository $grants,
+        AdminAudit $audit,
+        EntityManagerInterface $entityManager,
+    ): Response {
+        $current = $grants->activeFor($account);
+        if (null === $current) {
+            $this->addFlash('error', 'Ce compte n\'a pas d\'accès complet offert en cours.');
+
+            return $this->redirectToRoute('app_admin_user', ['id' => $account->getId()], Response::HTTP_SEE_OTHER);
+        }
+
+        $form = $this->createForm(RevokeAccessFormType::class);
+        $form->handleRequest($request);
+        if ($form->isSubmitted() && $form->isValid()) {
+            /** @var string $reason */
+            $reason = $form->get('reason')->getData();
+            $current->revoke($admin->getEmail(), $reason);
+            $audit->record($admin, AdminAction::RevokeAccess, $account, ['motif' => trim($reason)]);
+            $entityManager->flush();
+            $this->addFlash('ok', \sprintf('L\'accès complet de %s est retiré : le compte revient à l\'offre gratuite.', $account->getDisplayName()));
+
+            return $this->redirectToRoute('app_admin_user', ['id' => $account->getId()], Response::HTTP_SEE_OTHER);
+        }
+
+        return $this->render('admin/revoke.html.twig', [
+            'account' => $account,
+            'current' => $current,
+            'form' => $form,
+        ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
     }
 
     #[Route('/inscrits/{id}/suspendre', name: 'app_admin_user_suspend', requirements: ['id' => Requirement::DIGITS], methods: ['GET', 'POST'])]
@@ -149,6 +238,11 @@ final class AdminController extends AbstractController
             'page' => $page,
             'pages' => max(1, (int) ceil($total / self::AUDIT_PER_PAGE)),
         ]);
+    }
+
+    private function frDay(\DateTimeImmutable $day): string
+    {
+        return (new FormatExtension())->frDate($day);
     }
 
     /** Raison de refuser la suspension, ou null si elle est permise. */

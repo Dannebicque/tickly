@@ -40,6 +40,7 @@ final class PagesTest extends WebTestCase
         yield 'administration : inscrits' => ['/admin/inscrits'];
         yield 'administration : inscrits filtrés et triés' => ['/admin/inscrits?q=prof&filtre=actifs&tri=nom&ordre=asc'];
         yield 'administration : journal' => ['/admin/journal'];
+        yield 'administration : accès offert filtré' => ['/admin/inscrits?filtre=acces-offert'];
 
         foreach (['derivation', 'r101', 'thermo', 'guerre-froide'] as $slug) {
             foreach (ExamStep::cases() as $step) {

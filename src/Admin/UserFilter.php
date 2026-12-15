@@ -14,6 +14,7 @@ enum UserFilter: string
     case Inactive = 'inactifs';
     case Unverified = 'non-confirmes';
     case Suspended = 'suspendus';
+    case FullAccess = 'acces-offert';
 
     /** Un compte est actif s'il s'est connecté depuis ce nombre de jours. */
     public const int ACTIVE_DAYS = 30;
@@ -26,6 +27,7 @@ enum UserFilter: string
             self::Inactive => 'Sans connexion depuis 30 jours',
             self::Unverified => 'Adresse non confirmée',
             self::Suspended => 'Suspendus',
+            self::FullAccess => 'Accès complet offert',
         };
     }
 }
