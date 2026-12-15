@@ -36,6 +36,7 @@ final readonly class ServiceHealth
         'PurgeExpiredScans' => 'Conservation des scans (nuit)',
         'RemindExpiringAccess' => 'Rappels d\'accès offerts (nuit)',
         'AnonymizeOldUsage' => 'Journal d\'usage (nuit)',
+        'PurgeAccountExports' => 'Archives de données des comptes (nuit)',
         'SendEmailMessage' => 'Envoi d\'un e-mail',
     ];
 

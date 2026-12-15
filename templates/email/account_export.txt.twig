@@ -1,0 +1,17 @@
+{% extends 'email/base.txt.twig' %}
+
+{% block heading %}Vos données Tickly sont prêtes{% endblock %}
+
+{% block body -%}
+Bonjour {{ user.displayName }},
+
+Comme demandé, voici les données de votre compte Tickly : vos sujets au format texte, leurs images, vos notes et vos listes d'élèves, dans une archive ZIP.
+
+Télécharger mes données : {{ link }}
+
+Valable jusqu'au {{ until|fr_date }} inclus. Ensuite, l'archive est effacée. Le lien ne sert qu'à vous : ne le transférez pas.
+
+Les scans et les PDF ne sont pas dans l'archive. Copies, corrigés et copies annotées se téléchargent depuis chaque épreuve, tant que votre compte existe.
+{%- endblock %}
+
+{% block reason %}Vous recevez ce message parce que les données du compte Tickly lié à cette adresse ont été demandées à l'administrateur du service.{% endblock %}

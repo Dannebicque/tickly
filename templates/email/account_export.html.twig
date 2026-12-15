@@ -1,0 +1,15 @@
+{% extends 'email/base.html.twig' %}
+{% import 'email/_macros.html.twig' as mail %}
+
+{% block preheader %}Une archive ZIP à télécharger jusqu'au {{ until|fr_date }} inclus.{% endblock %}
+{% block heading %}Vos données Tickly sont prêtes{% endblock %}
+
+{% block body %}
+    <p>Bonjour {{ user.displayName }},</p>
+    <p>Comme demandé, voici les données de votre compte Tickly : vos sujets au format texte, leurs images, vos notes et vos listes d'élèves, dans une archive ZIP.</p>
+    {{ mail.button(link, 'Télécharger mes données') }}
+    {{ mail.notice('Valable jusqu\'au ' ~ until|fr_date ~ ' inclus.', 'Ensuite, l\'archive est effacée. Le lien ne sert qu\'à vous : ne le transférez pas.') }}
+    {{ mail.notice('Les scans et les PDF ne sont pas dans l\'archive.', 'Copies, corrigés et copies annotées se téléchargent depuis chaque épreuve, tant que votre compte existe.') }}
+{% endblock %}
+
+{% block reason %}Vous recevez ce message parce que les données du compte Tickly lié à cette adresse ont été demandées à l'administrateur du service.{% endblock %}

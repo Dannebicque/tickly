@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mail;
 
+use App\Account\AccountExportDelivery;
 use App\Account\EmailVerification;
 use App\Account\PasswordReset;
 use App\Account\Plan\AccessGrantMailer;
@@ -28,6 +29,7 @@ final readonly class MailPreviews
         private PasswordReset $passwordReset,
         private ScanPurger $scanPurger,
         private AccessGrantMailer $accessGrantMailer,
+        private AccountExportDelivery $accountExport,
     ) {
     }
 
@@ -41,6 +43,7 @@ final readonly class MailPreviews
             'access_granted' => 'Accès complet offert par un administrateur',
             'access_granted_open' => 'Accès complet offert, sans échéance',
             'access_reminder' => 'Rappel avant la fin d\'un accès complet offert',
+            'account_export' => 'Lien vers les données du compte, envoyé par un administrateur (RGPD)',
         ];
     }
 
@@ -56,6 +59,7 @@ final readonly class MailPreviews
             'access_granted' => $this->accessGrantMailer->grantedEmail(new AccessGrant($teacher, 'admin@tickly.test', 'Collègue du lycée', $today->modify('+6 months'))),
             'access_granted_open' => $this->accessGrantMailer->grantedEmail(new AccessGrant($teacher, 'admin@tickly.test', 'Collègue du lycée')),
             'access_reminder' => $this->accessGrantMailer->reminderEmail(new AccessGrant($teacher, 'admin@tickly.test', 'Collègue du lycée', $today->modify(\sprintf('+%d days', AccessGrantMailer::REMINDER_DAYS)))),
+            'account_export' => $this->accountExport->email($teacher, 'https://tickly.example/donnees/exemple-de-lien-signe', $now),
             default => throw new \InvalidArgumentException(\sprintf('E-mail inconnu : %s.', $name)),
         };
     }

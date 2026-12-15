@@ -1,0 +1,34 @@
+{% extends 'admin/_layout.html.twig' %}
+
+{% block title %}{{ form.vars.submitted and not form.vars.valid ? 'Erreur : ' }}Supprimer le compte de {{ account.displayName }}{% endblock %}
+
+{% block body %}
+    <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+        <ol>
+            <li><a href="{{ path('app_admin_users') }}">Inscrits</a></li>
+            <li><a href="{{ path('app_admin_user', {id: account.id}) }}">{{ account.displayName }}</a></li>
+            <li aria-current="page">Supprimer le compte</li>
+        </ol>
+    </nav>
+    <div style="max-width: 640px">
+        <h1 tabindex="-1">Supprimer le compte de {{ account.displayName }} ?</h1>
+        <p class="lead">À faire seulement à la demande de la personne. Tout ce qui est dans le compte {{ account.email }} sera effacé, sans retour possible :</p>
+        <ul style="padding-left: 20px; margin: 8px 0 16px">
+            <li>{{ examCount }} épreuve{{ examCount > 1 ? 's' }}, avec leurs sujets, copies générées, scans, identifications et notes ;</li>
+            <li>ses listes d'élèves, ses dépôts de scans et ses accès offerts ;</li>
+            <li>son adresse et son nom.</li>
+        </ul>
+        <p>Le journal garde la trace de la suppression : l'adresse, la date, le motif et votre nom. Les totaux d'usage restent, sans lien avec la personne.</p>
+
+        {{ include('form/_error_summary.html.twig') }}
+        {{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}
+            {{ form_row(form.reason) }}
+            {{ form_row(form.confirmEmail) }}
+            {{ form_row(form.sendExport) }}
+            <div class="row" style="margin-top: var(--space-4)">
+                <button class="btn btn--danger" type="submit">Supprimer définitivement ce compte</button>
+                <a class="btn" href="{{ path('app_admin_user', {id: account.id}) }}">Annuler</a>
+            </div>
+        {{ form_end(form) }}
+    </div>
+{% endblock %}
