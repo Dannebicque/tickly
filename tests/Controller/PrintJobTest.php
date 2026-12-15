@@ -21,6 +21,7 @@ use App\Repository\ExamRepository;
 use App\Repository\PrintJobRepository;
 use App\Tests\Support\LoggedInClientTrait;
 use App\Typst\TypstRenderer;
+use App\Usage\UsageRecorder;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -94,7 +95,7 @@ final class PrintJobTest extends WebTestCase
         );
         $entityManager = $container->get(EntityManagerInterface::class);
 
-        (new GeneratePrintDocumentHandler($entityManager, $copies, new NullLogger()))(new GeneratePrintDocument((int) $job->getId()));
+        (new GeneratePrintDocumentHandler($entityManager, $copies, new NullLogger(), $container->get(UsageRecorder::class)))(new GeneratePrintDocument((int) $job->getId()));
 
         $job = $container->get(PrintJobRepository::class)->findFor($this->exam($teacher), PrintJobKind::Copies);
         self::assertNotNull($job);
