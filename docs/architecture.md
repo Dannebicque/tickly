@@ -7,7 +7,7 @@ Navigateur ── Turbo / Stimulus ── Twig ─┐
           └─ îlots Vue (UX Vue) ────────┤
                                         ├── Symfony 7.4 LTS (FrankenPHP)
                                         │      ├── PostgreSQL
-                                        │      ├── Messenger (à venir) ── worker Typst : génération des copies
+                                        │      ├── Messenger ── worker Typst : génération des copies et du corrigé
                                         │      └── Messenger (à venir) ── worker Python/OpenCV : lecture des scans
 ```
 
@@ -86,8 +86,8 @@ Chaque import renvoie des remarques en français sur ce qui n'a pas été repris
 - **QR code de chaque page** (`App\Print\PageCode`, relu par `scanner/tickly_scanner/pagecode.py`) : `TK1:E42:C12:P3:B47C33`, soit format, épreuve, copie, page et clé d'intégrité (HMAC-SHA256 tronqué, clé dérivée de la graine de l'épreuve). Une page d'une autre épreuve ou un code mal lu est refusé. Symbole version 3, correction Q, 18 mm. Les modules sont calculés en PHP (`bacon/bacon-qr-code`) pour les 8 premières pages de chaque copie ; une copie plus longue relance la compilation avec davantage de pages. Toute évolution du format change le préfixe (TK2).
 - **Nombre de copies** : choisi librement au moment de générer (1 à 2000, 30 par défaut), sans liste d'élèves. Les copies nominatives viendront en option avec les listes d'élèves.
 - **Numéro d'élève** : de 4 à 12 chiffres, réglé par épreuve (`ExamSettings::idDigits`, 8 par défaut), décision de David. La grille de la copie et la lecture suivent ; la vérification compte les chiffres de la grille imprimée, pour que les copies déjà imprimées restent valables.
-- Génération synchrone pour l'instant ; Messenger quand les volumes l'exigeront.
-- **Corrigé** (`App\Print\AnswerKeyBuilder`, `templates/typst/corrige.typ`) : bonnes réponses dans l'ordre du sujet, puis les lettres à cocher sur chaque copie avec le numéro de la question dans le sujet, reconstruits à partir de la graine. Compilé à la demande, disponible tant que les copies sont à jour.
+- **En tâche de fond** : « Générer les copies » enregistre une demande (`App\Entity\PrintJob`, une par épreuve et par document) et envoie `GeneratePrintDocument` au worker (transport `async`, comme la lecture des scans). Plusieurs centaines de copies prennent quelques minutes : aucune requête n'attend Typst. L'étape Impression se recharge seule (Turbo Frame, intervalle croissant) et annonce en attente, en cours, prêt ou échec (`role="status"`). Pendant la génération, le sujet est verrouillé (`ExamLock`) ; le nombre de copies demandé ne remplace l'ancien qu'avec des copies prêtes. Un échec (formule, image) est affiché sans nouvel essai automatique ; une demande sans nouvelle depuis 2 min (en attente) ou 30 min (en cours) est tenue pour interrompue et peut être relancée. Seule la copie n° 1 d'exemple reste immédiate.
+- **Corrigé** (`App\Print\AnswerKeyBuilder`, `templates/typst/corrige.typ`) : bonnes réponses dans l'ordre du sujet, puis les lettres à cocher sur chaque copie avec le numéro de la question dans le sujet, reconstruits à partir de la graine. Préparé par le worker juste après les copies et gardé dans `var/copies/{id}.corrige.pdf` avec une empreinte de ses données : une bonne réponse changée après la génération (permis par le verrou) le fait préparer à nouveau à l'ouverture de l'étape Impression.
 
 ## Lecture des scans
 
