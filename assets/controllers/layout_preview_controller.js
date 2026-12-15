@@ -14,6 +14,7 @@ export default class extends Controller {
         document.dispatchEvent(new CustomEvent('tickly:layout-change', {
             detail: {
                 big: checked('template')?.value === 'big',
+                separate: checked('answerSheet')?.value === 'separate',
                 showPoints: Boolean(checked('showPoints')),
             },
         }));
