@@ -7,7 +7,9 @@
         <p class="admin-bar__label"><twig:Icon name="info" />Espace d'administration de Tickly</p>
         <nav aria-label="Administration">
             <ul>
+                <li><a href="{{ path('app_admin') }}" {% if app.current_route == 'app_admin' %}aria-current="page"{% endif %}>Tableau de bord</a></li>
                 <li><a href="{{ path('app_admin_users') }}" {% if app.current_route starts with 'app_admin_user' %}aria-current="page"{% endif %}>Inscrits</a></li>
+                <li><a href="{{ path('app_admin_health') }}" {% if app.current_route starts with 'app_admin_health' %}aria-current="page"{% endif %}>Santé du service</a></li>
                 <li><a href="{{ path('app_admin_audit') }}" {% if app.current_route == 'app_admin_audit' %}aria-current="page"{% endif %}>Journal</a></li>
             </ul>
         </nav>

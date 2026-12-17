@@ -16,9 +16,9 @@ import { chromium } from 'playwright';
 const BASE_URL = process.env.BASE_URL ?? 'http://127.0.0.1:6600';
 const EMAIL = process.env.A11Y_EMAIL ?? 'demo@tickly.test';
 const PASSWORD = process.env.A11Y_PASSWORD ?? 'demonstration-tickly';
-const PUBLIC_PAGES = ['/', '/aide', '/connexion', '/inscription', '/inscription?erreurs=1', '/mot-de-passe-oublie', '/mot-de-passe-oublie?erreurs=1', '/mot-de-passe/nouveau', '/verifier-adresse/1'];
+const PUBLIC_PAGES = ['/', '/aide', '/connexion', '/inscription', '/inscription?erreurs=1', '/mot-de-passe-oublie', '/mot-de-passe-oublie?erreurs=1', '/mot-de-passe/nouveau', '/verifier-adresse/1', '/donnees/00000000000000000000000000000000'];
 // Prévisualisation des e-mails : en développement seulement (auditée si la route répond, pas en CI où l'app tourne en prod)
-const EMAILS = ['email_verification', 'password_reset', 'retention_warning', 'access_granted', 'access_granted_open', 'access_reminder'];
+const EMAILS = ['email_verification', 'password_reset', 'retention_warning', 'access_granted', 'access_granted_open', 'access_reminder', 'account_export'];
 const DEV_PAGES = ['/dev/e-mails', ...EMAILS.map((name) => `/dev/e-mails/${name}`)];
 const STEPS = ['questions', 'mise-en-page', 'impression', 'scans', 'verification', 'identification', 'notes'];
 const PAGES = [
@@ -55,11 +55,15 @@ const PAGES = [
     '/epreuves/derivation/identification/copies/44',
     '/epreuves/thermo/identification',
     // Administration : le compte de démonstration est super-admin (make db)
+    '/admin',
+    '/admin/sante',
     '/admin/inscrits',
     '/admin/inscrits?premiere=1',
     '/admin/journal',
     '/admin/inscrits?offrir=1',
     '/admin/inscrits?offrir=erreurs',
+    '/admin/inscrits?supprimer=1',
+    '/admin/inscrits?supprimer=erreurs',
 ];
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -70,6 +74,7 @@ let failures = 0;
  * « ?modifier=1 » ouvre la modification de la première liste (« modifier=erreurs » l'envoie avec un nom vide) ;
  * « ?mdp=1 » envoie vide le formulaire du mot de passe (compte) ; « ?apercu=1 » colle une liste d'élèves et affiche son aperçu ; « ?premiere=1 » ouvre le premier lien du tableau ;
  * « ?offrir=1 » ouvre le formulaire d'accès complet du premier inscrit (« offrir=erreurs » l'envoie vide) ;
+ * « ?supprimer=1 » ouvre la suppression du compte collègue (« supprimer=erreurs » l'envoie vide : rien n'est supprimé) ;
  * « ?verifier=1 » colle un sujet AMC-TXT avec une remarque et affiche sa vérification avant import.
  */
 async function open(page, path) {
@@ -106,6 +111,14 @@ async function open(page, path) {
         await page.waitForLoadState('networkidle');
         if (query === 'offrir=erreurs') {
             await page.locator('main form button[type="submit"]').first().click();
+            await page.waitForLoadState('networkidle');
+        }
+    } else if (query?.startsWith('supprimer=')) {
+        await page.getByRole('link', { name: 'Collègue de démonstration' }).click();
+        await page.getByRole('link', { name: 'Supprimer le compte…' }).click();
+        await page.waitForLoadState('networkidle');
+        if (query === 'supprimer=erreurs') {
+            await page.getByRole('button', { name: 'Supprimer définitivement ce compte' }).click();
             await page.waitForLoadState('networkidle');
         }
     } else if (query === 'premiere=1') {

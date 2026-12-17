@@ -1,0 +1,53 @@
+{% extends 'admin/_layout.html.twig' %}
+
+{% block title %}Tableau de bord{% endblock %}
+
+{% block body %}
+    <twig:PageHead title="Tableau de bord" lead="Des totaux seulement : aucune épreuve, aucune copie ni aucun élève n'est visible d'ici." />
+
+    <ul class="admin-kpis" aria-label="Chiffres clés">
+        <li><span class="admin-kpis__value">{{ totals.users|fr_number }}</span> <span class="admin-kpis__label">inscrits</span></li>
+        <li><span class="admin-kpis__value">{{ totals.newUsers|fr_number }}</span> <span class="admin-kpis__label">nouveaux sur 30 jours</span></li>
+        <li><span class="admin-kpis__value">{{ totals.activeUsers|fr_number }}</span> <span class="admin-kpis__label">connectés sur 30 jours</span></li>
+        <li><span class="admin-kpis__value">{{ totals.grants|fr_number }}</span> <span class="admin-kpis__label">accès complets offerts{% if totals.grantsEnding > 0 %}, dont {{ totals.grantsEnding|fr_number }} finissant dans 30 jours{% endif %}</span></li>
+        <li><span class="admin-kpis__value">{{ totals.suspended|fr_number }}</span> <span class="admin-kpis__label">comptes suspendus</span></li>
+    </ul>
+
+    <h2 style="margin: 24px 0 8px">Les 12 derniers mois</h2>
+    <div class="scroll-x">
+        <table>
+            <caption class="sr-only">Usage par mois, du plus ancien au mois en cours</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Mois</th>
+                    <th scope="col" class="num">Nouveaux inscrits</th>
+                    <th scope="col" class="num">Comptes actifs</th>
+                    {% for kind in kinds %}<th scope="col" class="num">{{ kind.label }}</th>{% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in months %}
+                    <tr>
+                        <th scope="row">{{ m.month|fr_month }}</th>
+                        <td class="num">{{ m.newUsers|fr_number }}</td>
+                        <td class="num">{{ m.activeUsers|fr_number }}</td>
+                        {% for kind in kinds %}<td class="num">{{ m.usage[kind.value]|fr_number }}</td>{% endfor %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th scope="row">Total</th>
+                    <td class="num">{{ months|reduce((sum, m) => sum + m.newUsers, 0)|fr_number }}</td>
+                    <td class="num"><span aria-hidden="true">–</span><span class="sr-only">sans objet</span></td>
+                    {% for kind in kinds %}<td class="num">{{ months|reduce((sum, m) => sum + m.usage[kind.value], 0)|fr_number }}</td>{% endfor %}
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <twig:DesignNotes>
+        <li>« Comptes actifs » : comptes ayant au moins un usage noté dans le mois (épreuve créée, copies, scans, exports).</li>
+        <li>Le journal d'usage commence avec cette version ; les épreuves créées et les pages lues avant ont été reprises. Après 24 mois, il oublie le compte et garde les totaux.</li>
+    </twig:DesignNotes>
+{% endblock %}

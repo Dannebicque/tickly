@@ -19,13 +19,16 @@
                 <dt>Inscription</dt><dd>{{ account.createdAt|fr_date }}</dd>
                 <dt>Dernière connexion</dt><dd>{{ account.lastLoginAt|fr_date('jamais') }}</dd>
                 <dt>Épreuves</dt><dd>{{ exams|fr_number }}</dd>
+                {% for kind in kinds|filter(k => k.value != 'epreuve-creee') %}
+                    <dt>{{ kind.label }}<span class="sr-only">, 12 derniers mois</span></dt><dd>{{ usage[kind.value]|fr_number }}</dd>
+                {% endfor %}
                 <dt>État</dt><dd>{{ account.suspended ? 'Suspendu' : (account.emailVerified ? 'Ouvert' : 'Ouvert, adresse à confirmer') }}{{ account.superAdmin ? ', super-admin' }}</dd>
                 {% if account.suspended %}
                     <dt>Suspendu le</dt><dd>{{ account.suspendedAt|fr_date }}</dd>
                     <dt>Motif</dt><dd>{{ account.suspensionReason }}</dd>
                 {% endif %}
             </dl>
-            <p class="note" style="margin-top: 12px">Le contenu des épreuves, les copies et les élèves de ce compte ne sont pas accessibles depuis l'administration.</p>
+            <p class="note" style="margin-top: 12px">Usages sur les 12 derniers mois. Le contenu des épreuves, les copies et les élèves de ce compte ne sont pas accessibles depuis l'administration.</p>
         </section>
 
         <div>
@@ -58,6 +61,21 @@
                 {% else %}
                     <p style="margin-top: 8px">Suspendre empêche la connexion sans rien effacer. La personne est déconnectée à sa prochaine page.</p>
                     <p style="margin-top: 12px"><a class="btn" href="{{ path('app_admin_user_suspend', {id: account.id}) }}">Suspendre le compte</a></p>
+                {% endif %}
+            </section>
+            <section class="panel" aria-labelledby="donnees-titre" style="margin-top: var(--space-4)">
+                <h2 id="donnees-titre">Données personnelles</h2>
+                <p style="margin-top: 8px">À la demande de la personne : ses données lui partent par e-mail, dans une archive valable {{ exportDays }} jours. Vous ne voyez ni le lien ni l'archive.</p>
+                <form method="post" action="{{ path('app_admin_user_export', {id: account.id}) }}" style="margin-top: 12px">
+                    <input type="hidden" name="_token" value="{{ csrf_token('admin-export-' ~ account.id) }}">
+                    <button class="btn" type="submit">Envoyer ses données à {{ account.email }}</button>
+                </form>
+                {% if account.id == app.user.id %}
+                    <p style="margin-top: 12px">C'est votre compte : il se supprime depuis la page <a href="{{ path('app_account') }}">Compte</a>.</p>
+                {% elseif account.superAdmin %}
+                    <p style="margin-top: 12px">Un super-admin ne se supprime pas d'ici. Retirez-lui d'abord le rôle en console : <code>app:admin:retirer {{ account.email }}</code>.</p>
+                {% else %}
+                    <p style="margin-top: 12px"><a class="btn btn--danger" href="{{ path('app_admin_user_delete', {id: account.id}) }}">Supprimer le compte…</a></p>
                 {% endif %}
             </section>
         </div>

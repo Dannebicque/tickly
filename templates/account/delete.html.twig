@@ -17,7 +17,13 @@
             <li>{{ listCount }} liste{{ listCount > 1 ? 's' }} d'élèves ;</li>
             <li>vos dépôts de scans et votre adresse {{ app.user.email }}.</li>
         </ul>
-        <twig:Alert><p>Besoin des notes ? Téléchargez-les d'abord depuis l'étape Notes de chaque épreuve.</p></twig:Alert>
+        <twig:Alert>
+            <p>Besoin de garder vos sujets, vos notes ou vos listes d'élèves ? Téléchargez-les d'abord.</p>
+            <form method="post" action="{{ path('app_account_export') }}" style="margin-top: 8px">
+                <input type="hidden" name="_token" value="{{ csrf_token('account-export') }}">
+                <button class="btn btn--sm" type="submit">Télécharger mes données</button>
+            </form>
+        </twig:Alert>
 
         {{ include('form/_error_summary.html.twig') }}
         {{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}

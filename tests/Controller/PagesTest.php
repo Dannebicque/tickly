@@ -38,6 +38,8 @@ final class PagesTest extends WebTestCase
         yield 'aide' => ['/aide'];
         yield 'e-mails (développement)' => ['/dev/e-mails'];
         yield 'page vitrine' => ['/'];
+        yield 'administration : tableau de bord' => ['/admin'];
+        yield 'administration : santé du service' => ['/admin/sante'];
         yield 'administration : inscrits' => ['/admin/inscrits'];
         yield 'administration : inscrits filtrés et triés' => ['/admin/inscrits?q=prof&filtre=actifs&tri=nom&ordre=asc'];
         yield 'administration : journal' => ['/admin/journal'];

@@ -40,7 +40,7 @@ security:
 
     # Écrans publics : connexion, inscription, mot de passe oublié, aide, design system. Tout le reste demande un compte.
     access_control:
-        - { path: ^/(connexion|inscription|aide|design-system|mot-de-passe-oublie|mot-de-passe/.+|verifier-adresse/\d+)$, roles: PUBLIC_ACCESS }
+        - { path: ^/(connexion|inscription|aide|design-system|mot-de-passe-oublie|mot-de-passe/.+|verifier-adresse/\d+|donnees/[a-f0-9]+)$, roles: PUBLIC_ACCESS }
         - { path: ^/(epreuves|eleves|compte), roles: ROLE_USER }
         # Administration : le rôle est vérifié ici, la connexion par mot de passe dans AdminController
         - { path: ^/admin, roles: ROLE_SUPER_ADMIN }

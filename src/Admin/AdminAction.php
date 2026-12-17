@@ -15,6 +15,10 @@ enum AdminAction: string
     case Reinstate = 'reactivation';
     case GrantAccess = 'acces-offert';
     case RevokeAccess = 'acces-retire';
+    case RetryTask = 'tache-relancee';
+    case DiscardTask = 'tache-abandonnee';
+    case DeleteAccount = 'compte-supprime';
+    case SendExport = 'export-envoye';
 
     public function label(): string
     {
@@ -25,6 +29,10 @@ enum AdminAction: string
             self::Reinstate => 'Compte réactivé',
             self::GrantAccess => 'Accès complet offert',
             self::RevokeAccess => 'Accès complet retiré',
+            self::RetryTask => 'Tâche de fond relancée',
+            self::DiscardTask => 'Tâche de fond abandonnée',
+            self::DeleteAccount => 'Compte supprimé à la demande',
+            self::SendExport => 'Données envoyées à la personne',
         };
     }
 }

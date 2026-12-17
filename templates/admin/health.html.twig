@@ -1,0 +1,85 @@
+{% extends 'admin/_layout.html.twig' %}
+
+{% block title %}Santé du service{% endblock %}
+
+{% set states = {queued: 'En attente', reading: 'En cours de lecture', running: 'En préparation', done: 'Terminés', failed: 'En échec'} %}
+
+{% block body %}
+    <twig:PageHead title="Santé du service" lead="Les tâches de fond et la place occupée. Des états et des nombres : aucune épreuve n'est ouverte d'ici." />
+
+    {% if queue.stale %}
+        <twig:Alert><p><b>Une tâche attend depuis le {{ queue.oldestWaiting|fr_date }} à {{ queue.oldestWaiting|date('H\\hi') }}, plus de {{ staleMinutes }} minutes : le worker semble arrêté.</b> Sur le serveur : <code>docker compose ps worker</code>, puis <code>docker compose logs worker</code>.</p></twig:Alert>
+    {% endif %}
+
+    <section aria-labelledby="file-titre" style="margin-top: 16px">
+        <h2 id="file-titre">File des tâches de fond</h2>
+        <p class="note" style="margin: 4px 0 8px">{{ queue.waiting|fr_number }} tâche{{ queue.waiting > 1 ? 's' }} dans la file{% if queue.oldestWaiting and not queue.stale %}, la plus ancienne depuis {{ queue.oldestWaiting|date('H\\hi') }}{% endif %}.</p>
+        <div class="scroll-x">
+            <table>
+                <caption class="sr-only">Nombre d'éléments par état</caption>
+                <thead><tr><th scope="col">Élément</th>{% for label in states %}<th scope="col" class="num">{{ label }}</th>{% endfor %}</tr></thead>
+                <tbody>
+                    {% for title, counts in {'Fichiers de scans déposés dans une épreuve': queue.scanFiles, 'Dépôts depuis l\'accueil': queue.deposits, 'Copies et corrigés à préparer': queue.printJobs} %}
+                        <tr>
+                            <th scope="row">{{ title }}</th>
+                            {% for state, label in states %}<td class="num">{{ (counts[state] ?? 0)|fr_number }}</td>{% endfor %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="note" style="margin-top: 8px">Un scan illisible ou un PDF en échec se relance depuis l'épreuve, par son enseignant : le message d'erreur lui est destiné.</p>
+    </section>
+
+    <section aria-labelledby="echecs-titre" style="margin-top: 24px">
+        <h2 id="echecs-titre">Tâches en échec</h2>
+        <p class="note" style="margin: 4px 0 8px">Tâches arrêtées après les nouveaux essais automatiques, souvent parce qu'un service ne répondait pas. Relancez-les une fois la cause réglée.</p>
+        {% if failed is empty %}
+            <p>Aucune tâche en échec.</p>
+        {% else %}
+            <div class="scroll-x">
+                <table>
+                    <caption class="sr-only">Tâches en échec, les plus récentes d'abord</caption>
+                    <thead><tr><th scope="col">Tâche</th><th scope="col">Dernier essai</th><th scope="col">Erreur</th><th scope="col">Actions</th></tr></thead>
+                    <tbody>
+                        {% for task in failed %}
+                            <tr>
+                                <td>{{ task.label }}</td>
+                                <td>{{ task.failedAt ? task.failedAt|fr_date ~ ', ' ~ task.failedAt|date('H\\hi') : 'inconnu' }}</td>
+                                <td>{{ task.error ?: 'Pas de message' }}</td>
+                                <td>
+                                    <div class="row">
+                                        {% for action, label in {relancer: 'Relancer', abandonner: 'Abandonner'} %}
+                                            <form method="post" action="{{ path('app_admin_health_task', {id: task.id, action: action}) }}">
+                                                <input type="hidden" name="_token" value="{{ csrf_token('admin-task-' ~ task.id) }}">
+                                                <button class="btn btn--sm{{ action == 'relancer' ? ' btn--primary' }}" type="submit">{{ label }}<span class="sr-only"> : {{ task.label }}{{ task.failedAt ? ', ' ~ task.failedAt|date('H\\hi') }}</span></button>
+                                            </form>
+                                        {% endfor %}
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+
+    <section aria-labelledby="espace-titre" style="margin-top: 24px">
+        <h2 id="espace-titre">Place occupée</h2>
+        <dl class="identity">
+            <dt>Scans déposés et images des pages lues</dt><dd>{{ storage.scans|fr_bytes }}</dd>
+            <dt>Copies et corrigés générés</dt><dd>{{ storage.copies|fr_bytes }}</dd>
+            <dt>Images des sujets</dt><dd>{{ storage.images|fr_bytes }}</dd>
+            <dt>Base de données</dt><dd>{{ storage.database|fr_bytes }}</dd>
+            {% if storage.free is not null and storage.total %}
+                <dt>Disque du serveur</dt><dd>{{ storage.free|fr_bytes }} libres sur {{ storage.total|fr_bytes }} ({{ (100 * storage.free / storage.total)|round|fr_number }} %)</dd>
+            {% endif %}
+        </dl>
+        <form method="post" action="{{ path('app_admin_health_storage') }}" class="row" style="margin-top: 12px">
+            <input type="hidden" name="_token" value="{{ csrf_token('admin-storage') }}">
+            <p class="note" style="margin: 0">Mesuré à {{ storage.measuredAt|date('H\\hi') }}, gardé 10 minutes.</p>
+            <button class="btn btn--sm" type="submit">Mesurer à nouveau</button>
+        </form>
+    </section>
+{% endblock %}
