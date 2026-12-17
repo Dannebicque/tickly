@@ -1,5 +1,6 @@
-/* La copie papier : aperçu fidèle à la copie Typst (templates/typst/copie.typ).
- * Toujours blanche, y compris en mode sombre. */
+/* La copie papier : toujours blanche, y compris en mode sombre.
+ * .paper seul : vignettes (page d'accueil). .paper--copy : aperçu fidèle de la copie imprimée
+ * (templates/typst/epreuve.typ), plus bas. */
 .paper {
   background: var(--paper-bg); color: var(--paper-ink);
   border-radius: 4px; box-shadow: var(--shadow-paper);
@@ -7,59 +8,135 @@
   font-family: var(--font-serif); font-size: 14px; line-height: 1.4;
   color-scheme: light;
 }
-.paper--big { font-size: 18px; }
 .paper__head { display: flex; justify-content: space-between; gap: 10px; font: 12px/1.3 var(--font-sans); color: #333; border-bottom: 1px solid var(--paper-ink); padding-bottom: 6px; margin-bottom: 12px; }
 .paper__corner { position: absolute; width: 16px; height: 16px; background: var(--paper-ink); }
 .paper__corner--a { top: 8px; left: 8px; } .paper__corner--b { top: 8px; right: 8px; }
 .paper__corner--c { bottom: 8px; left: 8px; } .paper__corner--d { bottom: 8px; right: 8px; }
-
-.paper__id { display: grid; grid-template-columns: auto 1fr; gap: 12px; margin-bottom: 12px; font: 12px var(--font-sans); }
-.paper__id-grid { display: grid; grid-template-columns: repeat(8, auto); gap: 1px 4px; justify-content: start; }
-.paper__id-grid span { width: 9px; height: 9px; border: 1px solid var(--paper-ink); display: grid; place-items: center; font-size: 6px; }
-.paper__name { border: 1px solid var(--paper-ink); height: 44px; padding: 3px 6px; font-size: 11px; }
-
-.paper__sheet-note { font: 12px/1.4 var(--font-sans); border-left: 3px solid var(--paper-ink); padding: 2px 0 2px 8px; margin: 0 0 12px; }
-.paper__sheet-hint { font: italic 12px var(--font-sans); color: #444; margin: 6px 0 0; }
-.paper__section { font: 800 15px var(--font-sans); border-bottom: 2px solid var(--paper-ink); padding: 10px 0 4px; margin: 6px 0 10px; }
-.paper__section-intro { margin: -4px 0 10px; white-space: pre-line; }
-.paper__group { border: 1px solid var(--paper-ink); border-radius: 3px; padding: 8px 10px; margin: 0 0 8px; background: #f7f7f4; }
-.paper__group-head { font: 700 12px var(--font-sans); margin-bottom: 4px; }
-
 .paper__q { padding: 6px 8px; margin: 0 -8px 8px; border-radius: 4px; }
-.paper__q--grouped { margin-left: 4px; padding-left: 12px; border-left: 2px solid #bbb; border-radius: 0; }
-.is-selected { outline: 2px dashed var(--color-accent); outline-offset: 2px; }
 .paper__q-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .paper__q-head b { font-family: var(--font-sans); }
-.paper__points { font: italic 12px var(--font-sans); color: #444; }
-.paper__multi { font: 600 11px var(--font-sans); display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--paper-ink); padding: 0 6px; border-radius: 3px; }
 .paper__answers { list-style: none; padding: 0; margin: 6px 0 0 4px; display: grid; gap: 4px; }
 .paper__answers li { display: flex; gap: 8px; align-items: baseline; }
 .paper__box { width: 12px; height: 12px; border: 1.5px solid var(--paper-ink); flex: none; transform: translateY(2px); display: inline-block; }
-.paper--big .paper__box { width: 16px; height: 16px; }
 .paper__box.is-filled { background: #2a3045; }
-.paper__box.is-expected { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0a7a43; border-radius: 1px; }
-.paper__letter { font: 700 12px var(--font-sans); width: 10px; }
-.paper__lines { margin: 8px 0 6px; position: relative; }
-.paper__line { height: 20px; border-bottom: 1px dotted #888; }
-.paper__grading { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font: 11px var(--font-sans); border: 1px solid var(--paper-ink); padding: 4px 8px; border-radius: 3px; background: #f3f3f0; }
-.paper__grading-label { font-weight: 700; margin-right: 4px; }
-.paper__grading-value { display: inline-flex; gap: 4px; align-items: center; }
-.paper__grading .paper__box { width: 10px; height: 10px; transform: none; }
-
-/* Annotations de correction (copies annotées) */
-.paper__wrong { color: var(--paper-correction); font: 700 15px var(--font-sans); margin-left: 4px; }
-.paper__score { margin-left: auto; font: 600 17px var(--font-hand); color: var(--paper-correction); white-space: nowrap; }
 .paper__total { font: 600 24px var(--font-hand); color: var(--paper-correction); border: 2px solid var(--paper-correction); border-radius: 6px; display: inline-block; padding: 0 10px; margin-bottom: 10px; }
 .paper__total small { font-size: 17px; }
-.handwriting { font: 500 21px/1.1 var(--font-hand); color: #1d2433; }
 
-/* Extraits de scan (vérification, identification) */
-.scan-crop { background: var(--paper-scan); border-radius: var(--radius); overflow: hidden; border: 1px solid var(--color-line); color-scheme: light; }
-.scan-crop svg { display: block; width: 100%; height: auto; }
-/* Extrait d'un vrai scan : assez grand pour juger, sans pousser les boutons hors de l'écran */
-.scan-crop svg:has(image) { max-height: min(55vh, 460px); }
-.hand-crop { display: inline-flex; align-items: center; background: var(--paper-scan); border: 1px solid var(--color-line); border-radius: var(--radius-sm); padding: 4px 12px; min-height: var(--target-min); min-width: 180px; color-scheme: light; }
-.hand-crop--sm { min-height: 34px; padding: 2px 10px; min-width: 150px; }
+/* ---------------------------------------------------------------------------------------------
+ * Aperçu de la copie (PaperPreview.vue), à l'échelle de la copie imprimée.
+ * Les tailles viennent de templates/typst/rendu.json, comme dans epreuve.typ :
+ *   --fs-* en points, --len-* en millimètres, --stroke-* en points, --k : facteur grands caractères.
+ * 1 pt vaut 0,875rem / 10,5 : le corps de 10,5 pt s'affiche à 14 px et suit le réglage de taille
+ * de texte du navigateur ; toutes les longueurs restent proportionnelles à la copie.
+ * Gris de la copie : luma(110) et luma(170) de Typst ; le gris clair est réservé aux traits
+ * (texte en gris foncé, au moins 4,5:1 sur blanc).
+ * ------------------------------------------------------------------------------------------- */
+.paper--copy {
+  --pt: calc(0.875rem / 10.5);
+  --mm: calc(var(--pt) * 2.8346);
+  --paper-soft: #6e6e6e;
+  --paper-faint: #aaaaaa;
+  --paper-fill: #f0f0f0;
+  font-size: calc(var(--fs-body) * var(--pt) * var(--k));
+  line-height: 1.35;
+  padding: calc(28 * var(--mm)) min(calc(20 * var(--mm)), 7%) calc(20 * var(--mm));
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.paper--copy p { margin: 0; }
+
+/* Haut de page : repères, QR, titre de l'épreuve, copie et page (fond de page de epreuve.typ) */
+.copy-marker { position: absolute; width: calc(9 * var(--mm)); height: calc(9 * var(--mm)); }
+.copy-marker svg { display: block; width: 100%; height: 100%; fill: var(--paper-ink); }
+.copy-marker--0 { top: calc(8 * var(--mm)); left: calc(8 * var(--mm)); }
+.copy-marker--1 { top: calc(8 * var(--mm)); right: calc(8 * var(--mm)); }
+.copy-marker--2 { bottom: calc(8 * var(--mm)); left: calc(8 * var(--mm)); }
+.copy-marker--3 { bottom: calc(8 * var(--mm)); right: calc(8 * var(--mm)); }
+.copy-run { position: absolute; top: calc(9 * var(--mm)); left: calc(22 * var(--mm)); right: calc(20 * var(--mm)); display: flex; align-items: flex-start; gap: calc(2 * var(--mm)); font-size: calc(var(--fs-header) * var(--pt)); color: var(--paper-soft); }
+.copy-run__title { flex: 1; min-width: 0; }
+.copy-run__title b { color: var(--paper-soft); }
+.copy-run__info { font-family: "DejaVu Sans Mono", var(--font-mono); font-size: calc(8 * var(--pt)); text-align: right; line-height: 1.25; }
+.copy-run__qr { width: calc(18 * var(--mm)); height: calc(18 * var(--mm)); flex: none; fill: var(--paper-ink); }
+
+.copy-title { text-align: center; margin-bottom: calc(3 * var(--mm)); }
+.copy-title__main { font-size: calc(var(--fs-title) * var(--pt) * var(--k)); font-weight: 700; line-height: 1.2; }
+.copy-title__sub { font-size: calc(var(--fs-subtitle) * var(--pt) * var(--k)); color: var(--paper-soft); }
+
+/* Cases : 4 mm (grands caractères : × 1,25) */
+.copy-box { display: inline-block; flex: none; width: calc(var(--len-box) * var(--mm) * var(--k)); height: calc(var(--len-box) * var(--mm) * var(--k)); border: 0.9pt solid var(--paper-ink); border-radius: calc(0.4 * var(--mm)); vertical-align: calc(-0.6 * var(--mm)); }
+.copy-box--filled { width: calc(3.5 * var(--mm)); height: calc(3.5 * var(--mm)); background: var(--paper-ink); border: 0; }
+.copy-box--grade { width: calc(var(--len-gradeBox) * var(--mm)); height: calc(var(--len-gradeBox) * var(--mm)); }
+.copy-box--letter { display: inline-grid; place-items: center; font: calc(6.5 * var(--pt) * var(--k)) / 1 "DejaVu Sans", var(--font-sans); color: var(--paper-soft); }
+
+/* Identification et consignes (maquette validée copie.typ) */
+.copy-id { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: calc(6 * var(--mm)); border: 1pt solid var(--paper-ink); border-radius: calc(2 * var(--mm)); padding: calc(4 * var(--mm)); font-size: calc(var(--fs-body) * var(--pt)); }
+.copy-id__fields { display: flex; flex-direction: column; gap: calc(1 * var(--mm)); }
+.copy-id__label { font-size: calc(9 * var(--pt)); }
+.copy-id__field { display: block; height: calc(9 * var(--mm)); border: 0.6pt solid var(--paper-soft); border-radius: calc(1 * var(--mm)); }
+.copy-id__field--short { width: 50%; height: calc(7 * var(--mm)); }
+.copy-id__help { background: var(--paper-fill); padding: calc(2.5 * var(--mm)); border-radius: calc(1 * var(--mm)); font-size: calc(8.5 * var(--pt)); margin-top: calc(1 * var(--mm)) !important; }
+.copy-id__number-title { display: block; text-align: center; font-size: calc(9 * var(--pt)); margin-bottom: calc(1 * var(--mm)); }
+.copy-id__grid { display: grid; gap: calc(1.1 * var(--mm)) calc(1.4 * var(--mm)); justify-content: center; }
+.copy-id__write { width: calc(4.6 * var(--mm)); height: calc(6 * var(--mm)); border: 0.8pt solid var(--paper-ink); }
+.copy-id__cell { width: calc(4.6 * var(--mm)); height: calc(4.6 * var(--mm)); border: 0.8pt solid var(--paper-ink); border-radius: calc(0.4 * var(--mm)); display: grid; place-items: center; font: calc(7 * var(--pt)) / 1 "DejaVu Sans", var(--font-sans); color: var(--paper-soft); }
+@container (max-width: 26rem) { .copy-id { grid-template-columns: minmax(0, 1fr); } }
+.copy-instructions { border-left: 2pt solid var(--paper-ink); padding-left: calc(3 * var(--mm)); margin: calc(3 * var(--mm)) 0 calc(4 * var(--mm)); }
+.copy-instructions ul { margin: 0; padding-left: 1.1em; font-size: calc(var(--fs-instructions) * var(--pt) * var(--k)); }
+.copy-instructions li + li { margin-top: calc(1.2 * var(--mm)); }
+
+/* Titre de partie, souligné d'un filet sur toute la largeur ; consigne dessous */
+.copy-section { margin-top: calc(var(--len-sectionAbove) * var(--mm)); margin-bottom: calc(2 * var(--mm)); }
+.copy-section__title { font-size: calc(var(--fs-section) * var(--pt) * var(--k)); font-weight: 700; border-bottom: calc(var(--stroke-sectionRule) * var(--pt)) solid var(--paper-ink); padding-bottom: calc(1.2 * var(--mm)); }
+.copy-section__title--empty { color: var(--paper-soft); font-style: italic; }
+.copy-section__intro { margin-top: calc(2 * var(--mm)); white-space: pre-line; }
+
+/* Texte commun : filet à gauche, « Questions 4 à 6 · titre » en gras */
+.copy-shared { margin-top: calc(var(--len-questionAbove) * var(--mm)); padding: calc(1 * var(--mm)) 0 calc(1 * var(--mm)) calc(3 * var(--mm)); border-left: calc(var(--stroke-sharedRule) * var(--pt)) solid var(--paper-soft); }
+.copy-shared__head { font-weight: 700; margin-bottom: calc(1 * var(--mm)); }
+
+/* Question : en-tête (numéro, type, points à droite), énoncé, réponses */
+.copy-q { margin-top: calc(var(--len-questionAbove) * var(--mm)); }
+.copy-q__head { display: flex; justify-content: space-between; gap: calc(3 * var(--mm)); align-items: baseline; margin-bottom: calc(1.5 * var(--mm)); }
+.copy-q__number { margin-right: calc(2 * var(--mm)); }
+.copy-q__points { font-size: calc(var(--fs-points) * var(--pt) * var(--k)); color: var(--paper-soft); white-space: nowrap; }
+.copy-q__statement { margin-bottom: calc(1.5 * var(--mm)); }
+.copy-tag { display: inline-block; font-size: calc(var(--fs-tag) * var(--pt) * var(--k)); line-height: 1.2; padding: calc(0.8 * var(--mm)) calc(1.5 * var(--mm)); border: 0.6pt solid var(--paper-faint); border-radius: calc(1 * var(--mm)); color: var(--paper-soft); }
+.copy-tag--strong { border-color: var(--paper-ink); color: var(--paper-ink); font-weight: 700; }
+.copy-choices { display: grid; justify-content: start; gap: calc(var(--len-answerRowGap) * var(--mm)) calc(var(--len-answerColumnGap) * var(--mm)); padding-left: calc(var(--len-answerIndent) * var(--mm)); margin-top: calc(1.5 * var(--mm)); }
+.copy-choice { padding-right: calc(6 * var(--mm)); min-width: 0; }
+/* Aperçu plus étroit que la copie (17 cm de texte) : 4 colonnes passent à 2, pour rester lisibles */
+@container (max-width: 36rem) {
+  .copy-choices[data-cols="4"] { grid-template-columns: repeat(2, auto) !important; }
+  .copy-choice { padding-right: calc(3 * var(--mm)); }
+}
+.copy-choice .copy-box { margin-right: calc(1.5 * var(--mm)); }
+.copy-choice__letter { margin-right: calc(1 * var(--mm)); }
+.copy-note { font-size: calc(var(--fs-note) * var(--pt) * var(--k)); color: var(--paper-soft); }
+
+/* Réponse rédigée : cadre de « lignes × hauteur », lignes pointillées ou non (options d'AMC) */
+.copy-area { position: relative; height: calc((var(--lines) * var(--line-height) + var(--len-answerAreaBottom)) * var(--mm)); border: calc(var(--stroke-answerArea) * var(--pt)) solid var(--paper-soft); border-radius: calc(1 * var(--mm)); margin: calc(1.5 * var(--mm)) 0 calc(1 * var(--mm)); }
+.copy-area__line { position: absolute; left: calc(var(--len-answerAreaInset) * var(--mm)); right: calc(var(--len-answerAreaInset) * var(--mm)); top: calc(var(--n) * var(--line-height) * var(--mm)); border-top: calc(var(--stroke-dottedLine) * var(--pt)) dotted var(--paper-faint); }
+.copy-grading { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: calc(1 * var(--mm)) calc(2.5 * var(--mm)); width: fit-content; max-width: 100%; margin-left: auto; background: var(--paper-fill); padding: calc(2 * var(--mm)); border-radius: calc(1 * var(--mm)); font-size: calc(var(--fs-points) * var(--pt) * var(--k)); }
+.copy-grading__value { display: inline-flex; align-items: center; gap: calc(1 * var(--mm)); }
+
+/* Feuille réponse séparée */
+.copy-sheet__title { font-weight: 700; margin-bottom: calc(1 * var(--mm)); }
+.copy-sheet { columns: 2; column-gap: calc(8 * var(--mm)); }
+.copy-sheet--one { columns: 1; }
+.copy-sheet__row { display: grid; grid-template-columns: calc(9 * var(--mm) * var(--k)) minmax(0, 1fr); gap: calc(2 * var(--mm)); padding: calc(1.4 * var(--mm)) 0; break-inside: avoid; }
+.copy-sheet__number { text-align: right; }
+.copy-sheet__boxes { display: flex; flex-wrap: wrap; gap: calc(2.4 * var(--mm)) calc(1.8 * var(--mm)); align-items: center; }
+
+/* Annexes, fin du sujet, pied de page */
+.copy-pagebreak { margin: calc(6 * var(--mm)) calc(-4 * var(--mm)) calc(4 * var(--mm)); border-top: 1px dashed var(--paper-soft); padding-top: 2px; font: 600 11px var(--font-sans); color: var(--paper-soft); text-align: center; }
+.copy-appendices-title { font-size: calc(var(--fs-section) * var(--pt) * var(--k)); font-weight: 700; }
+.copy-appendix { margin-top: calc(6 * var(--mm)); }
+.copy-appendix__head { font-weight: 700; margin-bottom: calc(2.5 * var(--mm)); }
+.copy-end { margin-top: calc(6 * var(--mm)) !important; text-align: center; font-size: calc(var(--fs-note) * var(--pt)); color: var(--paper-soft); }
+.copy-foot { display: grid; grid-template-columns: 1fr auto 1fr; gap: calc(2 * var(--mm)); margin-top: calc(10 * var(--mm)); padding-top: calc(1 * var(--mm)); border-top: 0.4pt solid var(--paper-faint); font-size: calc(var(--fs-header) * var(--pt)); color: var(--paper-soft); }
+.copy-foot > :last-child { text-align: right; }
+
+.paper--copy .is-selected { outline: 2px dashed var(--color-accent); outline-offset: calc(1.5 * var(--mm)); border-radius: 2px; }
 
 /* Code dans le sujet : comme sur la copie imprimée (bloc gris clair, chasse fixe) */
 .paper .paper-code {
@@ -86,7 +163,12 @@
 .paper .paper-img--inline { display: inline-block; max-height: 5em; margin: 0; vertical-align: middle; }
 .paper .paper-img-missing { font-style: italic; color: var(--paper-ink); }
 
-/* Annexes : après les questions, sur une page à part */
-.paper__pagebreak { margin: 16px -4px 4px; border-top: 1px dashed #999; padding-top: 2px; font: 600 10px var(--font-sans); color: #555; text-align: center; }
-.paper__appendix { padding: 6px 8px; margin: 0 -8px 8px; border-radius: 4px; }
-.paper__appendix-head { font: 700 13px var(--font-sans); margin-bottom: 4px; }
+/* Extraits de scan (vérification, identification) */
+.scan-crop { background: var(--paper-scan); border-radius: var(--radius); overflow: hidden; border: 1px solid var(--color-line); color-scheme: light; }
+.scan-crop svg { display: block; width: 100%; height: auto; }
+/* Extrait d'un vrai scan : assez grand pour juger, sans pousser les boutons hors de l'écran */
+.scan-crop svg:has(image) { max-height: min(55vh, 460px); }
+.hand-crop { display: inline-flex; align-items: center; background: var(--paper-scan); border: 1px solid var(--color-line); border-radius: var(--radius-sm); padding: 4px 12px; min-height: var(--target-min); min-width: 180px; color-scheme: light; }
+.hand-crop--sm { min-height: 34px; padding: 2px 10px; min-width: 150px; }
+
+.paper--copy .katex { font-size: 1.05em; }

@@ -62,8 +62,15 @@
 
             <div class="editor__preview">
                 <div class="sticky">
-                    <h2 style="font-size: var(--text-base); margin-bottom: 10px">Aperçu de la copie</h2>
-                    <PaperPreview :items="editor.state.items" :exam-title="examTitle" :selected="editor.state.selected" :image-base="imagesUrl" interactive />
+                    <div class="editor__preview-head">
+                        <h2 id="preview-title">Aperçu de la copie</h2>
+                        <a v-if="sampleCopyUrl" class="btn btn--ghost" :href="sampleCopyUrl" target="_blank" rel="noopener">Copie d'exemple en PDF<span class="sr-only"> (nouvel onglet)</span></a>
+                    </div>
+                    <p class="hint" style="margin: 0 0 8px">Questions et réponses dans l'ordre du sujet ; sur les copies, elles sont mélangées si vous l'avez choisi.</p>
+                    <!-- Région défilante, atteignable au clavier : la copie entière reste lisible à côté du formulaire -->
+                    <div ref="previewScroll" class="editor__preview-scroll" tabindex="0" aria-labelledby="preview-title">
+                        <PaperPreview :items="editor.state.items" :exam-title="examTitle" v-bind="paper" :selected="editor.state.selected" :image-base="imagesUrl" interactive />
+                    </div>
                 </div>
             </div>
         </div>
@@ -77,7 +84,7 @@
  * Îlot Vue de l'écran Questions : liste du sujet, trois modes de saisie
  * (formulaire, texte, LaTeX) sur un même modèle, et aperçu de la copie.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue';
 import ItemForm from '../components/ItemForm.vue';
 import SubjectList from '../components/SubjectList.vue';
 import PaperPreview from './PaperPreview.vue';
@@ -101,6 +108,10 @@ const props = defineProps({
     imagesUrl: { type: String, default: '' },
     /** Noms des images déjà envoyées pour cette épreuve */
     images: { type: Array, default: () => [] },
+    /** Réglages de la copie pour l'aperçu (App\Print\CopyBuilder::previewSettings) : date, code, identification, consignes… */
+    paper: { type: Object, default: () => ({}) },
+    /** Copie d'exemple réellement imprimée (PDF) ; sans elle, pas de lien (design system) */
+    sampleCopyUrl: { type: String, default: '' },
 });
 
 const SAVE_LABELS = { saved: 'Enregistré', pending: 'Modifications en attente', saving: 'Enregistrement…', error: 'Non enregistré' };
@@ -140,6 +151,19 @@ const TABS = [
 ];
 
 const editor = createEditorStore(props.subject, { onChange: (items) => autosave.schedule(items) });
+
+/* L'élément choisi reste visible dans l'aperçu : la région défile jusqu'à lui (sans faire défiler la page) */
+const previewScroll = ref(null);
+watch(() => editor.state.selected, () => nextTick(() => {
+    const box = previewScroll.value;
+    const target = box?.querySelector('.is-selected');
+    if (!box || !target) return;
+    const top = target.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    if (top < box.scrollTop || top + target.offsetHeight > box.scrollTop + box.clientHeight) {
+        const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        box.scrollTo({ top: Math.max(0, top - 24), behavior: reduce ? 'auto' : 'smooth' });
+    }
+}));
 provide(EDITOR_KEY, editor);
 provide('scoringPreviewUrl', props.scoringPreviewUrl);
 provide('helpUrl', props.helpUrl);
