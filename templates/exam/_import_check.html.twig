@@ -1,0 +1,97 @@
+{#
+  Vérification d'un import, avant tout enregistrement : nombre de questions et de points, remarques
+  situées par leur ligne, réglages repris, aperçu des questions reconnues, conversion au format texte.
+  Paramètres : check (ExamController::checkImport), form (bouton « save »), exam.
+#}
+{% set n = check.questions %}
+{% set plural = n > 1 ? 's' %}
+<section class="import-check" aria-labelledby="import-check-title">
+    <h2 id="import-check-title" tabindex="-1">Vérification : {{ n }} question{{ plural }} reconnue{{ plural }}, {{ check.points|fr_number }} point{{ check.points > 1 ? 's' }}</h2>
+    <p style="margin-top: 8px">
+        Format lu : {{ check.format.label }}.
+        {% if check.replace and check.existing > 0 %}
+            Elle{{ plural }} remplacer{{ n > 1 ? 'ont' : 'a' }} les {{ check.existing }} question{{ check.existing > 1 ? 's' }} actuelle{{ check.existing > 1 ? 's' }}.
+        {% elseif not check.replace and check.existing > 0 %}
+            Elle{{ plural }} s'ajouter{{ n > 1 ? 'ont' : 'a' }} après les {{ check.existing }} question{{ check.existing > 1 ? 's' }} actuelle{{ check.existing > 1 ? 's' }}.
+        {% endif %}
+        <b>Rien n'est encore enregistré.</b>
+    </p>
+
+    {% if check.remarks is not empty %}
+        <twig:Alert style="margin-top: 16px">
+            <p><b>{{ check.remarks|length > 1 ? check.remarks|length ~ ' points à relire' : '1 point à relire' }}</b> : l'import reste possible, mais vérifiez ces éléments dans l'aperçu ci-dessous.</p>
+            <ul class="import-check__remarks">
+                {% for remark in check.remarks %}<li>{{ remark }}</li>{% endfor %}
+            </ul>
+        </twig:Alert>
+    {% else %}
+        <twig:Alert type="ok" style="margin-top: 16px"><p>Tout a été repris, sans remarque.</p></twig:Alert>
+    {% endif %}
+
+    {% if check.settings is not empty or check.scoring is not empty %}
+        <ul class="import-check__settings">
+            {% if check.settings is not empty %}<li>Réglages repris : {{ check.settings|join(', ') }}.</li>{% endif %}
+            {% if check.scoring.single is defined %}<li>Barème par défaut, une réponse : <code>{{ check.scoring.single }}</code></li>{% endif %}
+            {% if check.scoring.multiple is defined %}<li>Barème par défaut, plusieurs réponses : <code>{{ check.scoring.multiple }}</code></li>{% endif %}
+        </ul>
+    {% endif %}
+
+    <div class="row" style="margin-top: var(--space-5)">
+        {{ form_widget(form.save, {label: 'Importer ' ~ (n > 1 ? 'les ' ~ n ~ ' questions' : 'la question'), attr: {class: 'btn btn--primary'}}) }}
+        {% if check.tickly %}
+            <a class="btn" href="data:text/plain;charset=utf-8,{{ check.tickly|url_encode }}" download="{{ exam.slug }}.txt">Télécharger au format texte Tickly</a>
+        {% endif %}
+        <a class="btn" href="{{ path('app_exam_questions', {slug: exam.slug}) }}">Annuler</a>
+    </div>
+    {% if check.tickly %}
+        <p class="hint" style="margin-top: 8px">Le format texte de Tickly se relit et se modifie facilement, dans l'onglet Texte de l'éditeur ou dans votre éditeur habituel.</p>
+    {% endif %}
+
+    <h3 style="margin-top: var(--space-6)">Questions reconnues</h3>
+    <div class="import-check__items">
+        {% set number = 0 %}
+        {% for item in check.items %}
+            {% if item.k == 'sec' %}
+                <div class="import-check__section">
+                    <p><b>{{ item.t is not empty ? item.t : 'Texte en tête du sujet' }}</b>{% if item.o ?? false %} <twig:Badge>Questions dans l'ordre</twig:Badge>{% endif %}</p>
+                    {% if item.x ?? '' %}<div class="import-check__text">{{ item.x|rich_text }}</div>{% endif %}
+                </div>
+            {% elseif item.k == 'grp' %}
+                <div class="import-check__shared">
+                    <p><b>Texte commun{{ item.t ? ' : ' ~ item.t }}</b></p>
+                    <div class="import-check__text">{{ item.x|rich_text }}</div>
+                </div>
+            {% elseif item.k == 'ann' %}
+                <div class="import-check__shared">
+                    <p><b>Annexe{{ item.t ? ' : ' ~ item.t }}</b></p>
+                    <div class="import-check__text">{{ item.x|rich_text }}</div>
+                </div>
+            {% else %}
+                {% set number = number + 1 %}
+                <div class="import-check__question">
+                    <p class="import-check__meta">
+                        <b>Question {{ number }}</b>
+                        <span>{{ {u: 'Une réponse', m: 'Plusieurs réponses', o: 'Réponse rédigée'}[item.ty] }}</span>
+                        <span>{{ item.p|fr_number }} point{{ item.p > 1 ? 's' }}</span>
+                        {% if item.o ?? false %}<span>Réponses dans l'ordre</span>{% endif %}
+                        {% if item.s ?? '' %}<span>Barème : <code>{{ item.s }}</code></span>{% endif %}
+                    </p>
+                    <div class="import-check__text">{{ item.e is not empty ? item.e|rich_text : '(énoncé vide)' }}</div>
+                    {% if item.ty == 'o' %}
+                        <p class="note">{{ item.l ?? 5 }} ligne{{ (item.l ?? 5) > 1 ? 's' }} pour répondre.</p>
+                    {% else %}
+                        <ul class="import-check__answers">
+                            {% for answer in item.a %}
+                                <li>
+                                    {% if answer.ok %}<twig:Badge type="ok">Juste</twig:Badge>{% else %}<twig:Badge>Fausse</twig:Badge>{% endif %}
+                                    <div class="import-check__text">{{ answer.t|rich_text }}</div>
+                                    {% if answer.s ?? '' %}<span class="note">Barème : <code>{{ answer.s }}</code></span>{% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+</section>

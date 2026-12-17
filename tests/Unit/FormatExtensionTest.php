@@ -27,4 +27,14 @@ final class FormatExtensionTest extends TestCase
         self::assertSame('17 août 2027', $format->frDate(new \DateTimeImmutable('2027-08-17')));
         self::assertSame('date à fixer', $format->frDate(null));
     }
+
+    public function testRichTextIsEscapedAndStyled(): void
+    {
+        $format = new FormatExtension();
+
+        self::assertSame('Le <strong>gras</strong>, l&#039;<em>italique</em> et <code>a &lt; b</code>', $format->richText('Le **gras**, l\'*italique* et `a < b`'));
+        self::assertSame("Ligne 1<br>\n&lt;script&gt; \$2*3*4\$", $format->richText("Ligne 1\n<script> \$2*3*4\$"));
+        self::assertSame('Code :<pre class="rich-code"><code>if x &amp;&amp; y:</code></pre>', $format->richText("Code :\n```python\nif x && y:\n```"));
+        self::assertSame('[image : Courbe de f]', $format->richText('![Courbe de f](0123456789abcdef.png)'));
+    }
 }

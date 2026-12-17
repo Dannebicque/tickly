@@ -30,6 +30,7 @@ const PAGES = [
     '/epreuves/derivation/supprimer?erreurs=1',
     '/epreuves/derivation/importer',
     '/epreuves/derivation/importer?erreurs=1',
+    '/epreuves/derivation/importer?verifier=1',
     '/eleves',
     '/eleves?premiere=1',
     '/eleves?modifier=1',
@@ -68,7 +69,8 @@ let failures = 0;
  * Ouvre la page. « ?erreurs=1 » envoie le formulaire vide pour auditer l'affichage des erreurs ;
  * « ?modifier=1 » ouvre la modification de la première liste (« modifier=erreurs » l'envoie avec un nom vide) ;
  * « ?mdp=1 » envoie vide le formulaire du mot de passe (compte) ; « ?apercu=1 » colle une liste d'élèves et affiche son aperçu ; « ?premiere=1 » ouvre le premier lien du tableau ;
- * « ?offrir=1 » ouvre le formulaire d'accès complet du premier inscrit (« offrir=erreurs » l'envoie vide).
+ * « ?offrir=1 » ouvre le formulaire d'accès complet du premier inscrit (« offrir=erreurs » l'envoie vide) ;
+ * « ?verifier=1 » colle un sujet AMC-TXT avec une remarque et affiche sa vérification avant import.
  */
 async function open(page, path) {
     const [url, query] = path.split('?');
@@ -83,6 +85,10 @@ async function open(page, path) {
         await page.getByLabel('Nom de la liste').fill('Terminale, groupe 2');
         await page.getByLabel('Ou collez les cellules de votre tableur').fill('Numéro;Nom;Prénom\n22134087;Petit;Noah\n;Roux;Rose\n');
         await page.getByRole('button', { name: "Voir l'aperçu" }).click();
+        await page.waitForLoadState('networkidle');
+    } else if (query === 'verifier=1') {
+        await page.getByLabel('Ou collez le texte').fill('*( Partie 1\n* La **capitale** de la France ?\n+ Paris\n- Lyon\n- Lyon\n*)\n*<lines=3> Expliquez.\n');
+        await page.getByRole('button', { name: 'Vérifier' }).click();
         await page.waitForLoadState('networkidle');
     } else if (query?.startsWith('modifier=')) {
         await page.locator('main tbody a').first().click();
