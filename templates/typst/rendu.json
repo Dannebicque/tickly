@@ -1,0 +1,50 @@
+{
+  "_lisezmoi": "Réglages de rendu partagés par la copie (epreuve.typ) et son aperçu (assets/vue/controllers/PaperPreview.vue). text : tailles en points (code : en em, large : facteur du modèle grands caractères) ; length : millimètres ; stroke : épaisseurs de trait en points. Changez-les ici, jamais dans un seul des deux.",
+  "text": {
+    "body": 10.5,
+    "large": 1.25,
+    "title": 16,
+    "subtitle": 10,
+    "section": 12.5,
+    "tag": 8,
+    "points": 8.5,
+    "note": 9,
+    "instructions": 9.5,
+    "header": 8.5,
+    "code": 0.88
+  },
+  "length": {
+    "box": 4,
+    "gradeBox": 3.6,
+    "sectionAbove": 7,
+    "questionAbove": 5,
+    "answerIndent": 4,
+    "answerRowGap": 4.5,
+    "answerColumnGap": 4,
+    "answerAreaBottom": 2,
+    "answerAreaInset": 3
+  },
+  "answerLines": {
+    "count": 5,
+    "height": 8,
+    "dots": true
+  },
+  "labels": {
+    "single": "Une seule réponse",
+    "multiple": "Plusieurs réponses possibles",
+    "open": "Réponse rédigée",
+    "reserved": "Réservé à l'enseignant",
+    "openOnSheet": "Répondez dans le cadre prévu sur la feuille réponse.",
+    "end": "Fin du sujet.",
+    "endCheck": "Vérifiez votre numéro étudiant avant de rendre la copie.",
+    "footerRead": "Ne rien écrire sur les repères noirs ni sur le QR code",
+    "footerSubject": "Sujet : répondez sur la feuille réponse",
+    "appendices": "Annexes"
+  },
+  "stroke": {
+    "sectionRule": 0.8,
+    "sharedRule": 1.2,
+    "answerArea": 0.6,
+    "dottedLine": 0.7
+  }
+}

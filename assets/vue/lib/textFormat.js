@@ -5,6 +5,7 @@
  *   >>> Titre                    ouvre un texte commun, suivi de son texte puis de ses questions
  *   <<<                          ferme le texte commun
  *   # Énoncé {options}           ouvre une question ; options : multiple | rédigée, 6 lignes | 2 pts | dans l'ordre (réponses)
+ *                                rédigée : « 6 lignes de 8 mm » (hauteur d'une ligne), « sans pointillés » (cadre vide)
  *   + réponse juste / - réponse fausse
  *   === Titre {clé}              ouvre une annexe, suivie de son texte ; [annexe:clé] y renvoie
  *
@@ -19,7 +20,7 @@
  * Mise en forme (richText.js) : **gras**, *italique*, `code`, formules $…$.
  */
 import { isFence } from './richText.js';
-import { appendixKey, freeAppendixKey, pointsLabel } from './subject.js';
+import { answerLinesLabel, appendixKey, freeAppendixKey, parseAnswerLines, pointsLabel } from './subject.js';
 
 const SECTION_OPTIONS = /\s*\{\s*((?:dans\s+l['’]ordre|barème\s+(?:unique|plusieurs)\s*:)[^}]*)\}\s*$/u;
 const IN_ORDER = /dans\s+l['’]ordre/u;
@@ -61,7 +62,7 @@ export function toText(items) {
         } else if (x.k === 'ann') {
             out.push(`=== ${x.t ? `${x.t} ` : ''}{${x.id}}${x.x ? `\n${x.x}` : ''}`);
         } else {
-            const opts = (x.ty === 'm' ? 'multiple, ' : x.ty === 'o' ? `rédigée, ${x.l || 5} lignes, ` : '') + pointsLabel(x.p)
+            const opts = (x.ty === 'm' ? 'multiple, ' : x.ty === 'o' ? `rédigée, ${answerLinesLabel(x)}, ` : '') + pointsLabel(x.p)
                 + (x.ty !== 'o' && x.o ? ', dans l\'ordre' : '')
                 + (x.ty !== 'o' && x.s ? `, barème: ${x.s}` : '');
             const answers = x.ty === 'o' ? '' : `\n${x.a.map((a) => `${a.ok ? '+' : '-'} ${a.t}${a.s ? ` {barème: ${a.s}}` : ''}`).join('\n')}`;
@@ -147,6 +148,7 @@ export function parseText(text) {
                 g: inGroup,
                 a: [],
             };
+            if (question.ty === 'o') Object.assign(question, parseAnswerLines(opts));
             if (scoring && scoring[1].trim()) question.s = scoring[1].trim();
             if (question.ty !== 'o' && IN_ORDER.test(opts)) question.o = true;
             out.push(question);

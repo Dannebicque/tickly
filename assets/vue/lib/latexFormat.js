@@ -3,7 +3,13 @@
  * Dans la maquette, l'onglet LaTeX est en lecture seule ; l'import viendra ensuite.
  */
 import { emphasisSpans, richTokens } from './richText.js';
-import { appendixLetters, frNumber, gradingSteps } from './subject.js';
+import { answerLines, appendixLetters, frNumber, gradingSteps } from './subject.js';
+
+/** Options de \\AMCOpen : nombre de lignes, hauteur (en cm, comme AMC) et pointillés. */
+export function amcOpenOptions(q) {
+    const { count, height, dots } = answerLines(q);
+    return `lines=${count},lineheight=${Number((height / 10).toFixed(2))}cm,dots=${dots}`;
+}
 
 const TT_ESCAPES = { '\\': '\\textbackslash{}', '{': '\\{', '}': '\\}', '$': '\\$', '&': '\\&', '#': '\\#', '%': '\\%', '_': '\\_', '^': '\\^{}', '~': '\\~{}' };
 
@@ -36,7 +42,7 @@ export function toLatex(items) {
         n++;
         if (x.ty === 'o') {
             const choices = gradingSteps(x.p).map((v) => `\\wrongchoice[${frNumber(v)}]{${frNumber(v)}}\\scoring{${v}}`).join('');
-            return `\\begin{question}{q${n}}\\bareme{b=${x.p}}\n  ${tex(x.e)}\n  \\AMCOpen{lines=${x.l || 5}}{${choices}}\n\\end{question}`;
+            return `\\begin{question}{q${n}}\\bareme{b=${x.p}}\n  ${tex(x.e)}\n  \\AMCOpen{${amcOpenOptions(x)}}{${choices}}\n\\end{question}`;
         }
         const env = x.ty === 'm' ? 'questionmult' : 'question';
         const choices = x.a.map((a) => `    \\${a.ok ? 'correct' : 'wrong'}choice{${tex(a.t)}}${a.s ? ` % Barème Tickly : ${a.s}` : ''}`).join('\n');

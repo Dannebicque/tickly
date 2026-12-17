@@ -261,11 +261,22 @@ final readonly class AmcLatexImporter
                 }
                 $answers[] = $answer;
             }
-        } elseif (preg_match('/\\\\AMCOpen\s*\{([^}]*)\}\s*\{/', $body, $o, \PREG_OFFSET_CAPTURE)) {
+        } elseif (preg_match('/\\\\AMCOpen\s*\{/', $body, $o, \PREG_OFFSET_CAPTURE)
+            && null !== ($optionsEnd = $this->closing($body, $o[0][1] + \strlen($o[0][0]) - 1))
+            && preg_match('/\G\s*\{/', $body, $a, 0, $optionsEnd + 1)) {
             $statementEnd = $o[0][1];
-            $lines = preg_match('/lines\s*=\s*(\d+)/', $o[1][0], $l) ? (int) $l[1] : 5;
-            $options = '<lines='.$lines.'>';
-            $open = $o[0][1] + \strlen($o[0][0]) - 1;
+            // Options entre accolades équilibrées (lineheight={0.7cm}) ; lines, lineheight et dots passent
+            // tels quels : AmcTxtImporter les lit comme ceux d'AMC-TXT. Sans lines : une ligne, comme AMC.
+            $optionText = substr($body, $o[0][1] + \strlen($o[0][0]), $optionsEnd - $o[0][1] - \strlen($o[0][0]));
+            $lines = preg_match('/(?:^|[,\s])lines\s*=\s*(\d+)/', $optionText, $l) ? (int) $l[1] : 1;
+            $options = '<lines='.$lines;
+            foreach (['lineheight', 'dots'] as $name) {
+                if (preg_match('/'.$name.'\s*=\s*(\{[^}]*\}|[^,]+)/', $optionText, $v)) {
+                    $options .= ','.$name.'='.trim($v[1], " \t\n{}");
+                }
+            }
+            $options .= '>';
+            $open = $optionsEnd + 1 + \strlen($a[0]) - 1;
             $close = $this->closing($body, $open) ?? \strlen($body);
             preg_match_all('/\\\\(?:scoring|bareme)\s*\{\s*([\d.]+)\s*\}/', substr($body, $open, $close - $open), $values);
             foreach ($values[1] as $value) {

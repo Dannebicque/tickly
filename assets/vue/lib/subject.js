@@ -5,8 +5,9 @@
  *   { k: 'sec', t, x?, o? }               section titrée ; x consigne sous le titre ; o questions gardées dans l'ordre
  *   { k: 'grp', t, x }                    texte commun ; les questions suivantes avec g: true lui sont rattachées
  *   { k: 'q', ty, p, e, a, g, l }         question : ty 'u' (une réponse), 'm' (plusieurs), 'o' (rédigée)
- *                                         p points, e énoncé, a réponses [{ t, ok }], l lignes (rédigée),
- *                                         o réponses gardées dans l'ordre
+ *                                         p points, e énoncé, a réponses [{ t, ok }], o réponses gardées dans l'ordre
+ *                                         rédigée : l lignes, lh hauteur d'une ligne en mm, d pointillés (false : cadre vide) ;
+ *                                         lh et d absents : valeurs par défaut (ANSWER_LINES)
  *   { k: 'ann', id, t, x }                annexe, imprimée à la fin de la copie ; [annexe:id] y renvoie
  * Le même modèle est produit côté PHP par App\Demo\DemoData::subject().
  */
@@ -98,7 +99,56 @@ export function normalize(items) {
     return items;
 }
 
-/** Valeurs proposées dans la zone « Réservé au correcteur » d'une question rédigée. */
+/**
+ * Lignes de réponse d'une question rédigée, par défaut : comme App\Exam\AnswerLines et templates/typst/rendu.json
+ * (un test vérifie que les trois concordent). Hauteur en millimètres.
+ */
+export const ANSWER_LINES = Object.freeze({ count: 5, height: 8, dots: true, maxCount: 40, minHeight: 4, maxHeight: 20 });
+
+/** Lignes d'une question rédigée, valeurs par défaut comprises : { count, height, dots }. */
+export function answerLines(q) {
+    const height = Number(q.lh);
+    return {
+        count: Math.max(1, Math.min(ANSWER_LINES.maxCount, Math.round(Number(q.l)) || ANSWER_LINES.count)),
+        height: q.lh === undefined || q.lh === null || q.lh === '' || !Number.isFinite(height)
+            ? ANSWER_LINES.height
+            : Math.max(ANSWER_LINES.minHeight, Math.min(ANSWER_LINES.maxHeight, height)),
+        dots: typeof q.d === 'boolean' ? q.d : ANSWER_LINES.dots,
+    };
+}
+
+/** « 6 lignes », « 6 lignes de 8 mm, sans pointillés » : seules les options choisies sont écrites (comme App\Format\TicklyText). */
+export function answerLinesLabel(q) {
+    let label = `${q.l || ANSWER_LINES.count} lignes`;
+    if (q.lh !== undefined && q.lh !== null && q.lh !== '' && Number.isFinite(Number(q.lh))) label += ` de ${frNumber(q.lh)} mm`;
+    if (typeof q.d === 'boolean') label += q.d ? ', pointillés' : ', sans pointillés';
+    return label;
+}
+
+/** Options d'une question rédigée lues dans le format texte : { lh?, d? }. */
+export function parseAnswerLines(opts) {
+    const out = {};
+    const h = /\d+\s*lignes?\s+de\s+(\d+(?:[.,]\d+)?)\s*(mm|cm)\b/iu.exec(opts);
+    if (h) {
+        const mm = parseFloat(h[1].replace(',', '.')) * (h[2].toLowerCase() === 'cm' ? 10 : 1);
+        out.lh = Math.max(ANSWER_LINES.minHeight, Math.min(ANSWER_LINES.maxHeight, Math.round(mm * 2) / 2));
+    }
+    if (/sans\s+pointill|cadre\s+vide/iu.test(opts)) out.d = false;
+    else if (/pointill/iu.test(opts)) out.d = true;
+    return out;
+}
+
+/**
+ * Nombre de colonnes des réponses sur la copie, comme App\Print\CopyBuilder :
+ * 4 colonnes pour 4 réponses courtes ou plus, 2 pour des réponses moyennes, 1 sinon.
+ */
+export function answerColumns(texts) {
+    const longest = texts.reduce((max, t) => Math.max(max, [...String(t ?? '')].length), 0);
+    if (longest <= 12 && texts.length >= 4) return 4;
+    return longest <= 32 ? 2 : 1;
+}
+
+/** Valeurs proposées dans la zone « Réservé à l'enseignant » d'une question rédigée. */
 export function gradingSteps(points) {
     const steps = [];
     const inc = points > 4 ? 1 : 0.5;

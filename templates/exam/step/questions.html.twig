@@ -17,6 +17,8 @@
     <div {{ vue_component('QuestionEditor', {
         subject: subject,
         examTitle: exam.title,
+        paper: copy_preview(exam),
+        sampleCopyUrl: path('app_exam_sample_copy', {slug: exam.slug}),
         initialMode: mode,
         saveUrl: path('app_exam_subject_save', {slug: exam.slug}),
         csrfToken: csrf_token('subject-' ~ exam.id),

@@ -70,6 +70,8 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 # compilation des assets. Si Vite doit lire un autre dossier, ajoutez-le ici.
 COPY --link vite.config.js ./
 COPY --link assets ./assets
+# Rendu de la copie partagé par Typst et l'aperçu de l'éditeur (PaperPreview.vue)
+COPY --link templates/typst/rendu.json ./templates/typst/rendu.json
 RUN npm run build
 
 # --- Production : image autonome, derrière Traefik (voir docs/deploiement.md) ---

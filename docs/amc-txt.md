@@ -30,7 +30,7 @@ Code : `src/Format/AmcTxtImporter.php` (lecture), `src/Format/LatexText.php` (te
 | `[columns=…]`, `[needspace=…]` | Ignorés (disposition choisie par Tickly), un message pour `columns` |
 | `[numquestions=…]`, `[custom]`, `[cut]` | Signalés : Tickly imprime toutes les questions du groupe |
 | Texte après `*)` | `\newpage` retiré et compté ; un texte est signalé avec sa ligne |
-| `*`, `**`, `*<lines=…>` | Question à une réponse, plusieurs réponses, rédigée (`lineheight`, `dots` ignorés) |
+| `*`, `**`, `*<lines=…>` | Question à une réponse, plusieurs réponses, rédigée : `lines`, `lineheight` (cm, mm, pt ; 1 cm si absent, comme AMC) et `dots` repris |
 | `[ordered]` | Repris : réponses dans l'ordre sur toutes les copies |
 | `[columns=…]`, `[horiz]` | Ignorés, un message : Tickly choisit la disposition d'après la longueur des réponses |
 | `[id=…]`, `[name=…]` | Ignorés sans message |
@@ -59,7 +59,7 @@ Le fichier (document complet ou questions seules) est réécrit en AMC-TXT ligne
 | `choices`, `choiceshoriz`, `reponses`, `reponseshoriz` ; option `[o]` | Réponses ; `[o]` : réponses dans l'ordre |
 | `\correctchoice`, `\wrongchoice`, `\bonne`, `\mauvaise` | Réponses justes et fausses |
 | `\bareme{…}`, `\scoring{…}` (question ou réponse qui le précède) | Barèmes traduits comme en AMC-TXT |
-| `\AMCOpen{lines=4}{…\scoring{2}}` | Réponse rédigée, points = case la plus haute |
+| `\AMCOpen{lines=4,lineheight=0.8cm,dots=false}{…\scoring{2}}` | Réponse rédigée, points = case la plus haute ; lignes, hauteur et pointillés repris (une ligne de 1 cm par défaut, comme AMC) |
 | `\element{g}{…}`, `\insertgroup{g}`, `\section*{…}` juste avant | Section (titre), questions dans l'ordre sauf `\shufflegroup{g}` |
 | `\insertgroup[n]{g}` | Toutes les questions reprises, avec un message (AMC en tire n au hasard) |
 | `\baremeDefautS/M`, `\scoringDefaultS/M` | Barèmes par défaut de l'épreuve |

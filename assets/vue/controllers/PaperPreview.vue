@@ -1,99 +1,113 @@
 <template>
     <div
-        class="paper"
+        class="paper paper--copy"
         :class="{ 'paper--big': layout.big }"
+        :style="styleVars"
         :role="interactive ? 'region' : 'img'"
         :aria-label="ariaLabel"
     >
-        <span class="paper__corner paper__corner--a"></span>
-        <span class="paper__corner paper__corner--b"></span>
-        <span class="paper__corner paper__corner--c"></span>
-        <span class="paper__corner paper__corner--d"></span>
-        <div class="paper__head">
-            <span>{{ examTitle }}</span>
-            <span>{{ annotated ? 'Inès Benali · Copie 0017' : 'Copie 0001' }} · page 1/2</span>
+        <!-- Haut de page : comme le fond de page de epreuve.typ (repères, QR, titre, copie et page) -->
+        <template v-if="readPage">
+            <span v-for="(bits, id) in ARUCO" :key="id" class="copy-marker" :class="`copy-marker--${id}`" aria-hidden="true">
+                <svg viewBox="0 0 6 6"><rect v-for="(cell, c) in markerCells(bits)" :key="c" :x="cell.x" :y="cell.y" width="1.02" height="1.02" /></svg>
+            </span>
+        </template>
+        <div class="copy-run">
+            <span class="copy-run__title"><b>{{ examTitle }}</b><template v-if="examDate"> · {{ examDate }}</template></span>
+            <span class="copy-run__info">Copie {{ COPY }}<br>Page 1<br>{{ examCode }}</span>
+            <svg v-if="readPage" class="copy-run__qr" viewBox="0 0 13 13" aria-hidden="true" v-html="qrSvg"></svg>
         </div>
 
-        <p v-if="head && layout.separate" class="paper__sheet-note">
-            <b>Sujet</b> : les élèves répondent sur la feuille réponse, imprimée à la fin de chaque copie avec l'identification et les cases.
-        </p>
-
-        <div v-if="annotated" class="paper__total">Note : 13,25 / 20 <small>(6 points sur 9)</small></div>
-
-        <div v-if="head && !layout.separate" class="paper__id">
-            <div>
-                <div style="margin-bottom: 3px">N° étudiant</div>
-                <div class="paper__id-grid" :style="{ gridTemplateColumns: `repeat(${digits}, auto)` }">
-                    <span v-for="k in digits * 10" :key="k">{{ Math.floor((k - 1) / digits) }}</span>
-                </div>
-            </div>
-            <div>
-                <div class="paper__name">Nom et prénom</div>
-                <svg width="52" height="52" viewBox="0 0 13 13" style="margin-top: 6px" aria-hidden="true" v-html="qrSvg"></svg>
-            </div>
+        <div class="copy-title">
+            <div class="copy-title__main">{{ examTitle || 'Épreuve sans titre' }}</div>
+            <div class="copy-title__sub">{{ subtitle }}</div>
         </div>
+
+        <template v-if="head && !layout.separate">
+            <CopyIdentification :digits="digits" />
+            <CopyInstructions :has-multiple="hasMultiple" :rules="activeRules" :multiple-label="words.multiple" />
+        </template>
 
         <template v-for="(item, i) in items" :key="i">
-            <div v-if="item.k === 'sec'" :class="{ 'is-selected': i === selected }">
-                <div v-if="item.t || !item.x" class="paper__section" v-html="html(item.t || 'Section sans titre')"></div>
-                <div v-if="item.x" class="paper__section-intro" v-html="html(item.x)"></div>
+            <div v-if="item.k === 'sec'" class="copy-section" :class="{ 'is-selected': i === selected }">
+                <div v-if="item.t" class="copy-section__title" v-html="html(item.t)"></div>
+                <div v-if="item.x" class="copy-section__intro" v-html="html(item.x)"></div>
+                <div v-if="!item.t && !item.x" class="copy-section__title copy-section__title--empty">Section sans titre</div>
             </div>
 
-            <div v-else-if="item.k === 'grp'" class="paper__group" :class="{ 'is-selected': i === selected }">
-                <div class="paper__group-head">{{ groupHead(i) }}</div>
+            <div v-else-if="item.k === 'grp'" class="copy-shared" :class="{ 'is-selected': i === selected }">
+                <div v-if="groupHead(i)" class="copy-shared__head" v-html="groupHead(i)"></div>
                 <div v-html="html(item.x)"></div>
             </div>
 
-            <div v-else-if="item.k === 'q'" class="paper__q" :class="{ 'paper__q--grouped': item.g, 'is-selected': i === selected }">
-                <div class="paper__q-head">
-                    <b>Question {{ questionNumber(items, i) }}</b>
-                    <span v-if="layout.showPoints" class="paper__points">{{ pointsLabel(item.p) }}</span>
-                    <span v-if="item.ty === 'm'" class="paper__multi">
-                        <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0l5 5-5 5-5-5z" /></svg>
-                        plusieurs réponses possibles
+            <div v-else-if="item.k === 'q'" class="copy-q" :class="{ 'is-selected': i === selected }">
+                <div class="copy-q__head">
+                    <span>
+                        <b class="copy-q__number">Question {{ questionNumber(items, i) }}</b>
+                        <span v-if="item.ty === 'm'" class="copy-tag copy-tag--strong">◆ {{ words.multiple }}</span>
+                        <span v-else class="copy-tag">{{ item.ty === 'o' ? words.open : words.single }}</span>
                     </span>
-                    <span v-if="annotated" class="paper__score">{{ frNumber(scoreOf(item, i)) }} / {{ frNumber(item.p) }}</span>
+                    <span v-if="layout.showPoints" class="copy-q__points">{{ pointsLabel(item.p) }}</span>
                 </div>
-                <div v-html="html(item.e)"></div>
+                <div class="copy-q__statement" v-html="html(item.e)"></div>
 
-                <p v-if="item.ty === 'o' && layout.separate" class="paper__sheet-hint">Répondez dans le cadre prévu sur la feuille réponse.</p>
-                <template v-else-if="item.ty === 'o'">
-                    <div class="paper__lines">
-                        <span v-if="annotated" class="handwriting" style="position: absolute; top: 2px; left: 4px; font-size: 15px">f'(x)=3(x−1)(x+1) … croissante, décroissante sur [−1 ; 1] …</span>
-                        <div v-for="n in Math.max(1, item.l || 4)" :key="n" class="paper__line"></div>
-                    </div>
-                    <div class="paper__grading">
-                        <span class="paper__grading-label">Réservé au correcteur</span>
-                        <span v-for="v in gradingSteps(item.p)" :key="v" class="paper__grading-value">
-                            <span class="paper__box" :class="{ 'is-filled': annotated && v === marked(i) }"></span>{{ frNumber(v) }}
-                        </span>
-                    </div>
-                </template>
+                <p v-if="item.ty === 'o' && layout.separate" class="copy-note">{{ words.openOnSheet }}</p>
+                <CopyAnswerArea v-else-if="item.ty === 'o'" :question="item" :reserved="words.reserved" />
 
-                <ul v-else class="paper__answers">
-                    <li v-for="(answer, j) in item.a" :key="j">
-                        <span
-                            v-if="!layout.separate"
-                            class="paper__box"
-                            :class="{
-                                'is-filled': annotated && ticked(i).includes(j),
-                                'is-expected': annotated && answer.ok,
-                            }"
-                        ></span>
-                        <span class="paper__letter">{{ LETTERS[j] }}{{ layout.separate ? '.' : '' }}</span>
+                <div v-else class="copy-choices" :data-cols="answerColumns(item.a.map((a) => a.t))" :style="{ gridTemplateColumns: `repeat(${answerColumns(item.a.map((a) => a.t))}, auto)` }">
+                    <span v-for="(answer, j) in item.a" :key="j" class="copy-choice">
+                        <span v-if="!layout.separate" class="copy-box"></span>
+                        <b class="copy-choice__letter">{{ LETTERS[j] }}{{ layout.separate ? '.' : '' }}</b>
                         <span v-html="html(answer.t, true)"></span>
-                        <span v-if="annotated && ticked(i).includes(j) && !answer.ok" class="paper__wrong">✗</span>
-                    </li>
-                </ul>
+                    </span>
+                </div>
             </div>
         </template>
 
         <template v-if="appendices.length">
-            <div class="paper__pagebreak">Page suivante</div>
-            <div class="paper__section">Annexes</div>
-            <div v-for="a in appendices" :key="a.i" class="paper__appendix" :class="{ 'is-selected': a.i === selected }">
-                <div class="paper__appendix-head">Annexe {{ letters[a.item.id] }}<template v-if="a.item.t"> · <span v-html="html(a.item.t)"></span></template></div>
+            <div class="copy-pagebreak" aria-hidden="true">Page suivante</div>
+            <div class="copy-appendices-title">{{ words.appendices }}</div>
+            <div v-for="a in appendices" :key="a.i" class="copy-appendix" :class="{ 'is-selected': a.i === selected }">
+                <div class="copy-appendix__head">Annexe {{ letters[a.item.id] }}<template v-if="a.item.t"> · <span v-html="html(a.item.t)"></span></template></div>
                 <div v-html="html(a.item.x)"></div>
+            </div>
+        </template>
+
+        <p class="copy-end">— {{ layout.separate ? words.end : `${words.end} ${words.endCheck}` }} —</p>
+
+        <div class="copy-foot">
+            <span>{{ readPage ? words.footerRead : words.footerSubject }}</span>
+            <b>Page 1</b>
+            <span>Copie n° {{ COPY }}</span>
+        </div>
+
+        <!-- Feuille réponse séparée : imprimée après le sujet, sur une page impaire -->
+        <template v-if="layout.separate && head">
+            <div class="copy-pagebreak" aria-hidden="true">Feuille réponse, sur une nouvelle feuille</div>
+            <div class="copy-title">
+                <div class="copy-title__main">{{ examTitle || 'Épreuve sans titre' }}</div>
+                <div class="copy-title__sub">Feuille réponse · Copie n° {{ COPY }}</div>
+            </div>
+            <CopyIdentification :digits="digits" />
+            <CopyInstructions :has-multiple="hasMultiple" :rules="activeRules" :multiple-label="words.multiple" />
+            <template v-if="closedQuestions.length">
+                <div class="copy-sheet__title">Réponses aux questions à cocher</div>
+                <div class="copy-sheet" :class="{ 'copy-sheet--one': layout.big }">
+                    <div v-for="q in closedQuestions" :key="q.i" class="copy-sheet__row">
+                        <b class="copy-sheet__number">{{ q.n }}</b>
+                        <span class="copy-sheet__boxes">
+                            <span v-for="(answer, j) in q.item.a" :key="j" class="copy-box copy-box--letter">{{ LETTERS[j] }}</span>
+                            <b v-if="q.item.ty === 'm'">◆</b>
+                        </span>
+                    </div>
+                </div>
+            </template>
+            <div v-for="q in openQuestions" :key="q.i" class="copy-q">
+                <div class="copy-q__head">
+                    <span><b class="copy-q__number">Question {{ q.n }}</b> <span class="copy-tag">{{ words.open }}</span></span>
+                    <span v-if="layout.showPoints" class="copy-q__points">{{ pointsLabel(q.item.p) }}</span>
+                </div>
+                <CopyAnswerArea :question="q.item" :reserved="words.reserved" />
             </div>
         </template>
     </div>
@@ -101,22 +115,36 @@
 
 <script setup>
 /*
- * Aperçu de la copie imprimée, fidèle à templates/typst/copie.typ.
- * Utilisé comme îlot (Mise en page, Notes) et dans l'éditeur de questions.
+ * Aperçu de la copie imprimée, fidèle à templates/typst/epreuve.typ :
+ * mêmes éléments, mêmes libellés, mêmes proportions. Tailles, longueurs et libellés viennent de
+ * templates/typst/rendu.json, lu aussi par Typst. L'aperçu suit l'ordre du sujet (sans mélange) et
+ * ne coupe pas les pages ; la coupure des lignes dépend de la largeur de l'écran.
+ * Utilisé comme îlot (Mise en page) et dans l'éditeur de questions.
  */
 import { computed, onBeforeUnmount, onMounted, reactive } from 'vue';
+import rendering from '../../../templates/typst/rendu.json';
+import CopyAnswerArea from '../components/CopyAnswerArea.vue';
+import CopyIdentification from '../components/CopyIdentification.vue';
+import CopyInstructions from '../components/CopyInstructions.vue';
+import { escapeHtml } from '../lib/math.js';
 import { richToHtml } from '../lib/richText.js';
-import { LETTERS, appendixLetters, frNumber, gradingSteps, groupRange, pointsLabel, questionNumber } from '../lib/subject.js';
+import { LETTERS, answerColumns, appendixLetters, frNumber, groupRange, pointsLabel, questionNumber, totalPoints } from '../lib/subject.js';
 
 const props = defineProps({
     items: { type: Array, required: true },
     examTitle: { type: String, default: '' },
-    head: { type: Boolean, default: false },
+    /** Date de l'épreuve, déjà écrite en français (« 12 décembre 2026 ») */
+    examDate: { type: String, default: '' },
+    /** Code de l'épreuve imprimé en haut à droite (« E12 ») */
+    examCode: { type: String, default: '' },
+    /** Identification, consignes et feuille réponse séparée */
+    head: { type: Boolean, default: true },
     selected: { type: Number, default: null },
-    annotated: { type: Boolean, default: false },
     interactive: { type: Boolean, default: false },
     listen: { type: Boolean, default: false },
     digits: { type: Number, default: 8 },
+    /** Consignes sur le barème par type de question (u, m), comme sur la copie */
+    rules: { type: Object, default: () => ({}) },
     /** Adresse des images de l'épreuve, suivie du nom de l'image ; vide : images remplacées par leur description */
     imageBase: { type: String, default: '' },
     /** Réglages enregistrés de l'épreuve (écran Mise en page), mis à jour ensuite par l'évènement tickly:layout-change */
@@ -125,55 +153,70 @@ const props = defineProps({
     showPoints: { type: Boolean, default: true },
 });
 
+const COPY = '0001';
+const words = rendering.labels;
+
+/* Tailles (pt), longueurs (mm) et traits (pt) de rendu.json en variables CSS : paper.css les convertit */
+const styleVars = computed(() => {
+    const vars = {};
+    for (const [group, prefix] of [['text', 'fs'], ['length', 'len'], ['stroke', 'stroke']]) {
+        for (const [key, value] of Object.entries(rendering[group])) vars[`--${prefix}-${key}`] = value;
+    }
+    vars['--k'] = layout.big ? rendering.text.large : 1;
+    return vars;
+});
+
 const letters = computed(() => appendixLetters(props.items));
 const appendices = computed(() => props.items.map((item, i) => ({ item, i })).filter((a) => a.item.k === 'ann'));
 const html = (text, inline = false) => richToHtml(text, { inline, letters: letters.value, imageUrl: props.imageBase ? (name) => `${props.imageBase}/${name}` : null });
 
 const layout = reactive({ big: props.big, showPoints: props.showPoints, separate: props.separate });
-
 const onLayoutChange = (event) => Object.assign(layout, event.detail);
 onMounted(() => props.listen && document.addEventListener('tickly:layout-change', onLayoutChange));
 onBeforeUnmount(() => document.removeEventListener('tickly:layout-change', onLayoutChange));
 
-const ariaLabel = computed(() => {
-    if (props.annotated) {
-        return "Aperçu d'une copie annotée : note 13,25 sur 20 en haut, réponses attendues entourées en vert, réponses fausses marquées d'une croix rouge, points par question dans la marge";
-    }
-    if (props.head && layout.separate) {
-        return 'Aperçu de la première page du sujet : questions et réponses lettrées, sans cases ; les élèves répondent sur la feuille réponse imprimée à la fin de chaque copie';
-    }
-    if (props.head) {
-        return `Aperçu de la première page : marqueurs aux coins, QR code, grille d'identifiant à ${props.digits} chiffres, nom et prénom, puis les questions avec leurs cases`;
-    }
-    return 'Aperçu de la copie imprimée';
+/* Page lue par la machine : repères et QR. Le sujet seul (feuille réponse séparée) n'en a pas. */
+const readPage = computed(() => !layout.separate);
+
+const numbered = computed(() => props.items.map((item, i) => ({ item, i, n: questionNumber(props.items, i) })).filter((q) => q.item.k === 'q'));
+const closedQuestions = computed(() => numbered.value.filter((q) => q.item.ty !== 'o'));
+const openQuestions = computed(() => numbered.value.filter((q) => q.item.ty === 'o'));
+const hasMultiple = computed(() => numbered.value.some((q) => q.item.ty === 'm'));
+const activeRules = computed(() => ['u', 'm']
+    .filter((type) => props.rules[type] && numbered.value.some((q) => q.item.ty === type))
+    .map((type) => props.rules[type]));
+
+const subtitle = computed(() => {
+    const count = `${numbered.value.length} question${numbered.value.length > 1 ? 's' : ''}`;
+    const points = `${frNumber(totalPoints(props.items))} points`;
+    if (layout.separate) return `Sujet · Copie n° ${COPY} · ${count}${layout.showPoints ? `, ${points}` : ''}`;
+    return [props.examDate, count, layout.showPoints ? points : ''].filter(Boolean).join(' · ');
 });
 
+/* « Questions 4 à 6 · Titre » en tête d'un texte commun, comme CopyBuilder::questionRange() */
 const groupHead = (i) => {
     const [first, last] = groupRange(props.items, i);
     const range = first ? (last > first ? `Questions ${first} à ${last}` : `Question ${first}`) : '';
-    const title = props.items[i].t || '';
-    return [range, title].filter(Boolean).join(' · ');
+    return [range && escapeHtml(range), props.items[i].t ? html(props.items[i].t) : ''].filter(Boolean).join(' · ');
 };
 
-// Copie annotée d'exemple : cases cochées par question (numéro → index des réponses) ou note de la question rédigée
-const ANNOTATION = { 1: [0], 2: [1], 3: [0], 4: [0], 5: [0, 1], 6: 2 };
-const ticked = (i) => {
-    const value = ANNOTATION[questionNumber(props.items, i)];
-    return Array.isArray(value) ? value : [];
-};
-const marked = (i) => {
-    const value = ANNOTATION[questionNumber(props.items, i)];
-    return typeof value === 'number' ? value : 0;
-};
-const scoreOf = (q, i) => {
-    if (q.ty === 'o') return marked(i);
-    const t = ticked(i);
-    if (q.ty === 'u') return t.length === 1 && q.a[t[0]]?.ok ? q.p : 0;
-    const right = q.a.filter((a, j) => a.ok === t.includes(j)).length;
-    return Math.round((q.p * right) / q.a.length * 4) / 4;
-};
+const ariaLabel = computed(() => {
+    if (layout.separate) {
+        return "Aperçu de la copie : le sujet avec ses questions et réponses lettrées, sans cases, puis la feuille réponse avec l'identification et les cases à cocher";
+    }
+    return `Aperçu de la copie : repères aux coins et QR code, titre, cadre d'identification avec numéro étudiant à ${props.digits} chiffres, consignes, puis les questions avec leurs cases`;
+});
 
-// QR code décoratif (le vrai est généré par Typst)
+/* Repères ArUco 4×4, ids 0 à 3 : mêmes motifs que epreuve.typ (0 = noir) */
+const ARUCO = [
+    ['000000', '010110', '001010', '000110', '000100', '000000'],
+    ['000000', '000000', '011110', '010010', '010100', '000000'],
+    ['000000', '000110', '000110', '000100', '011010', '000000'],
+    ['000000', '010010', '010010', '001000', '001100', '000000'],
+];
+const markerCells = (bits) => bits.flatMap((row, y) => [...row].map((b, x) => (b === '0' ? { x, y } : null))).filter(Boolean);
+
+// QR code décoratif (le vrai est généré pour chaque page de chaque copie)
 const qrSvg = (() => {
     let seed = 7;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

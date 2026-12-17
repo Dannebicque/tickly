@@ -25,7 +25,7 @@ use App\Entity\SharedText;
  * La consigne de section, les barèmes détaillés et l'ordre fixe (o) n'apparaissent que s'ils sont remplis.
  *
  * @phpstan-type AnswerData array{t: string, ok: bool, s?: string}
- * @phpstan-type QuestionData array{k: 'q', ty: 'u'|'m'|'o', p: float, e: string, g: bool, a: list<AnswerData>, l?: int, s?: string, o?: true}
+ * @phpstan-type QuestionData array{k: 'q', ty: 'u'|'m'|'o', p: float, e: string, g: bool, a: list<AnswerData>, l?: int, lh?: float, d?: bool, s?: string, o?: true}
  * @phpstan-type SectionData array{k: 'sec', t: string, x?: string, ss?: string, sm?: string, o?: true}
  * @phpstan-type ItemData SectionData|array{k: 'grp', t: string, x: string}|QuestionData|array{k: 'ann', id: string, t: string, x: string}
  */
@@ -36,7 +36,7 @@ final class SubjectMapper
     public const MAX_ANSWERS = 26;
     public const MAX_TEXT = 20000;
     public const MAX_POINTS = 100;
-    public const MAX_LINES = 40;
+    public const MAX_LINES = AnswerLines::MAX_COUNT;
     public const MAX_SCORING = 500;
 
     /** @return list<ItemData> */
@@ -153,7 +153,14 @@ final class SubjectMapper
             $data['o'] = true;
         }
         if (QuestionType::Open === $question->getType()) {
-            $data['l'] = $question->getLines() ?? 5;
+            $data['l'] = $question->getLines() ?? AnswerLines::DEFAULT_COUNT;
+            // Hauteur et pointillés seulement s'ils ont été choisis : sinon, valeurs par défaut de la copie
+            if (null !== $question->getLineHeight()) {
+                $data['lh'] = $question->getLineHeight();
+            }
+            if (null !== $question->getDottedLines()) {
+                $data['d'] = $question->getDottedLines();
+            }
         }
 
         return $data;
@@ -203,8 +210,20 @@ final class SubjectMapper
             if (!\is_int($lines) || $lines < 1 || $lines > self::MAX_LINES) {
                 throw new InvalidSubjectException(\sprintf('Élément %d : le nombre de lignes doit être compris entre 1 et %d.', $position, self::MAX_LINES));
             }
+            // Hauteur de ligne en millimètres ; champ vidé : valeur par défaut
+            $height = $raw['lh'] ?? null;
+            if ('' === $height) {
+                $height = null;
+            }
+            if (null !== $height && ((!\is_int($height) && !\is_float($height)) || $height < AnswerLines::MIN_HEIGHT || $height > AnswerLines::MAX_HEIGHT)) {
+                throw new InvalidSubjectException(\sprintf('Élément %d : la hauteur d\'une ligne doit être comprise entre %s et %s mm.', $position, AnswerLines::MIN_HEIGHT, AnswerLines::MAX_HEIGHT));
+            }
+            $dots = $raw['d'] ?? null;
+            if (null !== $dots && !\is_bool($dots)) {
+                throw new InvalidSubjectException(\sprintf('Élément %d : choix des pointillés illisible.', $position));
+            }
 
-            return $question->setLines($lines);
+            return $question->setLines($lines)->setLineHeight(null === $height ? null : (float) $height)->setDottedLines($dots);
         }
         $question->setAnswersInOrder(true === ($raw['o'] ?? false));
 

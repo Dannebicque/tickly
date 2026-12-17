@@ -66,7 +66,7 @@ test('l’export LaTeX utilise les environnements AMC', () => {
     const latex = toLatex(parseText(SAMPLE));
     assert.match(latex, /\\begin\{questionmult\}\{q2\}/);
     assert.match(latex, /\\correctchoice\{\$2x\$\}/);
-    assert.match(latex, /\\AMCOpen\{lines=6\}/);
+    assert.match(latex, /\\AMCOpen\{lines=6,lineheight=0.8cm,dots=true\}/);
 });
 
 test('le premier élément ajouté à un sujet vide est sélectionné', async () => {

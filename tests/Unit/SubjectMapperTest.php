@@ -72,6 +72,22 @@ final class SubjectMapperTest extends TestCase
         self::assertSame([false, true, false], $exam->getQuestions()[0]->getAnswers()->map(static fn (Answer $a): bool => $a->isCorrect())->getValues());
     }
 
+    public function testAnswerLinesOfAnOpenQuestionRoundTrip(): void
+    {
+        $exam = new Exam(new User(), 'X');
+        $mapper = new SubjectMapper();
+        $mapper->replace($exam, [
+            ['k' => 'q', 'ty' => 'o', 'p' => 2, 'e' => 'Réglée', 'l' => 4, 'lh' => 7.5, 'd' => false],
+            ['k' => 'q', 'ty' => 'o', 'p' => 2, 'e' => 'Par défaut', 'l' => 3, 'lh' => ''],
+        ]);
+
+        [$set, $default] = $mapper->toArray($exam);
+        self::assertSame([4, 7.5, false], [$set['l'], $set['lh'], $set['d']]);
+        self::assertSame(3, $default['l']);
+        self::assertArrayNotHasKey('lh', $default, 'Hauteur non choisie : valeur par défaut de la copie');
+        self::assertArrayNotHasKey('d', $default);
+    }
+
     /** @return iterable<string, array{mixed, string}> */
     public static function invalidSubjects(): iterable
     {
@@ -79,6 +95,8 @@ final class SubjectMapperTest extends TestCase
         yield 'élément inconnu' => [[['k' => 'img']], 'type inconnu'];
         yield 'type de question' => [[['k' => 'q', 'ty' => 'x']], 'type de question inconnu'];
         yield 'points négatifs' => [[['k' => 'q', 'ty' => 'u', 'p' => -1]], 'points'];
+        yield 'ligne trop basse' => [[['k' => 'q', 'ty' => 'o', 'p' => 1, 'l' => 3, 'lh' => 2]], 'hauteur d\'une ligne'];
+        yield 'pointillés illisibles' => [[['k' => 'q', 'ty' => 'o', 'p' => 1, 'l' => 3, 'd' => 'oui']], 'pointillés'];
         yield 'trop de réponses' => [[['k' => 'q', 'ty' => 'm', 'p' => 1, 'a' => array_fill(0, 27, ['t' => 'x', 'ok' => false])]], 'au plus 26 réponses'];
         yield 'lignes' => [[['k' => 'q', 'ty' => 'o', 'p' => 1, 'l' => 0]], 'lignes'];
         yield 'texte non chaîne' => [[['k' => 'sec', 't' => ['x']]], 'texte illisible'];
