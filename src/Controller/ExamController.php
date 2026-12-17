@@ -28,6 +28,7 @@ use App\Form\LayoutFormType;
 use App\Form\ScanUploadFormType;
 use App\Format\AmcTxtExporter;
 use App\Format\ImportReport;
+use App\Format\ImportResult;
 use App\Format\SubjectFormat;
 use App\Format\SubjectImporter;
 use App\Format\TicklyText;
@@ -60,7 +61,9 @@ use App\Usage\UsageKind;
 use App\Usage\UsageRecorder;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\ClickableInterface;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Exception\JsonException;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -84,6 +87,8 @@ final class ExamController extends AbstractController
 {
     /** Erreurs ou remarques d'import listées à l'écran ; le fichier annoté les donne toutes. */
     private const MAX_IMPORT_ERRORS = 15;
+    /** Clé de session : texte du fichier choisi à la création, vérifié à l'ouverture de l'import. */
+    private const PENDING_IMPORT = 'pending_import_';
 
     public function __construct(
         private readonly ExamRepository $exams,
@@ -128,11 +133,25 @@ final class ExamController extends AbstractController
         $form = $this->createForm(ExamFormType::class, $exam, ['with_editor_mode' => true, 'owner' => $user]);
         $form->handleRequest($request);
 
+        // Sujet existant choisi à la création : lisible (UTF-8), il est vérifié à l'écran d'import
+        $file = $form->isSubmitted() ? $form->get('subjectFile')->getData() : null;
+        $subject = $file instanceof UploadedFile ? (string) file_get_contents($file->getPathname()) : null;
+        if (null !== $subject && !mb_check_encoding($subject, 'UTF-8')) {
+            $form->get('subjectFile')->addError(new FormError('Ce fichier n\'est pas un texte lisible (UTF-8). Enregistrez-le en texte UTF-8, puis réessayez.'));
+        }
+
         if ($form->isSubmitted() && $form->isValid()) {
             $slugger->assign($exam);
             $this->entityManager->persist($exam);
             $this->entityManager->flush();
             $this->usage->record($user, UsageKind::ExamCreated);
+
+            if (null !== $subject) {
+                $request->getSession()->set(self::PENDING_IMPORT.$exam->getId(), $subject);
+                $this->addFlash('ok', \sprintf('Épreuve « %s » créée. Vérifiez les questions lues dans votre fichier, puis importez-les.', $exam->getTitle()));
+
+                return $this->redirectToRoute('app_exam_import', ['slug' => $exam->getSlug()], Response::HTTP_SEE_OTHER);
+            }
             $this->addFlash('ok', \sprintf('Épreuve « %s » créée. Écrivez maintenant les questions.', $exam->getTitle()));
 
             $mode = $form->get('editorMode')->getData();
@@ -146,7 +165,7 @@ final class ExamController extends AbstractController
         return $this->render('exam/new.html.twig', [
             'form' => $form,
             'modes' => ExamFormType::EDITOR_MODES,
-        ]);
+        ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
     }
 
     #[Route('/{slug}/modifier', name: 'app_exam_edit', methods: ['GET', 'POST'])]
@@ -299,93 +318,169 @@ final class ExamController extends AbstractController
         ]);
     }
 
-    /** Import d'un sujet écrit ailleurs : format Tickly, AMC-TXT ou GIFT. */
+    /**
+     * Import d'un sujet écrit ailleurs : format Tickly, AMC-TXT, LaTeX d'AMC ou GIFT. « Vérifier » montre ce qui
+     * est reconnu sans rien enregistrer, le texte revenant dans le champ pour être corrigé sur place ;
+     * « Importer » enregistre. Un fichier choisi à la création de l'épreuve arrive ici déjà vérifié.
+     */
     #[Route('/{slug}/importer', name: 'app_exam_import', methods: ['GET', 'POST'])]
-    public function import(Request $request, #[CurrentUser] User $user, string $slug, SubjectImporter $importer): Response
+    public function import(Request $request, #[CurrentUser] User $user, string $slug, SubjectImporter $importer, TicklyText $tickly): Response
     {
         $exam = $this->find($user, $slug);
-        $form = $this->createForm(ImportFormType::class);
+        $form = $this->createForm(ImportFormType::class, ImportFormType::data());
         $form->handleRequest($request);
         $rejected = null;
+        $check = null;
+        $pending = $request->hasSession() ? $request->getSession()->remove(self::PENDING_IMPORT.$exam->getId()) : null;
 
-        if ($form->isSubmitted() && $this->lock->isLocked($exam)) {
+        if (\is_string($pending) && !$form->isSubmitted()) {
+            // Fichier choisi à la création de l'épreuve : son texte est dans le champ, à corriger sur place si besoin
+            $form = $this->createForm(ImportFormType::class, ImportFormType::data($pending, 'auto', 'replace'));
+            $format = $importer->format($pending);
+            [$check, $rejected] = $this->checkImport($exam, $importer->import($pending, $format), $format, $pending, 'replace', $form->get('source'), false, $tickly);
+            if (null !== $check) {
+                $form = $this->createForm(ImportFormType::class, ImportFormType::data(SubjectImporter::normalize($pending), $format->value, 'replace'));
+            }
+        } elseif ($form->isSubmitted() && $this->lock->isLocked($exam)) {
             $form->addError(new FormError(ExamLock::LOCKED_MESSAGE));
         } elseif ($form->isSubmitted() && $form->isValid()) {
             /** @var array{file: ?UploadedFile, source: string, format: string, placement: string} $data */
             $data = $form->getData();
-            $text = null !== $data['file'] ? (string) file_get_contents($data['file']->getPathname()) : $data['source'];
-            // Les erreurs vont sous le champ qui a servi : le fichier envoyé, ou le texte collé
-            $field = $form->get(null !== $data['file'] ? 'file' : 'source');
+            $fromFile = null !== $data['file'];
+            $text = $fromFile ? (string) file_get_contents($data['file']->getPathname()) : $data['source'];
 
             if (!mb_check_encoding($text, 'UTF-8')) {
                 $form->get('file')->addError(new FormError('Ce fichier n\'est pas un texte lisible (UTF-8). Enregistrez-le en texte UTF-8, puis réessayez.'));
             } else {
-                $result = $importer->import($text, SubjectFormat::tryFrom($data['format']));
-                $items = 'replace' === $data['placement'] ? $result->items : [...$this->subjectMapper->toArray($exam), ...$result->items];
-                // Tous les éléments refusés d'un coup, chacun situé par sa ligne, plutôt que le premier seul
-                $report = ImportReport::fromProblems($result, $this->subjectMapper->problems($result->items));
+                $format = $importer->format($text, SubjectFormat::tryFrom($data['format']));
+                $result = $importer->import($text, $format);
+                // Les erreurs vont sous le champ qui a servi : le fichier envoyé, ou le texte collé
+                [$check, $rejected] = $this->checkImport($exam, $result, $format, $text, $data['placement'], $form->get($fromFile ? 'file' : 'source'), $fromFile, $tickly);
+                $save = $form->get('save');
 
-                if (0 === $result->questionCount()) {
-                    $field->addError(new FormError('Aucune question reconnue. Vérifiez le format choisi.'));
-                } elseif ([] !== $report->errors) {
-                    $count = \count($report->errors);
-                    $rejected = ['count' => $count, 'file' => null !== $data['file'], 'annotated' => $report->isLocated() ? $report->annotate($text) : null];
-                    foreach (\array_slice($report->errors, 0, self::MAX_IMPORT_ERRORS) as $error) {
-                        $field->addError(new FormError(ImportReport::describe($error['line'], $error['message'], $error['position'])));
-                    }
-                    if ($count > self::MAX_IMPORT_ERRORS) {
-                        $field->addError(new FormError(\sprintf('Et %d autres%s.', $count - self::MAX_IMPORT_ERRORS, null !== $rejected['annotated'] ? ' : voyez le texte annoté' : '')));
-                    }
-                } else {
+                if (null !== $check && $save instanceof ClickableInterface && $save->isClicked()) {
                     try {
-                        $this->subjectMapper->replace($exam, $items);
-                        // Image citée sans être envoyée avec cette épreuve, ou sans texte alternatif
-                        $problems = $this->images->problems($exam);
-                        if ([] !== $problems) {
-                            throw new InvalidSubjectException($problems[0]);
-                        }
-                        // Barèmes par défaut du fichier AMC, traduits : ceux de l'épreuve, s'ils sont libres ou si le sujet est remplacé
-                        $kept = [];
-                        $scoring = $exam->getScoring();
-                        $replace = 'replace' === $data['placement'];
-                        if (isset($result->scoring['single']) && ($replace || '' === $scoring->singleStrategy)) {
-                            $scoring->singleStrategy = $kept[] = mb_substr($result->scoring['single'], 0, 500);
-                        }
-                        if (isset($result->scoring['multiple']) && ($replace || '' === $scoring->multipleStrategy)) {
-                            $scoring->multipleStrategy = $kept[] = mb_substr($result->scoring['multiple'], 0, 500);
-                        }
-                        $exam->completeStep(ExamStep::Questions);
-                        $exam->touch();
-                        $this->entityManager->flush();
-                        $plural = $result->questionCount() > 1 ? 's' : '';
-                        $this->addFlash('ok', \sprintf('%d question%s importée%s.', $result->questionCount(), $plural, $plural));
-                        if ([] !== $kept) {
-                            $this->addFlash('ok', 'Barème par défaut du fichier AMC traduit dans le barème détaillé de l\'épreuve : '.implode(' ; ', $kept).'.');
-                        }
-                        foreach ($result->warnings as $warning) {
-                            $this->addFlash('warn', $warning);
-                        }
-                        foreach (\array_slice($result->notes, 0, self::MAX_IMPORT_ERRORS) as $note) {
-                            $this->addFlash('warn', ImportReport::describe($note['line'], $note['message']));
-                        }
-                        if (\count($result->notes) > self::MAX_IMPORT_ERRORS) {
-                            $this->addFlash('warn', \sprintf('Et %d autres remarques.', \count($result->notes) - self::MAX_IMPORT_ERRORS));
-                        }
+                        $this->saveImport($exam, $result, $data['placement']);
 
                         return $this->redirectToRoute('app_exam_questions', ['slug' => $slug], Response::HTTP_SEE_OTHER);
                     } catch (InvalidSubjectException $e) {
+                        $check = null;
                         $form->get('source')->addError(new FormError($e->getMessage()));
                     }
                 }
+                if (null !== $check) {
+                    // Vérification : le texte lu (même venu d'un fichier) revient dans le champ, avec le format reconnu
+                    $form = $this->createForm(ImportFormType::class, ImportFormType::data(SubjectImporter::normalize($text), $format->value, $data['placement']));
+                }
             }
         }
+
+        $failed = null === $check && ($form->isSubmitted() || null !== $rejected || \count($form->getErrors(true)) > 0);
 
         return $this->render('exam/import.html.twig', [
             'exam' => $exam,
             'lock' => $this->lock,
             'form' => $form,
             'rejected' => $rejected,
-        ], new Response(status: $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
+            'check' => $check,
+            'failed' => $failed,
+        ], new Response(status: $failed ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
+    }
+
+    /**
+     * Contrôle d'un sujet lu : erreurs sous le champ qui a servi (rien n'est importé), ou ce qu'il faut
+     * montrer à l'enseignant avant d'enregistrer (questions, points, remarques, réglages repris).
+     *
+     * @param FormInterface<mixed> $field champ qui a servi (fichier ou texte collé), qui reçoit les erreurs
+     *
+     * @return array{0: ?array<string, mixed>, 1: ?array<string, mixed>} vérification, ou import refusé
+     */
+    private function checkImport(Exam $exam, ImportResult $result, SubjectFormat $format, string $text, string $placement, FormInterface $field, bool $fromFile, TicklyText $tickly): array
+    {
+        $report = ImportReport::fromProblems($result, $this->subjectMapper->problems($result->items));
+        if (0 === $result->questionCount()) {
+            $field->addError(new FormError(\sprintf('Aucune question reconnue au format %s. Vérifiez le format choisi.', $format->label())));
+
+            return [null, null];
+        }
+        if ([] !== $report->errors) {
+            $count = \count($report->errors);
+            $annotated = $report->isLocated() ? $report->annotate(SubjectImporter::normalize($text), $format->comment()) : null;
+            foreach (\array_slice($report->errors, 0, self::MAX_IMPORT_ERRORS) as $error) {
+                $field->addError(new FormError(ImportReport::describe($error['line'], $error['message'], $error['position'])));
+            }
+            if ($count > self::MAX_IMPORT_ERRORS) {
+                $field->addError(new FormError(\sprintf('Et %d autres%s.', $count - self::MAX_IMPORT_ERRORS, null !== $annotated ? ' : voyez le texte annoté' : '')));
+            }
+
+            return [null, ['count' => $count, 'file' => $fromFile, 'annotated' => $annotated, 'filename' => 'sujet-annote.'.$format->extension()]];
+        }
+
+        $replace = 'replace' === $placement;
+        $existing = \count($exam->getQuestions());
+        // Réglages repris : décrits sur une copie des réglages, l'épreuve n'est pas touchée
+        $settings = [] !== $result->settings && ($replace || $exam->getItems()->isEmpty()) ? $result->applySettings(clone $exam->getSettings()) : [];
+        $remarks = [...array_map(static fn (array $note): string => ImportReport::describe($note['line'], $note['message']), $result->notes), ...$result->warnings];
+        if ([] !== $result->settings && [] === $settings) {
+            $remarks[] = 'Les réglages du fichier AMC (feuille réponse, mélange, numéro d\'élève) ne sont pas repris quand les questions s\'ajoutent à un sujet existant : vérifiez-les à l\'étape Mise en page et barème.';
+        }
+
+        return [[
+            'format' => $format,
+            'items' => $result->items,
+            'questions' => $result->questionCount(),
+            'points' => array_sum(array_map(static fn (array $item): float => 'q' === ($item['k'] ?? null) && is_numeric($item['p'] ?? null) ? (float) $item['p'] : 0.0, $result->items)),
+            'remarks' => $remarks,
+            'settings' => $settings,
+            'scoring' => $result->scoring,
+            'replace' => $replace,
+            'existing' => $existing,
+            'tickly' => SubjectFormat::Tickly === $format ? null : $tickly->serialize($result->items)."\n",
+        ], null];
+    }
+
+    /**
+     * Enregistre le sujet importé : questions, barèmes par défaut et réglages du fichier AMC.
+     *
+     * @throws InvalidSubjectException image citée sans être envoyée avec l'épreuve, ou sans texte alternatif
+     */
+    private function saveImport(Exam $exam, ImportResult $result, string $placement): void
+    {
+        $previous = $this->subjectMapper->toArray($exam);
+        $replace = 'replace' === $placement;
+        $this->subjectMapper->replace($exam, $replace ? $result->items : [...$previous, ...$result->items]);
+        $problems = $this->images->problems($exam);
+        if ([] !== $problems) {
+            throw new InvalidSubjectException($problems[0]);
+        }
+        // Barèmes par défaut du fichier AMC, traduits : ceux de l'épreuve, s'ils sont libres ou si le sujet est remplacé
+        $kept = [];
+        $scoring = $exam->getScoring();
+        if (isset($result->scoring['single']) && ($replace || '' === $scoring->singleStrategy)) {
+            $scoring->singleStrategy = $kept[] = mb_substr($result->scoring['single'], 0, 500);
+        }
+        if (isset($result->scoring['multiple']) && ($replace || '' === $scoring->multipleStrategy)) {
+            $scoring->multipleStrategy = $kept[] = mb_substr($result->scoring['multiple'], 0, 500);
+        }
+        // Réglages du fichier AMC (feuille réponse, mélange, numéro) : ceux de l'épreuve si le sujet est remplacé ou vide
+        $settingsApplied = [] !== $result->settings && ($replace || [] === $previous) ? $result->applySettings($exam->getSettings()) : [];
+        $exam->completeStep(ExamStep::Questions);
+        $exam->touch();
+        $this->entityManager->flush();
+
+        $plural = $result->questionCount() > 1 ? 's' : '';
+        $this->addFlash('ok', \sprintf('%d question%s importée%s.', $result->questionCount(), $plural, $plural));
+        if ([] !== $kept) {
+            $this->addFlash('ok', 'Barème par défaut du fichier AMC traduit dans le barème détaillé de l\'épreuve : '.implode(' ; ', $kept).'.');
+        }
+        if ([] !== $settingsApplied) {
+            $this->addFlash('ok', 'Réglages du fichier AMC repris : '.implode(', ', $settingsApplied).'. Modifiables à l\'étape Mise en page et barème.');
+        }
+        // Les remarques ont été lues à la vérification : un rappel suffit, elles restent dans le texte annoté
+        $remarks = \count($result->notes) + \count($result->warnings);
+        if ($remarks > 0) {
+            $this->addFlash('warn', \sprintf('%d remarque%s signalée%2$s à la vérification : relisez le sujet dans l\'aperçu avant de générer les copies.', $remarks, $remarks > 1 ? 's' : ''));
+        }
     }
 
     /** Le sujet au format texte Tickly, à garder ou à reprendre ailleurs. */

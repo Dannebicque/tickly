@@ -2,15 +2,17 @@
  * Export LaTeX compatible Auto Multiple Choice (question, questionmult, choices, AMCOpen).
  * Dans la maquette, l'onglet LaTeX est en lecture seule ; l'import viendra ensuite.
  */
-import { richTokens } from './richText.js';
+import { emphasisSpans, richTokens } from './richText.js';
 import { appendixLetters, frNumber, gradingSteps } from './subject.js';
 
 const TT_ESCAPES = { '\\': '\\textbackslash{}', '{': '\\{', '}': '\\}', '$': '\\$', '&': '\\&', '#': '\\#', '%': '\\%', '_': '\\_', '^': '\\^{}', '~': '\\~{}' };
 
-/** Texte du sujet en LaTeX : formules telles quelles, code en verbatim ou en \texttt, images en \includegraphics. */
+/** Texte du sujet en LaTeX : formules telles quelles, gras et italique en \textbf et \emph, code en verbatim ou en \texttt, images en \includegraphics. */
 export function latexText(text, letters = {}) {
     return richTokens(text).map((token) => {
-        if (token.t !== undefined) return token.t;
+        if (token.t !== undefined) {
+            return emphasisSpans(token.t).map(([part, style]) => (style === 'b' ? `\\textbf{${part}}` : style === 'i' ? `\\emph{${part}}` : part)).join('');
+        }
         if (token.ref !== undefined) return `annexe ${letters[token.ref] ?? '?'}`;
         if (token.img !== undefined) return `\\includegraphics[height=6.5cm]{${token.img}} % ${token.alt.replace(/[\r\n]+/g, ' ')}\n`;
         if (token.b) return `\n\\begin{verbatim}\n${token.c}\n\\end{verbatim}\n`;

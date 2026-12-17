@@ -1,0 +1,56 @@
+\documentclass[a4paper]{article}
+\usepackage[utf8x]{inputenc}
+\usepackage[francais,bloc]{automultiplechoice}
+\baremeDefautM{e=-1,b=1,m=-0.5}
+\begin{document}
+
+% Questions de géographie
+\element{geo}{
+  \begin{question}{capitale-france}\bareme{b=2,m=-1}
+    Quelle est la \textbf{capitale} de la France ?
+    \begin{choices}
+      \correctchoice{Paris}
+      \wrongchoice{Lyon}
+      \wrongchoice{Marseille}\bareme{-2}
+    \end{choices}
+  \end{question}
+  \begin{questionmult}{fleuves}
+    Lesquels sont des fleuves ?
+
+    Cochez toutes les bonnes réponses.
+    \begin{choices}[o]
+      \correctchoice{La Loire}
+      \correctchoice{La Seine}
+      \wrongchoice{Le Lot}
+    \end{choices}
+  \end{questionmult}
+}
+
+\element{info}{
+  \begin{question}{python}
+    Que vaut \texttt{len("abc")} ?
+    \begin{reponses}
+      \bonne{3}
+      \mauvaise{2}
+    \end{reponses}
+  \end{question}
+  \begin{question}{redaction}
+    Expliquez le rôle d'une boucle.
+    \AMCOpen{lines=4}{\wrongchoice[F]{F}\scoring{0}\wrongchoice[P]{P}\scoring{1}\correctchoice[J]{J}\scoring{2}}
+  \end{question}
+}
+
+\onecopy{10}{
+  \noindent{\bf Contrôle} \hfill \AMCcodeGridInt{etu}{6}
+  \vspace{1cm}
+
+  \section*{Géographie}
+  \insertgroup{geo}
+
+  \section*{Informatique}
+  \shufflegroup{info}
+  \insertgroup{info}
+
+  \AMCcleardoublepage
+}
+\end{document}

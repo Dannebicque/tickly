@@ -174,8 +174,11 @@
   }
 })
 
-#let section(item) = block(above: 7mm, below: 2mm, sticky: true,
-  text(size: 12.5pt * k, weight: "bold")[#rich(item.t)])
+#let section(item) = block(above: 7mm, below: 2mm, sticky: true, {
+  if item.t.len() > 0 { text(size: 12.5pt * k, weight: "bold")[#rich(item.t)] }
+  // Consigne de la section, sous le titre (ou seule : présentation du sujet)
+  if item.at("x", default: ()).len() > 0 { block(above: 2mm, rich(item.x)) }
+})
 
 #let shared(item) = block(above: 5mm, width: 100%, inset: (left: 3mm, y: 1mm), stroke: (left: 1.2pt + soft), sticky: true, {
   if item.h.len() > 0 { text(weight: "bold")[#rich(item.h)]; parbreak() }

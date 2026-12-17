@@ -18,7 +18,10 @@
 .paper__id-grid span { width: 9px; height: 9px; border: 1px solid var(--paper-ink); display: grid; place-items: center; font-size: 6px; }
 .paper__name { border: 1px solid var(--paper-ink); height: 44px; padding: 3px 6px; font-size: 11px; }
 
+.paper__sheet-note { font: 12px/1.4 var(--font-sans); border-left: 3px solid var(--paper-ink); padding: 2px 0 2px 8px; margin: 0 0 12px; }
+.paper__sheet-hint { font: italic 12px var(--font-sans); color: #444; margin: 6px 0 0; }
 .paper__section { font: 800 15px var(--font-sans); border-bottom: 2px solid var(--paper-ink); padding: 10px 0 4px; margin: 6px 0 10px; }
+.paper__section-intro { margin: -4px 0 10px; white-space: pre-line; }
 .paper__group { border: 1px solid var(--paper-ink); border-radius: 3px; padding: 8px 10px; margin: 0 0 8px; background: #f7f7f4; }
 .paper__group-head { font: 700 12px var(--font-sans); margin-bottom: 4px; }
 

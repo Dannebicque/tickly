@@ -46,4 +46,12 @@ final class RichTextTest extends TestCase
         self::assertTrue(RichText::isImageName('0123456789abcdef.jpg'));
         self::assertFalse(RichText::isImageName('../0123456789abcdef.jpg'));
     }
+
+    public function testEmphasis(): void
+    {
+        self::assertSame([['Un ', ''], ['mot', 'b'], [' et ', ''], ['un autre', 'i'], ['.', '']], RichText::emphasis('Un **mot** et *un autre*.'));
+        self::assertSame([['2*3*4 et a * b', '']], RichText::emphasis('2*3*4 et a * b'), 'Astérisque collé à un chiffre ou entouré d\'espaces : du texte');
+        self::assertSame([['Soit ', ''], ['$a*b*c$ positif', 'b']], RichText::emphasis('Soit **$a*b*c$ positif**'), 'Les formules ne sont jamais coupées');
+        self::assertSame([['*pas* en italique', '']], RichText::emphasis('\\*pas\\* en italique'), '\\* écrit un astérisque');
+    }
 }

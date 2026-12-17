@@ -2,10 +2,11 @@
  * Modèle du sujet partagé par l'éditeur, l'aperçu et les conversions.
  *
  * Un sujet est une liste ordonnée d'éléments :
- *   { k: 'sec', t }                       section titrée
+ *   { k: 'sec', t, x?, o? }               section titrée ; x consigne sous le titre ; o questions gardées dans l'ordre
  *   { k: 'grp', t, x }                    texte commun ; les questions suivantes avec g: true lui sont rattachées
  *   { k: 'q', ty, p, e, a, g, l }         question : ty 'u' (une réponse), 'm' (plusieurs), 'o' (rédigée)
- *                                         p points, e énoncé, a réponses [{ t, ok }], l lignes (rédigée)
+ *                                         p points, e énoncé, a réponses [{ t, ok }], l lignes (rédigée),
+ *                                         o réponses gardées dans l'ordre
  *   { k: 'ann', id, t, x }                annexe, imprimée à la fin de la copie ; [annexe:id] y renvoie
  * Le même modèle est produit côté PHP par App\Demo\DemoData::subject().
  */

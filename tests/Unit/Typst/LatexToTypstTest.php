@@ -83,4 +83,12 @@ final class LatexToTypstTest extends TestCase
             (new LatexToTypst(['a' => 'A', 'b' => 'B']))->segments('Voir [annexe:b] et [annexe:x]'),
         );
     }
+
+    public function testBoldAndItalicAreMarkedOnTextAndFormulas(): void
+    {
+        self::assertSame(
+            [['t' => 'Le '], ['t' => 'mot', 'w' => 'b'], ['t' => ' '], ['t' => 'vaut ', 'w' => 'i'], ['m' => 'x^(2)', 'w' => 'i']],
+            (new LatexToTypst())->segments('Le **mot** *vaut $x^2$*'),
+        );
+    }
 }

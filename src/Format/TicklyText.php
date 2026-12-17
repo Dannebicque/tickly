@@ -10,10 +10,10 @@ use App\Exam\RichText;
 /**
  * Format texte maison de Tickly, côté serveur. Même grammaire que assets/vue/lib/textFormat.js :
  *
- *   ## Titre                     ouvre une section
+ *   ## Titre {dans l'ordre}      ouvre une section, suivie de sa consigne éventuelle ; « dans l'ordre » : questions non mélangées
  *   >>> Titre                    ouvre un texte commun, suivi de son texte puis de ses questions
  *   <<<                          ferme le texte commun
- *   # Énoncé {options}           ouvre une question ; options : multiple | rédigée, 6 lignes | 2 pts
+ *   # Énoncé {options}           ouvre une question ; options : multiple | rédigée, 6 lignes | 2 pts | dans l'ordre (réponses)
  *   + réponse juste / - réponse fausse
  *   === Titre {clé}              ouvre une annexe, suivie de son texte ; [annexe:clé] y renvoie
  *
@@ -24,10 +24,13 @@ use App\Exam\RichText;
  *   # Énoncé {multiple, 2 pts, barème: retrait=3}
  *   + réponse {barème: juste=2}
  *   ## Titre {barème unique: juste=2, faux=-1; barème plusieurs: toutourien=3}
+ *
+ * Mise en forme (App\Exam\RichText) : **gras**, *italique*, `code`, formules $…$.
  */
 final class TicklyText
 {
-    private const string SECTION_SCORING = '/\s*\{\s*(barème\s+(?:unique|plusieurs)\s*:[^}]*)\}\s*$/u';
+    private const string SECTION_OPTIONS = '/\s*\{\s*((?:dans\s+l[\'’]ordre|barème\s+(?:unique|plusieurs)\s*:)[^}]*)\}\s*$/u';
+    private const string IN_ORDER = '/dans\s+l[\'’]ordre/u';
     private const string ANSWER_SCORING = '/\s*\{\s*barème\s*:\s*([^}]*)\}\s*$/u';
     private const string OPTION_SCORING = '/(?:^|,)\s*barème\s*:\s*(.*)$/u';
 
@@ -65,16 +68,20 @@ final class TicklyText
             if (str_starts_with($line, '## ')) {
                 $title = trim(mb_substr($line, 3));
                 $section = [];
-                if (preg_match(self::SECTION_SCORING, $title, $m, \PREG_OFFSET_CAPTURE)) {
+                if (preg_match(self::SECTION_OPTIONS, $title, $m, \PREG_OFFSET_CAPTURE)) {
                     $title = trim(substr($title, 0, $m[0][1]));
                     foreach (explode(';', $m[1][0]) as $part) {
                         if (preg_match('/barème\s+(unique|plusieurs)\s*:\s*(.*)$/u', trim($part), $s) && '' !== trim($s[2])) {
                             $section['unique' === $s[1] ? 'ss' : 'sm'] = trim($s[2]);
+                        } elseif (preg_match(self::IN_ORDER, $part)) {
+                            $section['o'] = true;
                         }
                     }
                 }
-                $items[] = ['k' => 'sec', 't' => $title] + $section;
-                $question = $group = null;
+                // Le texte qui suit le titre, avant la première question, est la consigne de la section
+                $items[] = ['k' => 'sec', 't' => $title, 'x' => ''] + $section;
+                $question = null;
+                $group = array_key_last($items);
                 $inGroup = false;
             } elseif (str_starts_with($line, '>>>')) {
                 $items[] = ['k' => 'grp', 't' => trim(mb_substr($line, 3)), 'x' => ''];
@@ -116,7 +123,7 @@ final class TicklyText
                     'l' => preg_match('/(\d+)\s*ligne/u', $options, $l) ? (int) $l[1] : 5,
                     'g' => $inGroup,
                     'a' => [],
-                ] + ('' !== $scoring ? ['s' => $scoring] : []);
+                ] + ('' !== $scoring ? ['s' => $scoring] : []) + ('o' !== $type && preg_match(self::IN_ORDER, $options) ? ['o' => true] : []);
                 $question = array_key_last($items);
                 $group = null;
             } elseif (null !== $question && 'o' !== $items[$question]['ty'] && preg_match('/^[+\-−]\s?/u', $line)) {
@@ -141,6 +148,9 @@ final class TicklyText
 
         // Plusieurs réponses justes sans « multiple » : la question devient à choix multiple
         foreach ($items as $i => $item) {
+            if ('sec' === $item['k'] && '' === $item['x']) {
+                unset($items[$i]['x']);
+            }
             if ('q' === $item['k'] && 'u' === $item['ty'] && \count(array_filter($item['a'], static fn (array $a): bool => $a['ok'])) > 1) {
                 $items[$i]['ty'] = 'm';
             }
@@ -161,13 +171,14 @@ final class TicklyText
                 $inGroup = false;
             }
             if ('sec' === $item['k']) {
-                $scoring = [];
+                $options = true === ($item['o'] ?? false) ? ['dans l\'ordre'] : [];
                 foreach (['ss' => 'unique', 'sm' => 'plusieurs'] as $key => $label) {
                     if ('' !== self::string($item[$key] ?? '')) {
-                        $scoring[] = 'barème '.$label.': '.self::string($item[$key]);
+                        $options[] = 'barème '.$label.': '.self::string($item[$key]);
                     }
                 }
-                $out[] = '## '.self::string($item['t'] ?? '').([] !== $scoring ? ' {'.implode('; ', $scoring).'}' : '');
+                $intro = self::string($item['x'] ?? '');
+                $out[] = '## '.self::string($item['t'] ?? '').([] !== $options ? ' {'.implode('; ', $options).'}' : '').('' !== $intro ? "\n".$intro : '');
             } elseif ('grp' === $item['k']) {
                 $body = self::string($item['x'] ?? '');
                 $out[] = '>>> '.self::string($item['t'] ?? '').('' !== $body ? "\n".$body : '');
@@ -183,7 +194,8 @@ final class TicklyText
                     'm' => 'multiple, ',
                     'o' => \sprintf('rédigée, %d lignes, ', is_numeric($item['l'] ?? null) ? (int) $item['l'] : 5),
                     default => '',
-                }.self::pointsLabel($points).('o' !== $type && '' !== self::string($item['s'] ?? '') ? ', barème: '.self::string($item['s']) : '');
+                }.self::pointsLabel($points).('o' !== $type && true === ($item['o'] ?? false) ? ', dans l\'ordre' : '')
+                    .('o' !== $type && '' !== self::string($item['s'] ?? '') ? ', barème: '.self::string($item['s']) : '');
                 $answers = '';
                 if ('o' !== $type && \is_array($item['a'] ?? null)) {
                     foreach ($item['a'] as $answer) {

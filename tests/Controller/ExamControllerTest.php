@@ -16,6 +16,7 @@ use App\Tests\Support\LoggedInClientTrait;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
  * Création, enregistrement du sujet, réglages et suppression d'une épreuve.
@@ -72,6 +73,49 @@ final class ExamControllerTest extends WebTestCase
         $exam = $this->exam($teacher, 'probabilites-controle-3');
         self::assertSame('2026-12-18', $exam->getExamDate()?->format('Y-m-d'));
         self::assertSame([], $exam->getQuestions());
+    }
+
+    public function testNewExamFromAnExistingFileOpensTheCheckedImport(): void
+    {
+        $client = self::createLoggedInClient(teacher: $teacher);
+        $client->request('GET', '/epreuves/nouvelle');
+        $client->submitForm('Créer et écrire les questions', [
+            'exam_form[title]' => 'Géographie',
+            'exam_form[subjectFile]' => new UploadedFile(__DIR__.'/../Fixtures/import/amc-latex.tex', 'controle.tex', 'text/x-tex', test: true),
+        ]);
+
+        self::assertResponseRedirects('/epreuves/geographie/importer', 303);
+        $client->followRedirect();
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('[role="status"]', 'Vérifiez les questions lues dans votre fichier');
+        self::assertSelectorTextContains('#import-check-title', '4 questions reconnues');
+        self::assertSame('replace', $client->getCrawler()->filter('input[name="import_form[placement]"][checked]')->attr('value'));
+        self::assertSame([], $this->exam($teacher, 'geographie')->getQuestions(), 'Rien d\'enregistré avant « Importer »');
+
+        $client->submitForm('Importer les 4 questions');
+        self::assertResponseRedirects('/epreuves/geographie/questions', 303);
+        self::assertCount(4, $this->exam($teacher, 'geographie')->getQuestions());
+
+        // Le fichier n'est vérifié qu'une fois : l'écran d'import revient à son état de départ
+        $client->request('GET', '/epreuves/geographie/importer');
+        self::assertSelectorNotExists('.import-check');
+    }
+
+    public function testNewExamWithAnUnreadableFileIsNotCreated(): void
+    {
+        $client = self::createLoggedInClient(teacher: $teacher);
+        $path = tempnam(sys_get_temp_dir(), 'bin');
+        file_put_contents($path, "\xFF\xD8\xFF\xE0 pas du texte \xC3");
+        $client->request('GET', '/epreuves/nouvelle');
+        $client->submitForm('Créer et écrire les questions', [
+            'exam_form[title]' => 'Géographie',
+            'exam_form[subjectFile]' => new UploadedFile($path, 'photo.jpg', 'image/jpeg', test: true),
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('#exam_form_subjectFile_error1', 'pas un texte lisible');
+        self::assertSelectorExists('[role="alert"] a[href="#exam_form_subjectFile"]');
+        self::assertNull(static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($teacher, 'geographie'));
     }
 
     public function testNewExamWithoutTitleShowsAccessibleError(): void

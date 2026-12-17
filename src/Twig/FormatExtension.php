@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Twig;
 
+use App\Exam\RichText;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFilter;
 
@@ -16,6 +17,7 @@ final class FormatExtension extends AbstractExtension
             new TwigFilter('fr_date', $this->frDate(...)),
             new TwigFilter('fr_month', $this->frMonth(...)),
             new TwigFilter('fr_bytes', $this->frBytes(...)),
+            new TwigFilter('rich_text', $this->richText(...), ['is_safe' => ['html']]),
         ];
     }
 
@@ -58,5 +60,35 @@ final class FormatExtension extends AbstractExtension
         $formatted = number_format((float) $value, $maxDecimals, ',', "\u{202F}");
 
         return str_contains($formatted, ',') ? rtrim(rtrim($formatted, '0'), ',') : $formatted;
+    }
+
+    /**
+     * Texte du sujet en HTML simple, pour le relire hors de l'éditeur : gras, italique, code et sauts
+     * de ligne ; les formules restent écrites ($…$), une image est remplacée par sa description.
+     */
+    public function richText(string $text): string
+    {
+        $escape = static fn (string $s): string => htmlspecialchars($s, \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8');
+        $html = '';
+        foreach (RichText::tokens($text) as $token) {
+            if (isset($token['t'])) {
+                foreach (RichText::emphasis($token['t']) as [$part, $style]) {
+                    $part = nl2br($escape($part), false);
+                    $html .= match ($style) {
+                        'b' => '<strong>'.$part.'</strong>',
+                        'i' => '<em>'.$part.'</em>',
+                        default => $part,
+                    };
+                }
+            } elseif (isset($token['c'])) {
+                $html .= $token['b'] ? '<pre class="rich-code"><code>'.$escape($token['c']).'</code></pre>' : '<code>'.$escape($token['c']).'</code>';
+            } elseif (isset($token['img'])) {
+                $html .= '[image : '.$escape($token['alt']).']';
+            } else {
+                $html .= '[annexe : '.$escape($token['ref']).']';
+            }
+        }
+
+        return $html;
     }
 }

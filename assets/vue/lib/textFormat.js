@@ -1,10 +1,10 @@
 /*
  * Format texte maison de Tickly (≠ syntaxe AMC, voir le cahier des charges).
  *
- *   ## Titre                     ouvre une section
+ *   ## Titre {dans l'ordre}      ouvre une section, suivie de sa consigne éventuelle ; « dans l'ordre » : questions non mélangées
  *   >>> Titre                    ouvre un texte commun, suivi de son texte puis de ses questions
  *   <<<                          ferme le texte commun
- *   # Énoncé {options}           ouvre une question ; options : multiple | rédigée, 6 lignes | 2 pts
+ *   # Énoncé {options}           ouvre une question ; options : multiple | rédigée, 6 lignes | 2 pts | dans l'ordre (réponses)
  *   + réponse juste / - réponse fausse
  *   === Titre {clé}              ouvre une annexe, suivie de son texte ; [annexe:clé] y renvoie
  *
@@ -15,26 +15,31 @@
  *   # Énoncé {multiple, 2 pts, barème: retrait=3}
  *   + réponse {barème: juste=2}
  *   ## Titre {barème unique: juste=2, faux=-1; barème plusieurs: toutourien=3}
+ *
+ * Mise en forme (richText.js) : **gras**, *italique*, `code`, formules $…$.
  */
 import { isFence } from './richText.js';
 import { appendixKey, freeAppendixKey, pointsLabel } from './subject.js';
 
-const SECTION_SCORING = /\s*\{\s*(barème\s+(?:unique|plusieurs)\s*:[^}]*)\}\s*$/u;
+const SECTION_OPTIONS = /\s*\{\s*((?:dans\s+l['’]ordre|barème\s+(?:unique|plusieurs)\s*:)[^}]*)\}\s*$/u;
+const IN_ORDER = /dans\s+l['’]ordre/u;
 const ANSWER_SCORING = /\s*\{\s*barème\s*:\s*([^}]*)\}\s*$/u;
 const OPTION_SCORING = /(?:^|,)\s*barème\s*:\s*(.*)$/u;
 
-/** « barème unique: …; barème plusieurs: … » → { ss, sm } */
+/** « dans l'ordre; barème unique: …; barème plusieurs: … » → { o, ss, sm } */
 export function parseSectionScoring(text) {
     const out = {};
     for (const part of text.split(';')) {
         const m = /barème\s+(unique|plusieurs)\s*:\s*(.*)$/u.exec(part.trim());
         if (m && m[2].trim()) out[m[1] === 'unique' ? 'ss' : 'sm'] = m[2].trim();
+        else if (IN_ORDER.test(part)) out.o = true;
     }
     return out;
 }
 
 function sectionScoringText(x) {
     const parts = [];
+    if (x.o) parts.push('dans l\'ordre');
     if (x.ss) parts.push(`barème unique: ${x.ss}`);
     if (x.sm) parts.push(`barème plusieurs: ${x.sm}`);
     return parts.length ? ` {${parts.join('; ')}}` : '';
@@ -49,7 +54,7 @@ export function toText(items) {
             inGroup = false;
         }
         if (x.k === 'sec') {
-            out.push(`## ${x.t}${sectionScoringText(x)}`);
+            out.push(`## ${x.t}${sectionScoringText(x)}${x.x ? `\n${x.x}` : ''}`);
         } else if (x.k === 'grp') {
             out.push(`>>> ${x.t}${x.x ? `\n${x.x}` : ''}`);
             inGroup = true;
@@ -57,6 +62,7 @@ export function toText(items) {
             out.push(`=== ${x.t ? `${x.t} ` : ''}{${x.id}}${x.x ? `\n${x.x}` : ''}`);
         } else {
             const opts = (x.ty === 'm' ? 'multiple, ' : x.ty === 'o' ? `rédigée, ${x.l || 5} lignes, ` : '') + pointsLabel(x.p)
+                + (x.ty !== 'o' && x.o ? ', dans l\'ordre' : '')
                 + (x.ty !== 'o' && x.s ? `, barème: ${x.s}` : '');
             const answers = x.ty === 'o' ? '' : `\n${x.a.map((a) => `${a.ok ? '+' : '-'} ${a.t}${a.s ? ` {barème: ${a.s}}` : ''}`).join('\n')}`;
             // Options sur la première ligne ; un énoncé qui commence par du code laisse cette ligne vide
@@ -95,12 +101,13 @@ export function parseText(text) {
         }
         if (line.startsWith('## ')) {
             let title = line.slice(3).trim();
-            const m = SECTION_SCORING.exec(title);
+            const m = SECTION_OPTIONS.exec(title);
             const scoring = m ? parseSectionScoring(m[1]) : {};
             if (m) title = title.slice(0, m.index).trim();
-            out.push({ k: 'sec', t: title, ...scoring });
+            // Le texte qui suit le titre, avant la première question, est la consigne de la section
+            group = { k: 'sec', t: title, x: '', ...scoring };
+            out.push(group);
             question = null;
-            group = null;
             inGroup = false;
         } else if (line.startsWith('>>>')) {
             group = { k: 'grp', t: line.slice(3).trim(), x: '' };
@@ -141,6 +148,7 @@ export function parseText(text) {
                 a: [],
             };
             if (scoring && scoring[1].trim()) question.s = scoring[1].trim();
+            if (question.ty !== 'o' && IN_ORDER.test(opts)) question.o = true;
             out.push(question);
             group = null;
         } else if (question && question.ty !== 'o' && /^[+\-−]\s?/.test(line)) {
@@ -157,6 +165,7 @@ export function parseText(text) {
 
     // Plusieurs réponses justes sans « multiple » : la question devient à choix multiple
     out.forEach((q) => {
+        if (q.k === 'sec' && !q.x) delete q.x;
         if (q.k === 'q' && q.ty === 'u' && q.a.filter((a) => a.ok).length > 1) q.ty = 'm';
     });
     return out;

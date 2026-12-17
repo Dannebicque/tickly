@@ -98,6 +98,33 @@ final class CopyBuilderTest extends TestCase
         }
     }
 
+    /** AMC : groupe [shuffle=false] et question [ordered], dans une épreuve qui mélange le reste. */
+    public function testSectionsAndAnswersCanKeepTheirOrder(): void
+    {
+        $choices = [['t' => '0', 'ok' => false], ['t' => '1', 'ok' => false], ['t' => '2', 'ok' => true]];
+        $q = static fn (string $e, bool $inOrder = false): array => ['k' => 'q', 'e' => $e, 'ty' => 'u', 'p' => 1, 'g' => false, 'a' => $choices] + ($inOrder ? ['o' => true] : []);
+        $exam = (new Exam(new User(), 'Partiel'))->setShuffleSeed(99);
+        (new SubjectMapper())->replace($exam, [
+            ['k' => 'sec', 't' => 'Définitions', 'x' => 'Rédigez.', 'o' => true],
+            $q('D1'), $q('D2'), $q('D3'),
+            ['k' => 'sec', 't' => 'QCM'],
+            $q('Q1'), $q('Q2'), $q('Q3'), $q('Q4'),
+            ['k' => 'sec', 't' => 'Auto-évaluation', 'o' => true],
+            $q('Échelle', true),
+        ]);
+
+        $shuffled = [];
+        foreach ($this->builder()->build($exam, range(1, 12))['copies'] as $copy) {
+            $order = $this->order($copy);
+            self::assertSame(['Définitions', 'D1', 'D2', 'D3', 'QCM'], \array_slice($order, 0, 5), 'Section dans l\'ordre');
+            self::assertSame(['Auto-évaluation', 'Échelle'], \array_slice($order, 9));
+            self::assertSame([0, 1, 2], end($copy['key'])['a'], 'Réponses de l\'échelle dans l\'ordre');
+            self::assertSame([['t' => 'Rédigez.']], $copy['items'][0]['x'], 'Consigne de la section');
+            $shuffled[] = implode(',', \array_slice($order, 5, 4));
+        }
+        self::assertGreaterThan(1, \count(array_unique($shuffled)), 'Les questions du QCM restent mélangées.');
+    }
+
     public function testNoShuffleKeepsTheSubjectOrder(): void
     {
         $exam = $this->exam();

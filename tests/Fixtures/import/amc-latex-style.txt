@@ -1,0 +1,64 @@
+# Sujet d'essai : un partiel AMC-TXT écrit en LaTeX, comme les enseignants les écrivent.
+# Il reprend les constructions d'un vrai partiel (en-tête, groupes, mise en forme), avec des questions inventées.
+
+CompleteMulti: 0
+PaperSize: A4
+Lang: FR
+Code: 8
+LaTeX: 1
+L-OpenReserved: Réservé à la correction
+
+LaTeX-BeginDocument: \sffamily\def\multiSymbole{}\AMCopenOpts{dots=false}\small
+DefaultScoringS: v=0,b=1,m=-0.2,e=0
+
+Title: Partiel d'essai (10 pts)
+ShuffleQuestions: 0
+
+Presentation: Partiel — 10 points : définitions (2), QCM (4), auto-évaluation (4).
+
+SeparateAnswerSheet: 0
+NameFieldLines: 1
+NameFieldLinespace: 0.4em
+AnswerSheetTitle: Lycée d'essai - Partiel
+
+
+*([group=definitions,shuffle=false] \textbf{Partie 1 · Définitions (2 pts)} — Rédigez les définitions. Une définition \emph{complète} indique la nature et le but.
+*<lines=4,lineheight=0.5cm,dots=true> Rédigez la définition d'un \textbf{répertoire} (1 pt).
+-[0]{0} 0
+-[0,5]{0.5} 0,5
++[1]{1} 1
+
+*<lines=4,lineheight=0.5cm,dots=true> Rédigez la définition d'un processus (1 pt).
+-[0]{0} 0
+-[0,5]{0.5} 0,5
++[1]{1} 1
+*)
+
+*([group=qcm,shuffle=true] \textbf{Partie 2 · QCM (4 pts)} — Une seule bonne réponse par question.
+*[columns=2] Que désigne le raccourci \texttt{\textasciitilde{}} dans un chemin ?
+- La racine.
++ Le dossier personnel.
+- Le dossier courant.
+
+*[columns=2] Quelle est la différence entre \texttt{>} et \texttt{>{}>} ?
+- \texttt{>} ajoute à la fin, \texttt{>{}>} écrase.
++ \texttt{>} écrase, \texttt{>{}>} ajoute à la fin.
+
+*[columns=2] Que fait \texttt{a \&\& b} ?
++ Lance \texttt{b} si \texttt{a} a réussi.
+- Lance \texttt{b} dans tous les cas.
+
+*[columns=2] Quels droits donne \texttt{chmod 750} aux autres ?
+- r{-}{-}
++ aucun
+*) \newpage
+
+*([group=autoeval,shuffle=false] \textbf{Partie 3 · Auto-évaluation (4 pts)}
+*[columns=1,ordered] Cochez le niveau qui vous correspond, puis citez un exemple.
+\par\vspace{1mm}\noindent Exemple concret :\par\vspace{3mm}\noindent\rule{\linewidth}{0.4pt}\par\vspace{9mm}\noindent\rule{\linewidth}{0.4pt}
+-{0} 0 — Je ne me suis pas impliqué·e.
+-{1} 1 — J'ai suivi, en retrait.
+-{2} 2 — J'ai participé.
+-{3} 3 — J'ai participé régulièrement.
++{4} 4 — J'ai été moteur.
+*)

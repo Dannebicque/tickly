@@ -9,6 +9,7 @@ use App\Entity\Exam;
 use App\Entity\Question;
 use App\Entity\Section;
 use App\Entity\SharedText;
+use App\Exam\AnswerSheet;
 use App\Exam\Appendices;
 use App\Exam\QuestionType;
 use App\Exam\RichText;
@@ -23,7 +24,8 @@ use App\Grading\ScoringStrategies;
  *
  * Chaque question reçoit son barème effectif (règle de l'épreuve, épreuve, section et question réunies),
  * traduit dans la syntaxe d'AMC (AmcScoring) : AMC n'a ni barème par section ni les règles de Tickly.
- * Un réglage sans équivalent est signalé en commentaire au-dessus de la question. Les textes communs deviennent des commentaires,
+ * Un réglage sans équivalent est signalé en commentaire au-dessus de la question. Les réglages de l'épreuve
+ * (mélange, feuille réponse, chiffres du numéro) et l'ordre fixe des sections et des réponses sont repris. Les textes communs deviennent des commentaires,
  * les sections des groupes, les questions rédigées des questions ouvertes avec leurs cases de notation.
  */
 final class AmcTxtExporter
@@ -35,6 +37,9 @@ final class AmcTxtExporter
             '# Sujet exporté par Tickly, à ouvrir avec Auto Multiple Choice (format AMC-TXT)',
             'Title: '.self::line($exam->getTitle()),
             'Lang: FR',
+            'Code: '.$exam->getSettings()->idDigits,
+            'ShuffleQuestions: '.($exam->getSettings()->shuffleQuestions ? 1 : 0),
+            'SeparateAnswerSheet: '.(AnswerSheet::Separate === $exam->getSettings()->answerSheet ? 1 : 0),
             '',
         ];
         $inGroup = false;
@@ -44,7 +49,10 @@ final class AmcTxtExporter
                 if ($inGroup) {
                     $out[] = '*)';
                 }
-                $out[] = '*( '.self::text($item->getTitle(), $letters);
+                // Consigne sur la même ligne que le titre, en gras : AMC l'imprime en tête du groupe
+                $title = self::text($item->getTitle(), $letters);
+                $intro = self::text($item->getIntro(), $letters);
+                $out[] = '*('.($item->hasQuestionsInOrder() ? '[shuffle=false]' : '').' '.('' !== $intro ? ('' !== $title ? '[*'.$title.'*] ' : '').$intro : $title);
                 $out[] = '';
                 $inGroup = true;
             } elseif ($item instanceof SharedText) {
@@ -116,13 +124,13 @@ final class AmcTxtExporter
             $answers[] = ($answer->isCorrect() ? '+' : '-').('' !== $own ? '{'.$own.'}' : '').' '.self::text($answer->getText(), $letters);
         }
         $lines = array_map(static fn (string $s): string => '# Barème non exporté : '.self::line($s), $skipped);
-        $lines[] = ($single ? '*' : '**').('' !== $strategy ? '{'.$strategy.'}' : '').' '.$statement;
+        $lines[] = ($single ? '*' : '**').($question->hasAnswersInOrder() ? '[ordered]' : '').('' !== $strategy ? '{'.$strategy.'}' : '').' '.$statement;
 
         return [...$lines, ...$answers];
     }
 
     /**
-     * Texte sur une ligne, formules $…$ écrites [[…]] et code écrit [|…|] comme dans AMC-TXT.
+     * Texte sur une ligne, formules $…$ écrites [[…]], gras [*…*], italique [_…_] et code écrit [|…|] comme dans AMC-TXT.
      * Un bloc de code y perd ses sauts de ligne : chaque ligne devient un [|…|].
      * Une image est remplacée par sa description : le fichier ne part pas avec le texte.
      * Un renvoi à une annexe devient « annexe A ».
@@ -134,7 +142,14 @@ final class AmcTxtExporter
         $out = '';
         foreach (RichText::tokens($text) as $token) {
             if (isset($token['t'])) {
-                $out .= preg_replace(['/\s*\R\s*/u', '/\$(.+?)\$/u'], [' ', '[[$1]]'], $token['t']);
+                foreach (RichText::emphasis($token['t']) as [$part, $style]) {
+                    $part = (string) preg_replace(['/\s*\R\s*/u', '/\$(.+?)\$/u'], [' ', '[[$1]]'], $part);
+                    $out .= match ($style) {
+                        'b' => '[*'.$part.'*]',
+                        'i' => '[_'.$part.'_]',
+                        default => $part,
+                    };
+                }
             } elseif (isset($token['ref'])) {
                 $out .= 'annexe '.($letters[$token['ref']] ?? '?');
             } elseif (isset($token['img'])) {

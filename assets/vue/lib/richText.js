@@ -7,6 +7,7 @@
  *   `x = 1`          code dans la phrase
  *   ![description](0123456789abcdef.png)   image envoyée avec l'épreuve, texte alternatif obligatoire
  *   [annexe:programme]                     renvoi à une annexe, affiché « annexe A »
+ *   **gras**, *italique*                   dans le texte (emphasisSpans), hors formules ; \* pour un astérisque
  *
  * Le reste est du texte avec ses formules $…$ (KaTeX). Le code n'est jamais lu comme une formule.
  */
@@ -14,6 +15,39 @@ import { escapeHtml, mathToHtml } from './math.js';
 
 const IMAGE_NAME = '[a-f0-9]{16}\\.(?:png|jpg)';
 const PATTERN = new RegExp(`\`\`\`([A-Za-z0-9+#._-]*)[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n?[ \\t]*\`\`\`|\`([^\`\\n]+)\`|!\\[([^\\]\\n]*)\\]\\((${IMAGE_NAME})\\)|\\[annexe:([a-z0-9][a-z0-9-]{0,39})\\]`, 'g');
+
+const EMPHASIS = /\*\*(?=\S)([^\n]+?)(?<=\S)\*\*|(?<![\p{L}\p{N}*\x01])\*(?=[^\s*])([^\n*]+?)(?<=\S)\*(?![\p{L}\p{N}*])/gu;
+
+/**
+ * Texte (hors code) en morceaux simples, en gras (**…**) ou en italique (*…*), comme App\Exam\RichText::emphasis().
+ * Les formules $…$ ne sont jamais coupées ; un astérisque collé à une lettre ou un chiffre (2*3*4) n'ouvre rien ; \* en écrit un.
+ *
+ * @returns {Array<[string, ''|'b'|'i']>}
+ */
+export function emphasisSpans(text) {
+    const source = String(text ?? '');
+    if (!source.includes('*')) return [[source, '']];
+    // Formules et astérisques échappés masqués (même longueur) : ils ne servent jamais de délimiteurs
+    const masked = source.replace(/(?<!\\)\$[^$]*(?<!\\)\$|\\\*/gu, (m) => '\x01'.repeat(m.length));
+    const plain = (part) => part.replaceAll('\\*', '*');
+    const spans = [];
+    let offset = 0;
+    for (const m of masked.matchAll(EMPHASIS)) {
+        if (m.index > offset) spans.push([plain(source.slice(offset, m.index)), '']);
+        const bold = m[1] !== undefined;
+        const start = m.index + (bold ? 2 : 1);
+        spans.push([plain(source.slice(start, start + (bold ? m[1] : m[2]).length)), bold ? 'b' : 'i']);
+        offset = m.index + m[0].length;
+    }
+    if (offset < source.length) spans.push([plain(source.slice(offset)), '']);
+    return spans;
+}
+
+/** Texte et formules, avec gras et italique, en HTML sûr. */
+const textToHtml = (text) => emphasisSpans(text).map(([part, style]) => {
+    const html = mathToHtml(part);
+    return style === 'b' ? `<strong>${html}</strong>` : style === 'i' ? `<em>${html}</em>` : html;
+}).join('');
 
 /** Nom d'image tel que l'attribue le serveur (empreinte du contenu). */
 export const isImageName = (name) => new RegExp(`^${IMAGE_NAME}$`).test(String(name));
@@ -54,7 +88,7 @@ export function richTokens(text) {
  */
 export function richToHtml(text, { imageUrl = null, inline = false, letters = {} } = {}) {
     return richTokens(text).map((token) => {
-        if (token.t !== undefined) return mathToHtml(token.t);
+        if (token.t !== undefined) return textToHtml(token.t);
         if (token.ref !== undefined) return `annexe ${escapeHtml(letters[token.ref] ?? '?')}`;
         if (token.img !== undefined) {
             const alt = escapeHtml(token.alt);
@@ -70,7 +104,7 @@ export function richToHtml(text, { imageUrl = null, inline = false, letters = {}
 /** Résumé sur une ligne (liste des questions) : un bloc de code devient « [code python] ». */
 export function richSummaryHtml(text) {
     return richTokens(text).map((token) => {
-        if (token.t !== undefined) return mathToHtml(token.t.replace(/\s*\n\s*/g, ' '));
+        if (token.t !== undefined) return textToHtml(token.t.replace(/\s*\n\s*/g, ' '));
         if (token.img !== undefined) return ` [image : ${escapeHtml(token.alt)}] `;
         if (token.ref !== undefined) return `[annexe ${escapeHtml(token.ref)}]`;
         if (token.b) return ` [code${token.lang ? ` ${escapeHtml(token.lang)}` : ''}] `;

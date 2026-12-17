@@ -14,6 +14,7 @@
                     <li><a href="#etape-{{ step.value }}">{{ step.number }}. {{ step.label }}</a></li>
                 {% endfor %}
                 <li><a href="#bareme-detaille">Barème détaillé</a></li>
+                <li><a href="#import-amc">Reprendre un sujet AMC</a></li>
                 <li><a href="#depot-accueil">Déposer des scans depuis l'accueil</a></li>
                 <li><a href="#eleves">Listes d'élèves</a></li>
                 <li><a href="#donnees">Vos données</a></li>
@@ -40,19 +41,20 @@
                     <li><b>Texte</b> : rapide à taper ou à coller. <code>#</code> ouvre une question, <code>+</code> une bonne réponse, <code>-</code> une mauvaise.</li>
                     <li><b>LaTeX</b> : pour reprendre des sujets d'Auto Multiple Choice.</li>
                 </ul>
-                <p>Trois types de question : une seule réponse, plusieurs réponses possibles, ou réponse rédigée (notée à la main sur la copie, dans une zone réservée à l'enseignant). Les formules s'écrivent entre <code>$…$</code>.</p>
+                <p>Trois types de question : une seule réponse, plusieurs réponses possibles, ou réponse rédigée (notée à la main sur la copie, dans une zone réservée à l'enseignant). Les formules s'écrivent entre <code>$…$</code>, le gras entre deux paires d'astérisques (<code>**mot**</code>) et l'italique entre deux astérisques (<code>*mot*</code>).</p>
+                <p>Une <b>section</b> peut avoir une consigne, imprimée sous son titre, et garder ses questions dans l'ordre même si l'épreuve les mélange. Une question peut garder ses réponses dans l'ordre : utile pour une échelle (0 à 4) ou « aucune de ces réponses ». En mode Texte : <code>## Titre {dans l'ordre}</code> et <code># Énoncé {1 pt, dans l'ordre}</code>.</p>
                 <p>Pour du code, entourez-le d'accents graves dans la phrase (<code>`x = 1`</code>), ou placez un bloc entre deux lignes <code>```</code> ; la première peut donner le langage (<code>```python</code>), pour la coloration. Le code est imprimé dans une police à chasse fixe, lignes et retraits compris, et un bloc n'est jamais coupé entre deux pages.</p>
                 <p>Pour une image (graphique, figure, document), ouvrez « Insérer une image » sous l'énoncé : fichier PNG ou JPEG de 2 Mo au plus, et un texte alternatif obligatoire, qui décrit l'image pour qui ne la voit pas. Elle se place dans l'énoncé, une réponse ou un texte commun, et s'écrit <code>![description](nom)</code> dans le mode Texte. Sur la copie, elle tient dans la largeur de la page, 6,5 cm de haut au plus (2,5 cm dans une réponse). Une épreuve dupliquée garde ses images.</p>
                 <p>Une <b>annexe</b> (document, tableau, programme, carte) s'ajoute avec « + Annexe ». Elle est imprimée à la fin de chaque copie, sur une page à part, et les annexes sont lettrées A, B, C… dans l'ordre du sujet. Pour y renvoyer depuis une question, utilisez « Renvoyer à une annexe » sous l'énoncé, ou écrivez <code>[annexe:clé]</code> : la copie affiche « annexe A ». Si vous changez la clé d'une annexe, les renvois suivent ; un renvoi vers une annexe supprimée est signalé et empêche de générer les copies. En mode Texte, <code>=== Titre {clé}</code> ouvre une annexe.</p>
-                <p>Vous pouvez aussi importer un sujet au format AMC-TXT ou GIFT (Moodle).</p>
+                <p>Vous pouvez aussi importer un sujet au format AMC-TXT ou GIFT (Moodle) : voir <a href="#import-amc">Reprendre un sujet AMC</a>.</p>
                 <p>Tout est enregistré au fur et à mesure.</p>
             </section>
 
             <section id="etape-mise-en-page" aria-labelledby="etape-mise-en-page-titre">
                 <h2 id="etape-mise-en-page-titre">2. Mise en page</h2>
                 <ul>
-                    <li><b>Mélange</b> : questions et réponses dans un ordre différent sur chaque copie, pour limiter la copie sur le voisin. Les parties et les textes communs restent d'un bloc.</li>
-                    <li><b>Feuille réponse</b> : séparée (sujet d'un côté, feuille à cases de l'autre) ou cases dans le sujet.</li>
+                    <li><b>Mélange</b> : questions et réponses dans un ordre différent sur chaque copie, pour limiter la copie sur le voisin. Les parties et les textes communs restent d'un bloc ; une section ou une question réglée « dans l'ordre » n'est pas mélangée.</li>
+                    <li><b>Feuille réponse</b> : séparée (sujet d'un côté, feuille à cases imprimée à la fin de chaque copie, avec l'identification) ou « Réponses dans le sujet » (cases à côté de chaque réponse, comme dans AMC par défaut). L'aperçu montre l'un ou l'autre.</li>
                     <li><b>Numéro d'élève</b> : de 4 à 12 chiffres, que l'élève coche en haut de sa copie.</li>
                     <li><b>Barème</b> : pénalité pour une mauvaise réponse, règle des questions à plusieurs réponses, note sur 20 arrondie ou total des points. Pour aller plus loin, le <a href="#bareme-detaille">barème détaillé</a> reprend les notions d'AMC. L'aperçu montre les points obtenus selon les cases cochées.</li>
                 </ul>
@@ -120,6 +122,19 @@
                 <h2 id="etape-notes-titre">7. Notes</h2>
                 <p>Les notes suivent le barème et se mettent à jour si vous le changez. Exportez-les en CSV pour votre tableur ou votre logiciel de vie scolaire.</p>
                 <p>Chaque <b>copie annotée</b> se télécharge en PDF : coche sur une bonne réponse, croix sur une erreur, cercle autour d'une bonne réponse oubliée, points dans la marge et note en bas de la première page. Toutes les copies annotées sont aussi disponibles en un seul PDF.</p>
+            </section>
+
+            <section id="import-amc" aria-labelledby="import-amc-titre">
+                <h2 id="import-amc-titre">Reprendre un sujet AMC</h2>
+                <p>Un fichier AMC-TXT ou LaTeX (<code>.tex</code>) d'Auto Multiple Choice s'importe dès la création de l'épreuve (« Ou partez d'un sujet existant »), ou depuis l'étape Questions, « Importer des questions ». Tickly l'imprime au plus près d'AMC, sans exécuter de LaTeX : la copie est mise en page par Tickly.</p>
+                <p>Avant tout enregistrement, « Vérifier » montre les questions reconnues, leurs réponses justes et leurs points, et ce qui n'a pas pu être repris tel quel, ligne par ligne. Corrigez le texte sur place si besoin, ou téléchargez le sujet converti au format texte de Tickly, plus simple à relire et à modifier.</p>
+                <ul>
+                    <li><b>Repris</b> : groupes (sections, avec leur consigne et l'option <code>shuffle</code>), questions à une ou plusieurs réponses, questions ouvertes, option <code>ordered</code> (réponses dans l'ordre), barèmes, et les réglages <code>ShuffleQuestions</code>, <code>SeparateAnswerSheet</code> (feuille réponse), <code>Code</code> (chiffres du numéro), <code>Presentation</code> (texte en tête du sujet), <code>DefaultScoringS</code> et <code>DefaultScoringM</code>.</li>
+                    <li><b>Mise en forme traduite</b> : <code>\textbf</code>, <code>\emph</code>, <code>\textit</code>, <code>\texttt</code> et <code>\verb</code>, <code>[*…*]</code>, <code>[_…_]</code>, <code>[|…|]</code>, formules, <code>\par</code> et <code>\\</code> (saut de ligne), listes <code>itemize</code>, blocs <code>verbatim</code>, caractères (<code>\textasciitilde</code>, <code>\&amp;</code>, <code>\og</code>…).</li>
+                    <li><b>Retiré, avec un message</b> : la mise en page (<code>\vspace</code>, <code>\noindent</code>, <code>\newpage</code>, tailles et polices), les traits <code>\rule</code> (pour faire écrire l'élève, ajoutez une question à réponse rédigée), les images, les commandes inconnues (leur texte est gardé), les réglages sans équivalent (titres et libellés de la feuille réponse, préambule LaTeX, champ du nom…), les options <code>indicative</code>, <code>numquestions</code> et <code>columns</code>, et la case « Aucune de ces réponses » qu'AMC ajoute aux questions à plusieurs réponses.</li>
+                </ul>
+                <p><b>Depuis un fichier LaTeX</b> : les environnements <code>question</code> et <code>questionmult</code>, les réponses (<code>\correctchoice</code>, <code>\wrongchoice</code>, ou <code>\bonne</code> et <code>\mauvaise</code>), <code>\AMCOpen</code>, les barèmes (<code>\bareme</code>, <code>\scoring</code>, barèmes par défaut) et les groupes (<code>\element</code>, <code>\insertgroup</code>, <code>\shufflegroup</code>, avec le titre <code>\section</code> qui les précède) sont repris. L'en-tête de la copie, le champ du nom et la mise en page ne le sont pas. Quand AMC tire quelques questions au hasard dans un groupe (<code>\insertgroup[3]{…}</code>), Tickly les reprend toutes et vous le signale.</p>
+                <p>Après l'import, un message dit ce qui a été réglé. Relisez le sujet dans l'aperçu avant de générer les copies.</p>
             </section>
 
             <section id="depot-accueil" aria-labelledby="depot-accueil-titre">

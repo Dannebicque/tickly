@@ -122,7 +122,7 @@ final class ExamLockTest extends WebTestCase
         $this->generate($teacher, 'derivation');
         $before = $this->subject($teacher);
         $client->request('GET', '/epreuves/derivation/importer');
-        $client->submitForm('Importer', [
+        $client->submitForm('Vérifier', [
             'import_form[source]' => "# Question importée {unique}\n+ oui\n- non\n",
             'import_form[format]' => 'tickly',
             'import_form[placement]' => 'replace',

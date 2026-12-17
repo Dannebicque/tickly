@@ -80,7 +80,7 @@ L'éditeur (îlot Vue) envoie le sujet entier en JSON (`PUT /epreuves/{slug}/suj
 `src/Format/` lit les sujets écrits ailleurs et produit le modèle JSON de l'éditeur, ensuite validé par `SubjectMapper` :
 
 - **Texte Tickly** (`TicklyText`) : même grammaire que `assets/vue/lib/textFormat.js`, en lecture et en écriture (téléchargement `sujet.txt`). Toute évolution de la syntaxe se fait des deux côtés, avec les tests correspondants.
-- **AMC-TXT** (`AmcTxtImporter`, export `AmcTxtExporter`) : groupes, questions simples, multiples et ouvertes ; barèmes des questions, des réponses et par défaut traduits dans la syntaxe de Tickly par `AmcScoring` (spécification § 8), réglages sans équivalent signalés. Images non reprises.
+- **AMC-TXT** (`AmcTxtImporter`, export `AmcTxtExporter`) : groupes, questions simples, multiples et ouvertes ; barèmes des questions, des réponses et par défaut traduits dans la syntaxe de Tickly par `AmcScoring` (spécification § 8), réglages sans équivalent signalés. Images non reprises. Le texte LaTeX est traduit par `LatexText` (sous-ensemble connu, rien n'est exécuté), les réglages de l'épreuve passent par `ImportResult::$settings`. Ce qui est repris ou non : [docs/amc-txt.md](amc-txt.md).
 - **GIFT** (`GiftImporter`) : catégories, choix unique, multiple pondéré, vrai ou faux, développement. Réponses courtes, numériques et d'association reprises en réponse rédigée.
 
 Chaque import renvoie des remarques en français sur ce qui n'a pas été repris tel quel ; elles s'affichent après l'import. `SubjectFormat::detect()` devine le format quand l'enseignant ne le précise pas.

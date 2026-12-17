@@ -14,18 +14,19 @@ use App\Entity\SharedText;
 /**
  * Passe du sujet en base au modèle JSON de l'éditeur (assets/vue/lib/subject.js), et inversement.
  *
- *   { k: 'sec', t, ss?, sm? }             section ; ss, sm : barèmes détaillés (réponse unique, plusieurs réponses)
+ *   { k: 'sec', t, x?, ss?, sm?, o? }     section ; x : consigne sous le titre ; ss, sm : barèmes détaillés
+ *                                         (réponse unique, plusieurs réponses) ; o : questions dans l'ordre du sujet, sans mélange
  *   { k: 'grp', t, x }                    texte commun
- *   { k: 'q', ty, p, e, a, g, l, s? }     question ; a = [{ t, ok, s? }] ; s : barème détaillé
+ *   { k: 'q', ty, p, e, a, g, l, s?, o? } question ; a = [{ t, ok, s? }] ; s : barème détaillé ; o : réponses dans l'ordre
  *   { k: 'ann', id, t, x }                annexe, imprimée à la fin de la copie ; id : clé des renvois [annexe:id]
  *
  * Le sujet reçu remplace le sujet en base en entier : c'est ce que fait l'éditeur à chaque enregistrement.
  *
- * Les barèmes détaillés n'apparaissent que s'ils sont remplis.
+ * La consigne de section, les barèmes détaillés et l'ordre fixe (o) n'apparaissent que s'ils sont remplis.
  *
  * @phpstan-type AnswerData array{t: string, ok: bool, s?: string}
- * @phpstan-type QuestionData array{k: 'q', ty: 'u'|'m'|'o', p: float, e: string, g: bool, a: list<AnswerData>, l?: int, s?: string}
- * @phpstan-type SectionData array{k: 'sec', t: string, ss?: string, sm?: string}
+ * @phpstan-type QuestionData array{k: 'q', ty: 'u'|'m'|'o', p: float, e: string, g: bool, a: list<AnswerData>, l?: int, s?: string, o?: true}
+ * @phpstan-type SectionData array{k: 'sec', t: string, x?: string, ss?: string, sm?: string, o?: true}
  * @phpstan-type ItemData SectionData|array{k: 'grp', t: string, x: string}|QuestionData|array{k: 'ann', id: string, t: string, x: string}
  */
 final class SubjectMapper
@@ -118,11 +119,17 @@ final class SubjectMapper
     private function sectionToArray(Section $section): array
     {
         $data = ['k' => 'sec', 't' => $section->getTitle()];
+        if ('' !== $section->getIntro()) {
+            $data['x'] = $section->getIntro();
+        }
         if ('' !== $section->getScoringSingle()) {
             $data['ss'] = $section->getScoringSingle();
         }
         if ('' !== $section->getScoringMultiple()) {
             $data['sm'] = $section->getScoringMultiple();
+        }
+        if ($section->hasQuestionsInOrder()) {
+            $data['o'] = true;
         }
 
         return $data;
@@ -142,6 +149,9 @@ final class SubjectMapper
         if ('' !== $question->getScoring()) {
             $data['s'] = $question->getScoring();
         }
+        if ($question->hasAnswersInOrder() && QuestionType::Open !== $question->getType()) {
+            $data['o'] = true;
+        }
         if (QuestionType::Open === $question->getType()) {
             $data['l'] = $question->getLines() ?? 5;
         }
@@ -156,7 +166,10 @@ final class SubjectMapper
         }
 
         return match ($raw['k'] ?? null) {
-            'sec' => (new Section($this->text($raw, 't', $position)))->setScoring($this->scoring($raw, 'ss', $position), $this->scoring($raw, 'sm', $position)),
+            'sec' => (new Section($this->text($raw, 't', $position)))
+                ->setIntro($this->text($raw, 'x', $position))
+                ->setScoring($this->scoring($raw, 'ss', $position), $this->scoring($raw, 'sm', $position))
+                ->setQuestionsInOrder(true === ($raw['o'] ?? false)),
             'grp' => new SharedText($this->text($raw, 't', $position), $this->text($raw, 'x', $position)),
             'q' => $this->buildQuestion($raw, $position, $previous),
             'ann' => new Appendix($this->appendixKey($raw, $position), $this->text($raw, 't', $position), $this->text($raw, 'x', $position)),
@@ -193,6 +206,7 @@ final class SubjectMapper
 
             return $question->setLines($lines);
         }
+        $question->setAnswersInOrder(true === ($raw['o'] ?? false));
 
         $answers = $raw['a'] ?? [];
         if (!\is_array($answers) || !array_is_list($answers)) {

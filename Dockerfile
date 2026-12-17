@@ -54,7 +54,9 @@ RUN mv "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini" \
 FROM base AS vendor
 
 COPY --link composer.* symfony.* ./
-RUN composer install --no-cache --prefer-dist --no-dev --no-autoloader --no-scripts --no-progress
+# Cache Composer conservé entre deux constructions : seul ce qui a changé est retéléchargé
+RUN --mount=type=cache,target=/tmp/composer-cache \
+    COMPOSER_CACHE_DIR=/tmp/composer-cache composer install --prefer-dist --no-dev --no-autoloader --no-scripts --no-progress
 
 # --- Assets : Vite compile public/build --------------------------------------
 # Les paquets @symfony/ux-* sont livrés par Composer (file:vendor/…), d'où vendor/.
@@ -63,8 +65,11 @@ FROM node:22-alpine AS assets
 WORKDIR /app
 COPY --link package.json package-lock.json .npmrc ./
 COPY --link --from=vendor /app/vendor ./vendor
-RUN npm ci --no-audit --no-fund
-COPY --link . ./
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+# Seulement ce que Vite lit : une modification du PHP ou des gabarits ne relance pas la
+# compilation des assets. Si Vite doit lire un autre dossier, ajoutez-le ici.
+COPY --link vite.config.js ./
+COPY --link assets ./assets
 RUN npm run build
 
 # --- Production : image autonome, derrière Traefik (voir docs/deploiement.md) ---
