@@ -6,8 +6,8 @@ namespace App\Format;
 
 /**
  * Compte rendu d'un import refusé ou repris avec des remarques : chaque erreur est située par sa
- * ligne dans le fichier, et le fichier peut être rendu annoté (commentaires « # » d'AMC-TXT,
- * ignorés à la relecture) pour être corrigé puis importé à nouveau.
+ * ligne dans le fichier, et le fichier peut être rendu annoté (commentaires « # » d'AMC-TXT ou « % »
+ * de LaTeX, ignorés à la relecture) pour être corrigé puis importé à nouveau.
  */
 final readonly class ImportReport
 {
@@ -45,8 +45,8 @@ final readonly class ImportReport
     }
 
     /**
-     * Les erreurs sont-elles toutes situées dans le fichier ? Seul le lecteur AMC-TXT connaît les lignes,
-     * et c'est aussi le seul format où « # » commente une ligne : l'annotation ne vaut que pour lui.
+     * Les erreurs sont-elles toutes situées dans le fichier ? Seuls les lecteurs AMC (AMC-TXT, LaTeX)
+     * connaissent les lignes ; l'annotation y est écrite en commentaires (« # » ou « % »).
      */
     public function isLocated(): bool
     {
@@ -57,16 +57,17 @@ final readonly class ImportReport
      * Le texte reçu, avec au-dessus de chaque ligne en cause un commentaire qui dit ce qui ne va pas.
      * Les commentaires d'une version précédemment annotée sont retirés : le fichier ne s'alourdit pas.
      */
-    public function annotate(string $text): string
+    public function annotate(string $text, string $comment = '#'): string
     {
+        $prefix = $comment.' Tickly';
         $comments = [];
         foreach ($this->errors as $error) {
             if (null !== $error['line']) {
-                $comments[$error['line']][] = self::PREFIX.', erreur : '.$error['message'];
+                $comments[$error['line']][] = $prefix.', erreur : '.$error['message'];
             }
         }
         foreach ($this->notes as $note) {
-            $comments[$note['line']][] = self::PREFIX.', remarque : '.$note['message'];
+            $comments[$note['line']][] = $prefix.', remarque : '.$note['message'];
         }
 
         $out = [];
@@ -74,7 +75,7 @@ final readonly class ImportReport
             foreach ($comments[$i + 1] ?? [] as $comment) {
                 $out[] = $comment;
             }
-            if (!str_starts_with($line, self::PREFIX.', ')) {
+            if (!str_starts_with($line, $prefix.', ')) {
                 $out[] = $line;
             }
         }
