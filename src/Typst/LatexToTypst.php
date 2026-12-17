@@ -78,14 +78,19 @@ final class LatexToTypst
      * (App\Exam\RichText). Une image est cherchée dans images/, à côté du gabarit (ExamImages::typstFiles) ;
      * un renvoi à une annexe devient « annexe A ».
      *
-     * @return list<array{t: string}|array{m: string}|array{c: string, lang: string, b: bool}|array{i: string, alt: string}>
+     * @return list<array{t: string, w?: 'b'|'i'}|array{m: string, w?: 'b'|'i'}|array{c: string, lang: string, b: bool}|array{i: string, alt: string}>
      */
     public function segments(string $text): array
     {
         $segments = [];
         foreach (RichText::tokens($text) as $token) {
             if (isset($token['t'])) {
-                array_push($segments, ...$this->mathSegments($token['t']));
+                // Gras (w: b) et italique (w: i) : posés sur chaque morceau de texte ou de formule
+                foreach (RichText::emphasis($token['t']) as [$part, $style]) {
+                    foreach ($this->mathSegments($part) as $segment) {
+                        $segments[] = '' === $style ? $segment : $segment + ['w' => $style];
+                    }
+                }
             } elseif (isset($token['img'])) {
                 $segments[] = ['i' => 'images/'.$token['img'], 'alt' => $token['alt']];
             } elseif (isset($token['ref'])) {

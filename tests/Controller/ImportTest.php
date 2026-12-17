@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Controller;
 
 use App\Entity\Exam;
+use App\Entity\Section;
 use App\Entity\User;
+use App\Exam\AnswerSheet;
 use App\Repository\ExamRepository;
 use App\Tests\Support\LoggedInClientTrait;
 use Doctrine\ORM\EntityManagerInterface;
@@ -95,6 +97,39 @@ final class ImportTest extends WebTestCase
         self::assertSame('Qu\'est-ce qu\'une personne morale ?', $exam->getQuestions()[0]->getStatement());
         self::assertTrue($exam->getQuestions()[4]->isGrouped(), 'Question du cas pratique rattachée à son texte');
         self::assertCount(12, $exam->getQuestions()[6]->getAnswers(), 'Plus de 10 réponses');
+    }
+
+    /** Partiel AMC-TXT écrit en LaTeX : mise en forme, ordre et réponses dans le sujet repris (retour d'un enseignant). */
+    public function testLatexAmcFileKeepsStyleOrderAndAnswerSheet(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
+        $client->request('GET', '/epreuves/derivation/importer');
+        $client->submitForm('Importer', [
+            'import_form[source]' => (string) file_get_contents(__DIR__.'/../Fixtures/import/amc-latex-style.txt'),
+            'import_form[placement]' => 'replace',
+        ]);
+
+        self::assertResponseRedirects('/epreuves/derivation/questions', 303);
+        $client->followRedirect();
+        self::assertSelectorTextContains('main', 'Réglages du fichier AMC repris : feuille réponse « Réponses dans le sujet », questions mélangées, sauf dans 2 sections, numéro d\'élève à 8 chiffres, réponses dans l\'ordre pour 1 question.');
+        self::assertSelectorTextContains('main', '2 traits (\\rule) non repris');
+
+        $exam = $this->exam($teacher, 'derivation');
+        self::assertSame(AnswerSheet::Inline, $exam->getSettings()->answerSheet);
+        self::assertTrue($exam->getSettings()->shuffleQuestions);
+        self::assertSame(8, $exam->getSettings()->idDigits);
+        $questions = $exam->getQuestions();
+        self::assertCount(7, $questions);
+        self::assertSame('Que désigne le raccourci `~` dans un chemin ?', $questions[2]->getStatement());
+        self::assertTrue($questions[6]->hasAnswersInOrder());
+        $sections = array_values(array_filter($exam->getItems()->toArray(), static fn ($item): bool => $item instanceof Section));
+        self::assertSame([false, true, false, true], array_map(static fn (Section $s): bool => $s->hasQuestionsInOrder(), $sections));
+        self::assertSame('Une seule bonne réponse par question.', $sections[2]->getIntro());
+
+        // L'aperçu de la mise en page part des réglages enregistrés
+        $client->request('GET', '/epreuves/derivation/mise-en-page');
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('&quot;separate&quot;:false', (string) $client->getResponse()->getContent());
     }
 
     public function testAmcScoringIsTranslatedBothWays(): void

@@ -11,8 +11,8 @@
         {{ form_start(form, {attr: {novalidate: 'novalidate', 'data-controller': 'layout-preview scoring-preview', 'data-action': 'change->layout-preview#update input->scoring-preview#schedule change->scoring-preview#schedule', 'data-scoring-preview-url-value': path('app_exam_scoring_preview', {slug: exam.slug})}}) }}
             {{ include('form/_error_summary.html.twig') }}
             {% set descriptions = {
-                separate: 'Le sujet se réutilise, la correction est plus robuste.',
-                inline: 'Les cases sont à côté de chaque question.',
+                separate: 'Les élèves cochent sur une feuille réponse imprimée à la fin de chaque copie ; le sujet se réutilise, la correction est plus robuste.',
+                inline: 'Les cases sont à côté de chaque réponse, dans le sujet, comme dans AMC par défaut.',
                 big: 'Pour les élèves qui en ont besoin ; la correction ne change pas.',
             } %}
             <div class="card stack" style="margin-bottom: 16px">
@@ -89,7 +89,7 @@
 
         <div class="sticky">
             <h2 style="font-size: var(--text-base); margin-bottom: 10px">Première page d'une copie</h2>
-            <div {{ vue_component('PaperPreview', {items: subject, examTitle: exam.title, head: true, listen: true, digits: exam.settings.idDigits, imageBase: path('app_exam_image_upload', {slug: exam.slug})}) }}></div>
+            <div {{ vue_component('PaperPreview', {items: subject, examTitle: exam.title, head: true, listen: true, digits: exam.settings.idDigits, imageBase: path('app_exam_image_upload', {slug: exam.slug}), separate: exam.settings.answerSheet.value == 'separate', big: exam.settings.template.value == 'big', showPoints: exam.settings.showPoints}) }}></div>
         </div>
     </div>
 

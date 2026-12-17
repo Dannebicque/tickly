@@ -39,6 +39,10 @@ class Question extends SubjectItem
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $scoring = null;
 
+    /** Réponses imprimées dans l'ordre du sujet, même si l'épreuve mélange les réponses (échelle, « aucune de ces réponses »…). */
+    #[ORM\Column(nullable: true)]
+    private ?bool $answersInOrder = null;
+
     /** @var Collection<int, Answer> */
     #[ORM\OneToMany(targetEntity: Answer::class, mappedBy: 'question', cascade: ['persist', 'remove'], orphanRemoval: true)]
     #[ORM\OrderBy(['position' => 'ASC'])]
@@ -149,6 +153,18 @@ class Question extends SubjectItem
     public function setScoring(string $scoring): static
     {
         $this->scoring = '' === trim($scoring) ? null : trim($scoring);
+
+        return $this;
+    }
+
+    public function hasAnswersInOrder(): bool
+    {
+        return true === $this->answersInOrder;
+    }
+
+    public function setAnswersInOrder(bool $inOrder): static
+    {
+        $this->answersInOrder = $inOrder ?: null;
 
         return $this;
     }

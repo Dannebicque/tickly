@@ -148,7 +148,7 @@ final readonly class ExamImages
         $texts = [];
         foreach ($exam->getItems() as $item) {
             if ($item instanceof Section) {
-                $texts[] = $item->getTitle();
+                array_push($texts, $item->getTitle(), $item->getIntro());
             } elseif ($item instanceof SharedText) {
                 array_push($texts, $item->getHeading(), $item->getBody());
             } elseif ($item instanceof Appendix) {

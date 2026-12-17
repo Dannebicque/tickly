@@ -22,6 +22,14 @@ class Section extends SubjectItem
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $scoringMultiple = null;
 
+    /** Consigne imprimée sous le titre, avant les questions (« Une seule bonne réponse par question… »). */
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $intro = null;
+
+    /** Questions de la section imprimées dans l'ordre du sujet, même si l'épreuve mélange les questions. */
+    #[ORM\Column(nullable: true)]
+    private ?bool $questionsInOrder = null;
+
     public function __construct(string $title = '')
     {
         $this->title = $title;
@@ -35,6 +43,18 @@ class Section extends SubjectItem
     public function setTitle(string $title): static
     {
         $this->title = $title;
+
+        return $this;
+    }
+
+    public function getIntro(): string
+    {
+        return (string) $this->intro;
+    }
+
+    public function setIntro(string $intro): static
+    {
+        $this->intro = '' === trim($intro) ? null : $intro;
 
         return $this;
     }
@@ -53,6 +73,18 @@ class Section extends SubjectItem
     {
         $this->scoringSingle = '' === trim($single) ? null : trim($single);
         $this->scoringMultiple = '' === trim($multiple) ? null : trim($multiple);
+
+        return $this;
+    }
+
+    public function hasQuestionsInOrder(): bool
+    {
+        return true === $this->questionsInOrder;
+    }
+
+    public function setQuestionsInOrder(bool $inOrder): static
+    {
+        $this->questionsInOrder = $inOrder ?: null;
 
         return $this;
     }

@@ -30,9 +30,10 @@ use Random\Randomizer;
  * sans rien stocker d'autre que la graine.
  *
  * Règles du mélange :
- * - les parties (sections) restent dans l'ordre, les questions se mélangent à l'intérieur ;
+ * - les parties (sections) restent dans l'ordre, les questions se mélangent à l'intérieur,
+ *   sauf dans une section « questions dans l'ordre » ;
  * - un texte commun et ses questions rattachées bougent ensemble et gardent leur ordre ;
- * - les réponses d'une question se mélangent entre elles.
+ * - les réponses d'une question se mélangent entre elles, sauf pour une question « réponses dans l'ordre ».
  */
 final readonly class CopyBuilder
 {
@@ -157,7 +158,7 @@ final readonly class CopyBuilder
         $scoring = new ExamScoring($exam);
         foreach (self::arrangement($exam, $copy) as [$index, $item, $order]) {
             if ($item instanceof Section) {
-                $items[] = ['k' => 'sec', 't' => $converter->segments($item->getTitle())];
+                $items[] = ['k' => 'sec', 't' => $converter->segments($item->getTitle()), 'x' => $converter->segments($item->getIntro())];
             } elseif ($item instanceof SharedText) {
                 $items[] = ['k' => 'grp', 'h' => $converter->segments($item->getHeading()), 'x' => $converter->segments($item->getBody())];
             } elseif ($item instanceof Question) {
@@ -199,15 +200,15 @@ final readonly class CopyBuilder
         $randomizer = new Randomizer(new Xoshiro256StarStar(hash('sha256', $exam->getShuffleSeed().'/'.$copy, true)));
 
         $arranged = [];
-        foreach (self::parts($exam) as $units) {
-            if ($settings->shuffleQuestions && \count($units) > 1) {
+        foreach (self::parts($exam) as [$units, $inOrder]) {
+            if ($settings->shuffleQuestions && !$inOrder && \count($units) > 1) {
                 $units = $randomizer->shuffleArray($units);
             }
             foreach (array_merge(...$units) as [$index, $item]) {
                 $order = [];
                 if ($item instanceof Question) {
                     $order = array_keys($item->getAnswers()->getValues());
-                    if ($settings->shuffleAnswers && QuestionType::Open !== $item->getType()) {
+                    if ($settings->shuffleAnswers && !$item->hasAnswersInOrder() && QuestionType::Open !== $item->getType()) {
                         $order = $randomizer->shuffleArray($order);
                     }
                 }
@@ -219,10 +220,11 @@ final readonly class CopyBuilder
     }
 
     /**
-     * Le sujet découpé en parties, chaque partie en blocs qui se déplacent d'un seul tenant.
+     * Le sujet découpé en parties, chaque partie en blocs qui se déplacent d'un seul tenant,
+     * avec pour chacune l'indication « à garder dans l'ordre ».
      * Chaque élément porte son numéro de question d'origine (0 hors question).
      *
-     * @return list<list<list<array{int, SubjectItem}>>>
+     * @return list<array{list<list<array{int, SubjectItem}>>, bool}>
      */
     private static function parts(Exam $exam): array
     {
@@ -253,11 +255,12 @@ final readonly class CopyBuilder
             if ([] === $units) {
                 continue;
             }
-            if ($units[0][0][1] instanceof Section) {
-                $result[] = [array_shift($units)];
+            $section = $units[0][0][1] instanceof Section ? $units[0][0][1] : null;
+            if (null !== $section) {
+                $result[] = [[array_shift($units)], true];
             }
             if ([] !== $units) {
-                $result[] = $units;
+                $result[] = [$units, $section?->hasQuestionsInOrder() ?? false];
             }
         }
 

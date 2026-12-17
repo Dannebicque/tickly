@@ -316,7 +316,8 @@ final class ExamController extends AbstractController
                 $form->get('file')->addError(new FormError('Ce fichier n\'est pas un texte lisible (UTF-8). Enregistrez-le en texte UTF-8, puis réessayez.'));
             } else {
                 $result = $importer->import($text, SubjectFormat::tryFrom($data['format']));
-                $items = 'replace' === $data['placement'] ? $result->items : [...$this->subjectMapper->toArray($exam), ...$result->items];
+                $previous = $this->subjectMapper->toArray($exam);
+                $items = 'replace' === $data['placement'] ? $result->items : [...$previous, ...$result->items];
                 // Tous les éléments refusés d'un coup, chacun situé par sa ligne, plutôt que le premier seul
                 $report = ImportReport::fromProblems($result, $this->subjectMapper->problems($result->items));
 
@@ -349,6 +350,11 @@ final class ExamController extends AbstractController
                         if (isset($result->scoring['multiple']) && ($replace || '' === $scoring->multipleStrategy)) {
                             $scoring->multipleStrategy = $kept[] = mb_substr($result->scoring['multiple'], 0, 500);
                         }
+                        // Réglages du fichier AMC (feuille réponse, mélange, numéro) : ceux de l'épreuve si le sujet est remplacé ou vide
+                        $settingsApplied = [];
+                        if ([] !== $result->settings && ($replace || [] === $previous)) {
+                            $settingsApplied = $result->applySettings($exam->getSettings());
+                        }
                         $exam->completeStep(ExamStep::Questions);
                         $exam->touch();
                         $this->entityManager->flush();
@@ -356,6 +362,11 @@ final class ExamController extends AbstractController
                         $this->addFlash('ok', \sprintf('%d question%s importée%s.', $result->questionCount(), $plural, $plural));
                         if ([] !== $kept) {
                             $this->addFlash('ok', 'Barème par défaut du fichier AMC traduit dans le barème détaillé de l\'épreuve : '.implode(' ; ', $kept).'.');
+                        }
+                        if ([] !== $settingsApplied) {
+                            $this->addFlash('ok', 'Réglages du fichier AMC repris : '.implode(', ', $settingsApplied).'. Modifiables à l\'étape Mise en page et barème.');
+                        } elseif ([] !== $result->settings) {
+                            $this->addFlash('warn', 'Les réglages du fichier AMC (feuille réponse, mélange, numéro d\'élève) ne sont pas repris quand les questions s\'ajoutent à un sujet existant : vérifiez-les à l\'étape Mise en page et barème.');
                         }
                         foreach ($result->warnings as $warning) {
                             $this->addFlash('warn', $warning);
