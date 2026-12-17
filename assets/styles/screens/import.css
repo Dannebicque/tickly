@@ -1,0 +1,21 @@
+/* Vérification d'un import : ce qui est reconnu, avant tout enregistrement */
+.import-check { margin-top: var(--space-6); }
+.import-check__remarks, .import-check__settings { padding-left: 20px; margin-top: 8px; }
+.import-check__remarks li + li, .import-check__settings li + li { margin-top: 4px; }
+.import-check__settings { margin-top: var(--space-4); }
+.import-check__items { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.import-check__section { padding-top: var(--space-3); border-top: 2px solid var(--color-line); }
+.import-check__shared, .import-check__question {
+  padding: var(--space-3) var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius);
+}
+.import-check__shared { background: var(--color-panel); }
+.import-check__meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--text-sm); color: var(--color-muted); margin-bottom: 6px; }
+.import-check__meta b { color: var(--color-ink); }
+.import-check__text { overflow-wrap: anywhere; }
+.import-check__answers { list-style: none; padding: 0; margin-top: 8px; display: grid; gap: 6px; }
+.import-check__answers li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.import-check__answers .badge { min-width: 64px; justify-content: center; }
+.rich-code {
+  font-family: var(--font-mono); font-size: var(--text-sm); background: var(--color-panel);
+  border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); margin: 6px 0; overflow-x: auto; white-space: pre;
+}

@@ -12,12 +12,15 @@ use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
+use Symfony\Component\Form\Extension\Core\Type\FileType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Titre, date et liste d'élèves d'une épreuve ; à la création, le mode d'écriture préféré.
+ * Titre, date et liste d'élèves d'une épreuve ; à la création, le mode d'écriture préféré
+ * ou un sujet existant à importer (vérifié avant d'être enregistré).
  *
  * @extends AbstractType<Exam>
  */
@@ -27,7 +30,7 @@ final class ExamFormType extends AbstractType
     public const EDITOR_MODES = [
         'form' => ['Formulaire guidé', 'Une question à la fois, avec l\'aperçu de la copie.'],
         'text' => ['Texte', 'Rapide à taper ou à coller : # question, puis + bonne réponse, - mauvaise.'],
-        'latex' => ['LaTeX', 'Pour reprendre des sujets Auto Multiple Choice existants.'],
+        'latex' => ['LaTeX', 'Le sujet au format d\'Auto Multiple Choice, en lecture seule pour l\'instant. Pour reprendre un fichier .tex, choisissez-le ci-dessous.'],
     ];
 
     /** @param array<string, mixed> $options */
@@ -68,6 +71,14 @@ final class ExamFormType extends AbstractType
                 'choices' => array_combine(array_map(static fn (array $m): string => $m[0], self::EDITOR_MODES), array_keys(self::EDITOR_MODES)),
                 'data' => 'form',
                 'help' => 'Vous pourrez changer de mode à tout moment : les trois affichent les mêmes questions.',
+            ]);
+            $builder->add('subjectFile', FileType::class, [
+                'label' => 'Ou partez d\'un sujet existant (facultatif)',
+                'mapped' => false,
+                'required' => false,
+                'help' => 'Fichier AMC-TXT, LaTeX d\'Auto Multiple Choice (.tex), GIFT de Moodle ou texte Tickly, 2 Mo au plus. Vous vérifierez les questions reconnues avant de les enregistrer.',
+                'attr' => ['accept' => ImportFormType::ACCEPT],
+                'constraints' => [new Assert\File(maxSize: ImportFormType::MAX_SIZE, maxSizeMessage: 'Le fichier dépasse 2 Mo.')],
             ]);
         }
     }

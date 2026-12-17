@@ -1,6 +1,6 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}{{ form.vars.submitted and not form.vars.valid ? 'Erreur : ' }}Importer des questions – {{ exam.title }}{% endblock %}
+{% block title %}{{ failed ? 'Erreur : ' }}{{ check ? 'Vérification : ' }}Importer des questions – {{ exam.title }}{% endblock %}
 
 {% block body %}
     <div style="max-width: 760px">
@@ -12,7 +12,7 @@
             </ol>
         </nav>
         <h1 tabindex="-1">Importer des questions</h1>
-        <p class="lead">Reprenez un sujet écrit au format texte de Tickly, pour Auto Multiple Choice (AMC-TXT) ou pour Moodle (GIFT).</p>
+        <p class="lead">Reprenez un sujet écrit au format texte de Tickly, pour Auto Multiple Choice (AMC-TXT ou LaTeX) ou pour Moodle (GIFT). Vous vérifiez les questions reconnues avant de les enregistrer.</p>
 
         {% if lock.isLocked(exam) %}
             <div style="margin-top: 16px">{{ include('exam/_lock_notice.html.twig') }}</div>
@@ -22,25 +22,39 @@
             <p style="margin-top: 12px"><b>Rien n'a été importé.</b> {{ rejected.count > 1 ? rejected.count ~ ' éléments sont' : 'Un élément est' }} à corriger dans le {{ rejected.file ? 'fichier : corrigez-le, puis choisissez-le à nouveau.' : 'texte.' }}</p>
             {% if rejected.annotated %}
                 <p style="margin-top: 12px">
-                    <a class="btn" href="data:text/plain;charset=utf-8,{{ rejected.annotated|url_encode }}" download="sujet-annote.txt">Télécharger le texte annoté</a>
+                    <a class="btn" href="data:text/plain;charset=utf-8,{{ rejected.annotated|url_encode }}" download="{{ rejected.filename }}">Télécharger le texte annoté</a>
                 </p>
-                <p class="hint">Chaque ligne en cause y est précédée d'un commentaire « # Tickly ». Ces commentaires sont ignorés à l'import : corrigez le texte, puis importez-le à nouveau.</p>
+                <p class="hint">Chaque ligne en cause y est précédée d'un commentaire « {{ rejected.filename ends with '.tex' ? '%' : '#' }} Tickly ». Ces commentaires sont ignorés à l'import : corrigez le texte, puis importez-le à nouveau.</p>
             {% endif %}
         {% endif %}
 
-        {{ form_start(form, {attr: {novalidate: 'novalidate', style: 'margin-top: 24px'}}) }}
-            {{ form_row(form.file) }}
-            {{ form_row(form.source) }}
+        {# La vérification répond 200 à l'envoi du formulaire, ce que Turbo n'affiche pas : envoi classique #}
+        {{ form_start(form, {attr: {novalidate: 'novalidate', 'data-turbo': 'false', style: 'margin-top: 24px'}}) }}
+            {% if check %}
+                {{ include('exam/_import_check.html.twig') }}
+                <h2 style="margin-top: var(--space-8)">Texte lu</h2>
+                <p class="hint" style="margin-bottom: 12px">Corrigez-le ici si besoin, puis vérifiez à nouveau. Votre fichier n'est pas modifié.</p>
+                {% do form.file.setRendered %}
+            {% else %}
+                {{ form_row(form.file) }}
+            {% endif %}
+            {{ form_row(form.source, check ? {label: 'Texte du sujet'} : {}) }}
             {{ form_row(form.format) }}
             <fieldset>
                 <legend>{{ form.placement.vars.label }}</legend>
                 {% for choice in form.placement %}
-                    <label class="option">{{ form_widget(choice) }}<span><b>{{ choice.vars.label }}</b>{% if choice.vars.value == 'replace' %}<span class="option__desc">Les {{ exam.questions|length }} question{{ exam.questions|length > 1 ? 's' }} actuelle{{ exam.questions|length > 1 ? 's' }} seront effacée{{ exam.questions|length > 1 ? 's' }}.</span>{% endif %}</span></label>
+                    <label class="option">{{ form_widget(choice) }}<span><b>{{ choice.vars.label }}</b>{% if choice.vars.value == 'replace' and exam.questions is not empty %}<span class="option__desc">Les {{ exam.questions|length }} question{{ exam.questions|length > 1 ? 's' }} actuelle{{ exam.questions|length > 1 ? 's' }} seront effacée{{ exam.questions|length > 1 ? 's' }}.</span>{% endif %}</span></label>
                 {% endfor %}
             </fieldset>
             <div class="row">
-                <button class="btn btn--primary" type="submit">Importer</button>
-                <a class="btn" href="{{ path('app_exam_questions', {slug: exam.slug}) }}">Annuler</a>
+                {% if check %}
+                    {{ form_widget(form.check, {label: 'Vérifier à nouveau', attr: {class: 'btn'}}) }}
+                    {% do form.save.setRendered %}
+                {% else %}
+                    {{ form_widget(form.check, {attr: {class: 'btn btn--primary'}}) }}
+                    {% do form.save.setRendered %}
+                    <a class="btn" href="{{ path('app_exam_questions', {slug: exam.slug}) }}">Annuler</a>
+                {% endif %}
             </div>
         {{ form_end(form) }}
 
@@ -49,7 +63,8 @@
             <ul style="padding-left: 20px; margin-top: 8px">
                 <li><b>AMC-TXT</b>, avec ou sans en-tête : groupes (devenus sections, avec leur consigne et l'option <code>shuffle</code> ; texte commun quand un texte suit la ligne du groupe, comme un cas pratique), questions à une ou plusieurs réponses, questions ouvertes (<code>&lt;lines=…&gt;</code>), réponses dans l'ordre (<code>ordered</code>), barèmes des questions et des réponses (<code>{b=2,m=-1}</code>, <code>{haut=3}</code>, <code>{-2}</code>…) et barèmes par défaut, traduits dans le barème de Tickly. Les réglages <code>SeparateAnswerSheet</code>, <code>ShuffleQuestions</code>, <code>Code</code> et <code>Presentation</code> sont repris quand le sujet est remplacé. La mise en forme LaTeX courante (<code>\textbf</code>, <code>\emph</code>, <code>\texttt</code>, sauts de ligne…) est traduite ; la mise en page (<code>\vspace</code>, <code>\newpage</code>, <code>\rule</code>…), les images et les commandes inconnues sont retirées et signalées. <a href="{{ path('app_help') }}#import-amc">Le détail</a></li>
                 <li><b>GIFT</b> : catégories (devenues sections), choix unique, choix multiple pondéré, vrai ou faux, questions à développement. Les réponses courtes, numériques et d'association deviennent des réponses rédigées.</li>
-                <li>Après l'import, un message liste ce qui n'a pas pu être repris tel quel. Si un élément est refusé (plus de 26 réponses, par exemple), rien n'est importé : chaque erreur est donnée avec sa ligne dans le fichier.</li>
+                <li><b>LaTeX d'AMC</b> (fichier <code>.tex</code> complet, ou seulement ses questions) : environnements <code>question</code> et <code>questionmult</code>, réponses <code>\correctchoice</code> et <code>\wrongchoice</code> (ou <code>\bonne</code> et <code>\mauvaise</code>), <code>choices[o]</code> (réponses dans l'ordre), <code>\AMCOpen</code>, barèmes <code>\bareme</code> ou <code>\scoring</code>, groupes <code>\element</code> et <code>\insertgroup</code> avec le titre de section qui les précède, <code>\shufflegroup</code>, barèmes par défaut et nombre de chiffres du numéro (<code>\AMCcodeGridInt</code>). L'en-tête de la copie et la mise en page ne sont pas repris : Tickly met la copie en page lui-même.</li>
+                <li>« Vérifier » montre les questions reconnues et ce qui n'a pas pu être repris tel quel, sans rien enregistrer. Vous pouvez corriger le texte sur place, ou télécharger le sujet converti au format texte de Tickly. Si un élément est refusé (plus de 26 réponses, par exemple), rien n'est importé : chaque erreur est donnée avec sa ligne dans le fichier.</li>
             </ul>
         </details>
     </div>
