@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Format;
 
 use App\Entity\ExamSettings;
+use App\Exam\AnswerLines;
 use App\Grading\Rules\QuestionRules;
 use App\Grading\Rules\QuestionScorer;
 use App\Grading\Rules\RuleException;
@@ -165,9 +166,13 @@ final class AmcTxtImporter
                     // Question d'un groupe ouvert par un cas pratique : rattachée à son texte
                     'g' => null !== $group && [] !== $items[$group]['follow'],
                     'a' => [],
-                    'l' => $open ?? 5,
+                    'l' => $open['l'] ?? 5,
                     's' => trim($m[5]),
-                ] + (isset($questionOptions['ordered']) && $this->bool($questionOptions['ordered']) ? ['o' => true] : []);
+                ] + (isset($questionOptions['ordered']) && $this->bool($questionOptions['ordered']) ? ['o' => true] : [])
+                    + (null !== $open ? ['lh' => $open['lh']] + (isset($open['d']) ? ['d' => $open['d']] : []) : []);
+                if (isset($open['note'])) {
+                    $notes[] = ['line' => $n, 'message' => $open['note']];
+                }
                 $lines[] = $n;
                 $question = array_key_last($items);
                 $lastAnswer = null;
@@ -464,14 +469,31 @@ final class AmcTxtImporter
         return mb_strlen($text) > 60 ? rtrim(mb_substr($text, 0, 59)).'…' : $text;
     }
 
-    /** Nombre de lignes d'une question ouverte (<lines=4>), ou null si ce n'en est pas une. */
-    private function openOptions(string $options): ?int
+    /**
+     * Lignes de réponse d'une question ouverte (<lines=4,lineheight=0.5cm,dots=false>), ou null si ce n'en est pas une.
+     * Hauteur absente : 1 cm, comme AMC. Hauteur illisible (1em…) : celle d'AMC aussi, avec un message.
+     *
+     * @return array{l: int, lh: float, d?: bool, note?: string}|null
+     */
+    private function openOptions(string $options): ?array
     {
-        if (!preg_match('/lines\s*=\s*(\d+)/', $options, $m)) {
+        if (!preg_match('/(?:^|[,\s])lines\s*=\s*(\d+)/', $options, $m)) {
             return null;
         }
+        $open = ['l' => max(1, min(AnswerLines::MAX_COUNT, (int) $m[1])), 'lh' => AnswerLines::AMC_HEIGHT];
+        if (preg_match('/lineheight\s*=\s*([^,]+)/', $options, $h)) {
+            $height = AnswerLines::millimetres(trim($h[1], " \t{}"));
+            if (null === $height) {
+                $open['note'] = \sprintf('hauteur de ligne « %s » non reprise (unité inconnue) : 1 cm, comme dans AMC.', trim($h[1]));
+            } else {
+                $open['lh'] = AnswerLines::clampHeight($height);
+            }
+        }
+        if (preg_match('/dots\s*=\s*(\w+)/', $options, $d)) {
+            $open['d'] = $this->bool($d[1]);
+        }
 
-        return max(1, min(40, (int) $m[1]));
+        return $open;
     }
 
     /**

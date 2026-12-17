@@ -9,6 +9,7 @@ use App\Entity\Exam;
 use App\Entity\Question;
 use App\Entity\Section;
 use App\Entity\SharedText;
+use App\Exam\AnswerLines;
 use App\Exam\AnswerSheet;
 use App\Exam\Appendices;
 use App\Exam\QuestionType;
@@ -88,7 +89,8 @@ final class AmcTxtExporter
     {
         $statement = self::text($question->getStatement(), $letters);
         if (QuestionType::Open === $question->getType()) {
-            $lines = [\sprintf('*<lines=%d> %s', $question->getLines() ?? 5, $statement)];
+            $open = AnswerLines::of($question);
+            $lines = [\sprintf('*<lines=%d,lineheight=%s,dots=%s> %s', $open->count, AnswerLines::amcLength($open->height), $open->dots ? 'true' : 'false', $statement)];
             $steps = [];
             $inc = $question->getPoints() > 4 ? 1.0 : 0.5;
             for ($v = 0.0; $v <= $question->getPoints() + 1e-9; $v += $inc) {

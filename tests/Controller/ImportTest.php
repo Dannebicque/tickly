@@ -200,7 +200,7 @@ final class ImportTest extends WebTestCase
         self::assertSame('derivation.txt', $link->attr('download'));
         $converted = rawurldecode(substr((string) $link->attr('href'), \strlen('data:text/plain;charset=utf-8,')));
         self::assertStringContainsString("## Géographie {dans l'ordre}\n\n# Quelle est la **capitale** de la France ? {2 pts, barème: juste=2, faux=-1}\n+ Paris", $converted);
-        self::assertStringContainsString('# Expliquez le rôle d\'une boucle. {rédigée, 4 lignes, 2 pts}', $converted);
+        self::assertStringContainsString('# Expliquez le rôle d\'une boucle. {rédigée, 4 lignes de 10 mm, 2 pts}', $converted);
         self::assertCount(6, $this->exam($teacher, 'derivation')->getQuestions(), 'Rien d\'enregistré à la vérification');
 
         $client->submit($crawler->selectButton('Importer les 4 questions')->form());

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Format;
 
+use App\Exam\AnswerLines;
 use App\Exam\Appendices;
 use App\Exam\RichText;
 
@@ -14,6 +15,7 @@ use App\Exam\RichText;
  *   >>> Titre                    ouvre un texte commun, suivi de son texte puis de ses questions
  *   <<<                          ferme le texte commun
  *   # Énoncé {options}           ouvre une question ; options : multiple | rédigée, 6 lignes | 2 pts | dans l'ordre (réponses)
+ *                                rédigée : « 6 lignes de 8 mm » (hauteur d'une ligne), « sans pointillés » (cadre vide)
  *   + réponse juste / - réponse fausse
  *   === Titre {clé}              ouvre une annexe, suivie de son texte ; [annexe:clé] y renvoie
  *
@@ -123,7 +125,7 @@ final class TicklyText
                     'l' => preg_match('/(\d+)\s*ligne/u', $options, $l) ? (int) $l[1] : 5,
                     'g' => $inGroup,
                     'a' => [],
-                ] + ('' !== $scoring ? ['s' => $scoring] : []) + ('o' !== $type && preg_match(self::IN_ORDER, $options) ? ['o' => true] : []);
+                ] + ('o' === $type ? self::answerLines($options) : []) + ('' !== $scoring ? ['s' => $scoring] : []) + ('o' !== $type && preg_match(self::IN_ORDER, $options) ? ['o' => true] : []);
                 $question = array_key_last($items);
                 $group = null;
             } elseif (null !== $question && 'o' !== $items[$question]['ty'] && preg_match('/^[+\-−]\s?/u', $line)) {
@@ -192,7 +194,7 @@ final class TicklyText
                 $points = is_numeric($item['p'] ?? null) ? (float) $item['p'] : 1.0;
                 $options = match ($type) {
                     'm' => 'multiple, ',
-                    'o' => \sprintf('rédigée, %d lignes, ', is_numeric($item['l'] ?? null) ? (int) $item['l'] : 5),
+                    'o' => 'rédigée, '.self::answerLinesLabel($item).', ',
                     default => '',
                 }.self::pointsLabel($points).('o' !== $type && true === ($item['o'] ?? false) ? ', dans l\'ordre' : '')
                     .('o' !== $type && '' !== self::string($item['s'] ?? '') ? ', barème: '.self::string($item['s']) : '');
@@ -217,6 +219,41 @@ final class TicklyText
         }
 
         return implode("\n\n", $out);
+    }
+
+    /**
+     * Hauteur et pointillés des lignes d'une question rédigée : « 6 lignes de 8 mm, sans pointillés ».
+     * Une option absente reste absente : la copie prend la valeur par défaut.
+     *
+     * @return array{lh?: float, d?: bool}
+     */
+    private static function answerLines(string $options): array
+    {
+        $out = [];
+        if (preg_match('/\d+\s*lignes?\s+de\s+(\d+(?:[.,]\d+)?)\s*(mm|cm)\b/iu', $options, $h)) {
+            $out['lh'] = AnswerLines::clampHeight(AnswerLines::millimetres($h[1].$h[2]) ?? AnswerLines::DEFAULT_HEIGHT);
+        }
+        if (preg_match('/sans\s+pointill|cadre\s+vide/iu', $options)) {
+            $out['d'] = false;
+        } elseif (preg_match('/pointill/iu', $options)) {
+            $out['d'] = true;
+        }
+
+        return $out;
+    }
+
+    /** @param array<mixed> $item */
+    private static function answerLinesLabel(array $item): string
+    {
+        $label = \sprintf('%d lignes', is_numeric($item['l'] ?? null) ? (int) $item['l'] : AnswerLines::DEFAULT_COUNT);
+        if (is_numeric($item['lh'] ?? null)) {
+            $label .= ' de '.rtrim(rtrim(number_format((float) $item['lh'], 1, ',', ''), '0'), ',').' mm';
+        }
+        if (\is_bool($item['d'] ?? null)) {
+            $label .= $item['d'] ? ', pointillés' : ', sans pointillés';
+        }
+
+        return $label;
     }
 
     /** « 1 pt », « 1,5 pt », « 2 pts » (comme pointsLabel() côté éditeur). */

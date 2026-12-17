@@ -43,6 +43,26 @@ final class AmcTxtImporterTest extends TestCase
         - Faux
         TXT;
 
+    public function testOpenQuestionKeepsItsAnswerLines(): void
+    {
+        $result = (new AmcTxtImporter())->parse(<<<'TXT'
+            *<lines=4,lineheight=0.5cm,dots=false> Avec toutes les options.
+            -[0]{0} 0
+            +[2]{2} 2
+
+            *<lines=3> Sans hauteur : 1 cm, comme AMC.
+
+            *<lines=2,lineheight=1em,dots=true> Hauteur en em.
+            TXT);
+        [$all, $amc, $em] = $result->items;
+
+        self::assertSame(['o', 4, 5.0, false, 2.0], [$all['ty'], $all['l'], $all['lh'], $all['d'], $all['p']]);
+        self::assertSame([3, 10.0], [$amc['l'], $amc['lh']]);
+        self::assertArrayNotHasKey('d', $amc, 'Pointillés non précisés : valeur par défaut (oui, comme AMC)');
+        self::assertSame([10.0, true], [$em['lh'], $em['d']]);
+        self::assertStringContainsString('hauteur de ligne « 1em » non reprise', implode("\n", array_column($result->notes, 'message')));
+    }
+
     public function testGroupsQuestionsAndAnswersAreRead(): void
     {
         $result = (new AmcTxtImporter())->parse(self::SAMPLE);

@@ -44,6 +44,17 @@ final class TicklyTextTest extends TestCase
         self::assertSame(3.0, $items[4]['p']);
     }
 
+    public function testAnswerLinesRoundTrip(): void
+    {
+        $text = "# Justifiez. {rédigée, 4 lignes de 7,5 mm, sans pointillés, 3 pts}\n\n# Expliquez. {rédigée, 2 lignes, 1 pt}";
+        $items = (new TicklyText())->parse($text)->items;
+
+        self::assertSame([4, 7.5, false], [$items[0]['l'], $items[0]['lh'], $items[0]['d']]);
+        self::assertArrayNotHasKey('lh', $items[1]);
+        self::assertArrayNotHasKey('d', $items[1]);
+        self::assertSame($text, (new TicklyText())->serialize($items));
+    }
+
     public function testRoundTripIsStable(): void
     {
         $format = new TicklyText();

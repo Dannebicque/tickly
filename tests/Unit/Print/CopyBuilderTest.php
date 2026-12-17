@@ -153,6 +153,32 @@ final class CopyBuilderTest extends TestCase
         self::assertSame(['0', '0,5', '1', '1,5', '2'], $open['steps']);
     }
 
+    public function testOpenQuestionLinesPointsAndSharedTextRange(): void
+    {
+        $exam = $this->exam();
+        $exam->getSettings()->shuffleQuestions = false;
+        $open = $exam->getQuestions()[6];
+        $open->setLineHeight(6.5)->setDottedLines(false);
+        $items = $this->builder()->build($exam, [1])['copies'][0]['items'];
+
+        $question = array_values(array_filter($items, static fn (array $i): bool => 'o' === ($i['ty'] ?? null)))[0];
+        self::assertSame([4, 6.5, false, '2 pts'], [$question['l'], $question['lh'], $question['d'], $question['pl']]);
+        $shared = array_values(array_filter($items, static fn (array $i): bool => 'grp' === $i['k']))[0];
+        self::assertSame('Questions 5 à 6', $shared['r'], 'Comme l\'aperçu : questions concernées en tête du texte commun');
+        self::assertSame('1 pt', $items[1]['pl']);
+        self::assertSame('Question 4', CopyBuilder::questionRange([4]));
+    }
+
+    public function testPreviewSettingsFollowTheCopy(): void
+    {
+        $exam = $this->exam();
+        $preview = $this->builder()->previewSettings($exam);
+        $header = $this->builder()->build($exam, [1])['exam'];
+
+        self::assertSame([$header['code'], $header['digits'], $header['separate'], $header['showPoints']], [$preview['examCode'], $preview['digits'], $preview['separate'], $preview['showPoints']]);
+        self::assertSame($header['rules'], [$preview['rules']['u']], 'Mêmes consignes de barème que la copie');
+    }
+
     public function testCopyCountDefaultsWhenNotSet(): void
     {
         $exam = $this->exam();

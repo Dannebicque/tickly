@@ -40,7 +40,7 @@ final class AmcTxtExporterTest extends TestCase
         self::assertStringContainsString("*{b=2,m=-0.5} Dérivée de [[x^2]] ?\n+ [[2x]]\n-{b=-1} [[x]]\n", $text);
         // Règle « tout ou rien » remplacée par le retrait=3 de la section, traduit en haut=3
         self::assertStringContainsString('**{haut=3} Lesquels ?', $text);
-        self::assertStringContainsString("*<lines=4> Justifiez.\n-[0]{0} 0\n", $text);
+        self::assertStringContainsString("*<lines=4,lineheight=0.8cm,dots=true> Justifiez.\n-[0]{0} 0\n", $text);
         self::assertStringContainsString("+[2]{2} 2\n\n*)\n", $text);
     }
 

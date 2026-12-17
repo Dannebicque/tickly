@@ -109,16 +109,50 @@
                         <label for="item-points">Points</label>
                         <input id="item-points" v-model.number="item.p" type="number" min="0" step="0.5" @input="editor.touch()">
                     </div>
-                    <div v-if="item.ty === 'o'" class="field">
-                        <label for="item-lines">Lignes</label>
-                        <input id="item-lines" v-model.number="item.l" type="number" min="1" max="40" @input="editor.touch()">
-                    </div>
                 </div>
             </div>
 
+            <fieldset v-if="item.ty === 'o'" class="answer-lines">
+                <legend>Zone de réponse sur la copie</legend>
+                <div class="answer-lines__fields">
+                    <div class="field">
+                        <label for="item-lines">Nombre de lignes</label>
+                        <input id="item-lines" v-model.number="item.l" type="number" min="1" :max="ANSWER_LINES.maxCount" step="1" inputmode="numeric" @input="editor.touch()">
+                    </div>
+                    <div class="field">
+                        <label for="item-line-height">Hauteur d'une ligne (mm)</label>
+                        <input
+                            id="item-line-height"
+                            v-model.number="item.lh"
+                            type="number"
+                            :min="ANSWER_LINES.minHeight"
+                            :max="ANSWER_LINES.maxHeight"
+                            step="0.5"
+                            inputmode="decimal"
+                            :placeholder="frNumber(ANSWER_LINES.height)"
+                            aria-describedby="item-line-height-hint"
+                            @input="editor.touch()"
+                        >
+                        <p id="item-line-height-hint" class="hint">Vide : {{ frNumber(ANSWER_LINES.height) }} mm, l'interligne d'un cahier. Entre {{ frNumber(ANSWER_LINES.minHeight) }} et {{ frNumber(ANSWER_LINES.maxHeight) }} mm.</p>
+                    </div>
+                </div>
+                <fieldset class="answer-lines__style">
+                    <legend>Dans le cadre</legend>
+                    <label class="option">
+                        <input type="radio" name="item-dots" :checked="lines.dots" @change="setDots(true)">
+                        <span><b>Lignes pointillées</b><span class="option__desc">Guident l'écriture, comme dans AMC.</span></span>
+                    </label>
+                    <label class="option">
+                        <input type="radio" name="item-dots" :checked="!lines.dots" @change="setDots(false)">
+                        <span><b>Cadre vide</b><span class="option__desc">Pour un schéma, un calcul ou un tableau.</span></span>
+                    </label>
+                </fieldset>
+                <p class="hint" aria-live="polite">Cadre de {{ frNumber(lines.count * lines.height / 10) }} cm de haut sur la copie.</p>
+            </fieldset>
+
             <div v-if="item.ty === 'o'" class="alert alert--info">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg>
-                <p>Vous corrigez sur papier en cochant la note dans la zone « Réservé au correcteur » ({{ gradingSteps(item.p).map(frNumber).join(', ') }}), avant de scanner.</p>
+                <p>Vous corrigez sur papier en cochant la note dans la zone « Réservé à l'enseignant » ({{ gradingSteps(item.p).map(frNumber).join(', ') }}), avant de scanner.</p>
             </div>
 
             <fieldset v-else>
@@ -187,7 +221,7 @@
 import { computed, inject, nextTick, ref, watchEffect } from 'vue';
 import { EDITOR_KEY } from '../lib/editorStore.js';
 import { appendTo } from '../lib/images.js';
-import { LETTERS, appendixLetters, frNumber, gradingSteps, groupOf, imageProblems, itemTexts, questionNumber, referenceProblems } from '../lib/subject.js';
+import { ANSWER_LINES, LETTERS, answerLines, appendixLetters, frNumber, gradingSteps, groupOf, imageProblems, itemTexts, questionNumber, referenceProblems } from '../lib/subject.js';
 import { sectionOf } from '../lib/scoring.js';
 import ImageInsert from './ImageInsert.vue';
 import ScoringDetails from './ScoringDetails.vue';
@@ -203,6 +237,12 @@ const TYPES = [
 const editor = inject(EDITOR_KEY);
 const helpUrl = inject('helpUrl', '/aide#bareme-detaille');
 const item = computed(() => editor.current());
+/* Lignes de réponse d'une question rédigée, valeurs par défaut comprises */
+const lines = computed(() => answerLines(item.value));
+const setDots = (dots) => {
+    item.value.d = dots;
+    editor.touch();
+};
 const parentGroup = computed(() => groupOf(editor.state.items, editor.state.selected - 1));
 const images = inject('images', { uploadUrl: '', csrfToken: '', names: [] });
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);

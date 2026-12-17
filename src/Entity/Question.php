@@ -35,6 +35,14 @@ class Question extends SubjectItem
     #[ORM\Column(type: Types::SMALLINT, nullable: true)]
     private ?int $lines = null;
 
+    /** Hauteur d'une ligne de réponse rédigée, en millimètres ; null : valeur par défaut (App\Exam\AnswerLines). */
+    #[ORM\Column(nullable: true)]
+    private ?float $lineHeight = null;
+
+    /** Lignes pointillées dans le cadre de réponse rédigée (dots d'AMC) ; false : cadre vide ; null : valeur par défaut. */
+    #[ORM\Column(nullable: true)]
+    private ?bool $dottedLines = null;
+
     /** Barème détaillé propre à la question (« juste=2, faux=-0.5 », « retrait=3 »…), qui l'emporte sur ceux de l'épreuve et de la section. */
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $scoring = null;
@@ -112,6 +120,30 @@ class Question extends SubjectItem
     public function setLines(?int $lines): static
     {
         $this->lines = $lines;
+
+        return $this;
+    }
+
+    public function getLineHeight(): ?float
+    {
+        return $this->lineHeight;
+    }
+
+    public function setLineHeight(?float $lineHeight): static
+    {
+        $this->lineHeight = $lineHeight;
+
+        return $this;
+    }
+
+    public function getDottedLines(): ?bool
+    {
+        return $this->dottedLines;
+    }
+
+    public function setDottedLines(?bool $dottedLines): static
+    {
+        $this->dottedLines = $dottedLines;
 
         return $this;
     }

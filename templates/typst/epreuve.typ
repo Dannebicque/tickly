@@ -6,11 +6,17 @@
 // quels de la maquette validée (copie.typ). Ils ne se touchent pas sans test de lecture.
 #let data = json(sys.inputs.at("data", default: "exemple.json"))
 #let exam = data.exam
-#let k = if exam.large { 1.25 } else { 1 }
+// Tailles, longueurs et libellés partagés avec l'aperçu de l'éditeur (PaperPreview.vue)
+#let style = json("rendu.json")
+#let fs = style.text
+#let len(name) = style.length.at(name) * 1mm
+#let words = style.labels
+#let thick(name) = style.stroke.at(name) * 1pt
+#let k = if exam.large { fs.large } else { 1 }
 
 #set document(title: exam.title)
 #set page(paper: "a4", margin: (top: 34mm, bottom: 26mm, left: 20mm, right: 20mm))
-#set text(font: "Libertinus Serif", size: 10.5pt * k, lang: "fr")
+#set text(font: "Libertinus Serif", size: fs.body * 1pt * k, lang: "fr")
 #show math.equation: set text(font: "New Computer Modern Math")
 #set par(spacing: 0.75em)
 
@@ -19,7 +25,7 @@
 #let faint = luma(170)
 
 // --- Texte avec formules, code et images (texte.typ) ---
-#show raw: set text(font: "DejaVu Sans Mono", size: 0.88em)
+#show raw: set text(font: "DejaVu Sans Mono", size: fs.code * 1em)
 #import "texte.typ": rich
 
 // --- ArUco 4x4 (DICT_4X4_50), ids 0..3 : identiques à copie.typ ---------------
@@ -103,18 +109,18 @@
     place(top + right, dx: if w.read { -40mm } else { -20mm }, dy: 9mm, align(right, text(size: 8pt, fill: soft, font: "DejaVu Sans Mono")[
       Copie #w.no \ Page #w.page / #w.total \ #exam.code
     ]))
-    place(top + left, dx: 22mm, dy: 10mm, box(width: 100mm, text(size: 8.5pt, fill: soft)[
+    place(top + left, dx: 22mm, dy: 10mm, box(width: 100mm, text(size: fs.header * 1pt, fill: soft)[
       *#exam.title*#if exam.date != "" [ · #exam.date]
     ]))
   },
   footer: context {
     let w = where()
     if w == none { return }
-    set text(size: 8.5pt, fill: soft)
+    set text(size: fs.header * 1pt, fill: soft)
     line(length: 100%, stroke: 0.4pt + faint)
     v(-1mm)
     grid(columns: (1fr, auto, 1fr),
-      align(left)[#if w.read [Ne rien écrire sur les repères noirs ni sur le QR code] else [Sujet : répondez sur la feuille réponse]],
+      align(left)[#if w.read [#words.footerRead] else [#words.footerSubject]],
       align(center)[*Page #w.page / #w.total*],
       align(right)[Copie n° #w.no],
     )
@@ -122,7 +128,7 @@
 )
 
 // --- Briques --------------------------------------------------------------------
-#let bsize = 4mm * k
+#let bsize = len("box") * k
 // Position de chaque case lue par la machine : métadonnée <tk-box> (page, x, y, w en mm
 // depuis le coin haut gauche), relevée par `typst query` après la génération (App\Print\CopyGenerator).
 #let track(info) = context {
@@ -134,54 +140,68 @@
   if letter != none { align(center + horizon, text(size: 6.5pt * k, fill: faint, font: "DejaVu Sans")[#letter]) }
 })
 #let filled = box(width: 3.5mm, height: 3.5mm, fill: ink, radius: 0.3mm, baseline: 0.5mm)
-#let tag-multi = box(inset: (x: 1.5mm, y: 0.8mm), radius: 1mm, stroke: 0.6pt + ink, text(size: 8pt * k, weight: "bold")[◆ Plusieurs réponses possibles])
-#let tag-single = box(inset: (x: 1.5mm, y: 0.8mm), radius: 1mm, stroke: 0.6pt + faint, text(size: 8pt * k, fill: soft)[Une seule réponse])
-#let tag-open = box(inset: (x: 1.5mm, y: 0.8mm), radius: 1mm, stroke: 0.6pt + faint, text(size: 8pt * k, fill: soft)[Réponse rédigée])
-#let points(q) = if exam.showPoints { text(size: 8.5pt * k, fill: soft)[#q.p pt] }
+#let tag-multi = box(inset: (x: 1.5mm, y: 0.8mm), radius: 1mm, stroke: 0.6pt + ink, text(size: fs.tag * 1pt * k, weight: "bold")[◆ #words.multiple])
+#let tag-single = box(inset: (x: 1.5mm, y: 0.8mm), radius: 1mm, stroke: 0.6pt + faint, text(size: fs.tag * 1pt * k, fill: soft)[#words.single])
+#let tag-open = box(inset: (x: 1.5mm, y: 0.8mm), radius: 1mm, stroke: 0.6pt + faint, text(size: fs.tag * 1pt * k, fill: soft)[#words.open])
+#let points(q) = if exam.showPoints { text(size: fs.points * 1pt * k, fill: soft)[#q.pl] }
 
 #let question-head(q) = grid(columns: (1fr, auto), column-gutter: 3mm,
   [*Question #q.n* #h(2mm) #if q.ty == "m" { tag-multi } else if q.ty == "u" { tag-single } else { tag-open }],
   points(q),
 )
 
-// Zone d'écriture et notation par l'enseignant d'une question rédigée
+// Zone d'écriture et notation par l'enseignant d'une question rédigée.
+// q.l lignes de q.lh mm, pointillées si q.d (options lines, lineheight et dots d'AMC), dans un cadre.
 #let open-zone(q) = {
-  box(width: 100%, height: q.l * 7.5mm, stroke: 0.6pt + soft, radius: 1mm)
-  v(1mm)
-  align(right, box(fill: luma(240), inset: 2mm, radius: 1mm, text(size: 8.5pt * k)[
-    _Réservé à l'enseignant_ #h(2mm)
-    #for v in q.steps [#cb(size: 3.6mm, info: (kind: "grade", q: q.n, value: v)) #v #h(2.5mm)]
+  let step = q.lh * 1mm
+  block(width: 100%, height: q.l * step + len("answerAreaBottom"), stroke: thick("answerArea") + soft, radius: 1mm,
+    inset: (x: len("answerAreaInset")), breakable: false, above: 1.5mm, below: 1mm, {
+      if q.d {
+        for i in range(1, q.l + 1) {
+          place(top + left, dy: i * step, line(length: 100%, stroke: (paint: faint, thickness: thick("dottedLine"), dash: "dotted")))
+        }
+      }
+    })
+  align(right, box(fill: luma(240), inset: 2mm, radius: 1mm, text(size: fs.points * 1pt * k)[
+    #emph(words.reserved) #h(2mm)
+    #for v in q.steps [#cb(size: len("gradeBox"), info: (kind: "grade", q: q.n, value: v)) #v #h(2.5mm)]
   ]))
 }
 
-#let choices(q, boxes: true) = pad(left: 4mm, grid(
-  columns: q.cols, row-gutter: 4.5mm, column-gutter: 4mm, align: left + horizon,
+#let choices(q, boxes: true) = pad(left: len("answerIndent"), grid(
+  columns: q.cols, row-gutter: len("answerRowGap"), column-gutter: len("answerColumnGap"), align: left + horizon,
   ..q.a.enumerate().map(((i, a)) => box(inset: (right: 6mm), [
     #if boxes [#cb(info: (kind: "answer", q: q.n, a: i, ty: q.ty)) #h(1.5mm)]#text(weight: "bold")[#q.letters.at(i)#if not boxes [.]] #h(1mm) #rich(a, inline: true)
   ])),
 ))
 
 // Question dans le sujet : cases à côté des réponses (inline) ou lettres seules (feuille séparée)
-#let question(q) = block(breakable: false, above: 5mm, {
+#let question(q) = block(breakable: false, above: len("questionAbove"), {
   question-head(q)
   v(1.5mm)
   rich(q.e)
   v(1.5mm)
   if q.ty == "o" {
-    if exam.separate { text(size: 9pt * k, fill: soft)[Répondez dans le cadre prévu sur la feuille réponse.] } else { open-zone(q) }
+    if exam.separate { text(size: fs.note * 1pt * k, fill: soft)[#words.openOnSheet] } else { open-zone(q) }
   } else {
     choices(q, boxes: not exam.separate)
   }
 })
 
-#let section(item) = block(above: 7mm, below: 2mm, sticky: true, {
-  if item.t.len() > 0 { text(size: 12.5pt * k, weight: "bold")[#rich(item.t)] }
+// Titre de partie souligné d'un filet sur toute la largeur, comme dans l'aperçu
+#let section(item) = block(above: len("sectionAbove"), below: 2mm, sticky: true, {
+  if item.t.len() > 0 {
+    block(width: 100%, inset: (bottom: 1.2mm), stroke: (bottom: thick("sectionRule") + ink),
+      text(size: fs.section * 1pt * k, weight: "bold")[#rich(item.t)])
+  }
   // Consigne de la section, sous le titre (ou seule : présentation du sujet)
   if item.at("x", default: ()).len() > 0 { block(above: 2mm, rich(item.x)) }
 })
 
-#let shared(item) = block(above: 5mm, width: 100%, inset: (left: 3mm, y: 1mm), stroke: (left: 1.2pt + soft), sticky: true, {
-  if item.h.len() > 0 { text(weight: "bold")[#rich(item.h)]; parbreak() }
+// Texte commun : questions concernées (« Questions 4 à 6 ») et titre en tête, filet à gauche
+#let shared(item) = block(above: len("questionAbove"), width: 100%, inset: (left: 3mm, y: 1mm), stroke: (left: thick("sharedRule") + soft), sticky: true, {
+  let head = (if item.at("r", default: "") != "" { (item.r,) } else { () }) + (if item.h.len() > 0 { (rich(item.h),) } else { () })
+  if head.len() > 0 { text(weight: "bold", head.join[ · ]); parbreak() }
   rich(item.x)
 })
 
@@ -223,7 +243,7 @@
 
 #let instructions = block(width: 100%, inset: (left: 3mm), stroke: (left: 2pt + ink), above: 3mm, below: 4mm, {
   text(weight: "bold")[Consignes]
-  set text(size: 9.5pt * k)
+  set text(size: fs.instructions * 1pt * k)
   set list(spacing: 1.2mm)
   list(
     [Utilisez un stylo *noir ou bleu foncé*. Noircissez entièrement la case : #filled. Ne faites pas de croix ni de rond.],
@@ -235,9 +255,9 @@
 })
 
 #let title-block(copy, subtitle) = align(center)[
-  #text(size: 16pt * k, weight: "bold")[#exam.title]
+  #text(size: fs.title * 1pt * k, weight: "bold")[#exam.title]
   #v(-2mm)
-  #text(size: 10pt * k, fill: soft)[#subtitle]
+  #text(size: fs.subtitle * 1pt * k, fill: soft)[#subtitle]
 ]
 
 // --- Annexes ------------------------------------------------------------------------
@@ -297,11 +317,11 @@
   let appendices = data.at("appendices", default: ())
   if appendices.len() > 0 {
     pagebreak()
-    text(size: 12.5pt * k, weight: "bold")[Annexes]
+    text(size: fs.section * 1pt * k, weight: "bold")[#words.appendices]
     for a in appendices { appendix(a) }
   }
   v(6mm)
-  align(center, text(size: 9pt, fill: soft)[— Fin du sujet. #if not exam.separate [Vérifiez votre numéro étudiant avant de rendre la copie.] —])
+  align(center, text(size: fs.note * 1pt, fill: soft)[— #words.end #if not exam.separate [#words.endCheck] —])
   if exam.separate {
     pagebreak(to: "odd")
     [#metadata(copy.no) <sheet-start>]

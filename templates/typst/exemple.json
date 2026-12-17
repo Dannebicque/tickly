@@ -34,6 +34,7 @@
                     "n": 1,
                     "ty": "u",
                     "p": "1",
+                    "pl": "1 pt",
                     "e": [
                         {
                             "t": "Quelle est la dérivée de "
@@ -80,6 +81,7 @@
                     "n": 2,
                     "ty": "u",
                     "p": "1",
+                    "pl": "1 pt",
                     "e": [
                         {
                             "t": "La dérivée de "
@@ -120,6 +122,7 @@
                     "n": 3,
                     "ty": "u",
                     "p": "1",
+                    "pl": "1 pt",
                     "e": [
                         {
                             "t": "Si "
@@ -199,13 +202,15 @@
                         {
                             "t": "."
                         }
-                    ]
+                    ],
+                    "r": "Questions 4 à 6"
                 },
                 {
                     "k": "q",
                     "n": 4,
                     "ty": "u",
                     "p": "1",
+                    "pl": "1 pt",
                     "e": [
                         {
                             "m": "f'(x)"
@@ -249,6 +254,7 @@
                     "n": 5,
                     "ty": "m",
                     "p": "2",
+                    "pl": "2 pts",
                     "e": [
                         {
                             "t": "Sur quels intervalles "
@@ -295,6 +301,7 @@
                     "n": 6,
                     "ty": "o",
                     "p": "3",
+                    "pl": "3 pts",
                     "e": [
                         {
                             "t": "Dressez le tableau de variations de "
@@ -310,6 +317,8 @@
                     "letters": [],
                     "cols": 2,
                     "l": 6,
+                    "lh": 8,
+                    "d": true,
                     "steps": [
                         "0",
                         "0,5",
@@ -670,6 +679,7 @@
                     "n": 1,
                     "ty": "u",
                     "p": "1",
+                    "pl": "1 pt",
                     "e": [
                         {
                             "t": "Quelle est la dérivée de "
@@ -716,6 +726,7 @@
                     "n": 2,
                     "ty": "u",
                     "p": "1",
+                    "pl": "1 pt",
                     "e": [
                         {
                             "t": "Si "
@@ -762,6 +773,7 @@
                     "n": 3,
                     "ty": "u",
                     "p": "1",
+                    "pl": "1 pt",
                     "e": [
                         {
                             "t": "La dérivée de "
@@ -835,13 +847,15 @@
                         {
                             "t": "."
                         }
-                    ]
+                    ],
+                    "r": "Questions 4 à 6"
                 },
                 {
                     "k": "q",
                     "n": 4,
                     "ty": "u",
                     "p": "1",
+                    "pl": "1 pt",
                     "e": [
                         {
                             "m": "f'(x)"
@@ -885,6 +899,7 @@
                     "n": 5,
                     "ty": "m",
                     "p": "2",
+                    "pl": "2 pts",
                     "e": [
                         {
                             "t": "Sur quels intervalles "
@@ -931,6 +946,7 @@
                     "n": 6,
                     "ty": "o",
                     "p": "3",
+                    "pl": "3 pts",
                     "e": [
                         {
                             "t": "Dressez le tableau de variations de "
@@ -946,6 +962,8 @@
                     "letters": [],
                     "cols": 2,
                     "l": 6,
+                    "lh": 8,
+                    "d": true,
                     "steps": [
                         "0",
                         "0,5",

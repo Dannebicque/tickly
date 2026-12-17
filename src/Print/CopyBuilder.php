@@ -10,6 +10,7 @@ use App\Entity\Question;
 use App\Entity\Section;
 use App\Entity\SharedText;
 use App\Entity\SubjectItem;
+use App\Exam\AnswerLines;
 use App\Exam\AnswerSheet;
 use App\Exam\Appendices;
 use App\Exam\MultipleChoiceRule;
@@ -100,7 +101,7 @@ final readonly class CopyBuilder
         );
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{title: string, date: string, code: string, totalPoints: string, questionCount: int, showPoints: bool, large: bool, digits: int, hasMultiple: bool, hasChoices: bool, rules: list<string>, separate: bool} */
     private function header(Exam $exam): array
     {
         $settings = $exam->getSettings();
@@ -126,27 +127,57 @@ final readonly class CopyBuilder
     /** @return list<string> phrases de consigne sur le barème */
     private function rules(Exam $exam, bool $hasSingle, bool $hasMultiple): array
     {
+        $texts = $this->ruleTexts($exam);
+
+        return array_values(array_filter([$hasSingle ? $texts['u'] : null, $hasMultiple ? $texts['m'] : null]));
+    }
+
+    /**
+     * Consigne sur le barème, par type de question (u : une réponse, m : plusieurs).
+     *
+     * @return array{u: string, m: string}
+     */
+    public function ruleTexts(Exam $exam): array
+    {
         $scoring = $exam->getScoring();
         $detailed = new ExamScoring($exam);
-        $rules = [];
-        if ($hasSingle && $detailed->isDetailed(QuestionType::Single)) {
-            $rules[] = 'Question à une seule réponse : barème précisé par l\'enseignant.';
-        } elseif ($hasSingle) {
-            $rules[] = $scoring->singleWrongPenalty > 0
-                ? \sprintf('Question à une seule réponse : une mauvaise réponse retire %s point.', $this->format->frNumber($scoring->singleWrongPenalty))
-                : 'Question à une seule réponse : une mauvaise réponse ne retire pas de point.';
-        }
-        if ($hasMultiple && $detailed->isDetailed(QuestionType::Multiple)) {
-            $rules[] = 'Question à plusieurs réponses : barème précisé par l\'enseignant.';
-        } elseif ($hasMultiple) {
-            $rules[] = match ($scoring->multipleRule) {
-                MultipleChoiceRule::AllOrNothing => 'Question à plusieurs réponses : tous les points si toutes les cases sont justes, sinon 0.',
-                MultipleChoiceRule::Proportional => 'Question à plusieurs réponses : points au prorata des cases justes, cochées ou laissées vides.',
-                MultipleChoiceRule::PenaltyPerWrongBox => 'Question à plusieurs réponses : chaque case fausse retire des points, sans descendre sous 0.',
-            };
-        }
 
-        return $rules;
+        return [
+            'u' => match (true) {
+                $detailed->isDetailed(QuestionType::Single) => 'Question à une seule réponse : barème précisé par l\'enseignant.',
+                $scoring->singleWrongPenalty > 0 => \sprintf('Question à une seule réponse : une mauvaise réponse retire %s point.', $this->format->frNumber($scoring->singleWrongPenalty)),
+                default => 'Question à une seule réponse : une mauvaise réponse ne retire pas de point.',
+            },
+            'm' => $detailed->isDetailed(QuestionType::Multiple)
+                ? 'Question à plusieurs réponses : barème précisé par l\'enseignant.'
+                : match ($scoring->multipleRule) {
+                    MultipleChoiceRule::AllOrNothing => 'Question à plusieurs réponses : tous les points si toutes les cases sont justes, sinon 0.',
+                    MultipleChoiceRule::Proportional => 'Question à plusieurs réponses : points au prorata des cases justes, cochées ou laissées vides.',
+                    MultipleChoiceRule::PenaltyPerWrongBox => 'Question à plusieurs réponses : chaque case fausse retire des points, sans descendre sous 0.',
+                },
+        ];
+    }
+
+    /**
+     * Réglages de l'aperçu de la copie (PaperPreview.vue) : en-tête, identification, consignes,
+     * mêmes valeurs que celles imprimées par epreuve.typ.
+     *
+     * @return array{examTitle: string, examDate: string, examCode: string, digits: int, separate: bool, big: bool, showPoints: bool, rules: array{u: string, m: string}}
+     */
+    public function previewSettings(Exam $exam): array
+    {
+        $header = $this->header($exam);
+
+        return [
+            'examTitle' => $exam->getTitle(),
+            'examDate' => $header['date'],
+            'examCode' => $header['code'],
+            'digits' => $header['digits'],
+            'separate' => $header['separate'],
+            'big' => $header['large'],
+            'showPoints' => $header['showPoints'],
+            'rules' => $this->ruleTexts($exam),
+        ];
     }
 
     /** @return array{no: string, items: list<array<string, mixed>>, key: list<array{q: int, a: list<int>}>} */
@@ -155,19 +186,49 @@ final readonly class CopyBuilder
         $items = [];
         $key = [];
         $number = 0;
+        $group = null;
+        $grouped = [];
         $scoring = new ExamScoring($exam);
         foreach (self::arrangement($exam, $copy) as [$index, $item, $order]) {
             if ($item instanceof Section) {
                 $items[] = ['k' => 'sec', 't' => $converter->segments($item->getTitle()), 'x' => $converter->segments($item->getIntro())];
             } elseif ($item instanceof SharedText) {
-                $items[] = ['k' => 'grp', 'h' => $converter->segments($item->getHeading()), 'x' => $converter->segments($item->getBody())];
+                $items[] = ['k' => 'grp', 'h' => $converter->segments($item->getHeading()), 'x' => $converter->segments($item->getBody()), 'r' => ''];
+                $group = array_key_last($items);
+                $grouped = [];
             } elseif ($item instanceof Question) {
                 $items[] = $this->question($item, ++$number, $order, $converter, $scoring->max($item));
                 $key[] = ['q' => $index, 'a' => $order];
+                // Questions rattachées au texte commun : « Questions 4 à 6 » en tête du texte
+                if (null !== $group && $item->isGrouped()) {
+                    $grouped[] = $number;
+                    $items[$group]['r'] = self::questionRange($grouped);
+                } else {
+                    $group = null;
+                }
             }
         }
 
         return ['no' => self::copyNumber($copy), 'items' => $items, 'key' => $key];
+    }
+
+    /**
+     * « Question 4 », « Questions 4 à 6 » : comme l'aperçu de l'éditeur (PaperPreview.vue).
+     *
+     * @param non-empty-list<int> $numbers
+     */
+    public static function questionRange(array $numbers): string
+    {
+        $first = min($numbers);
+        $last = max($numbers);
+
+        return $last > $first ? \sprintf('Questions %d à %d', $first, $last) : \sprintf('Question %d', $first);
+    }
+
+    /** « 1 pt », « 1,5 pts », « 2 pts » : comme pointsLabel() de l'éditeur (subject.js). */
+    public function pointsLabel(float $points): string
+    {
+        return $this->format->frNumber($points).' pt'.($points > 1 ? 's' : '');
     }
 
     /**
@@ -283,13 +344,17 @@ final readonly class CopyBuilder
             'n' => $number,
             'ty' => $question->getType()->value,
             'p' => $this->format->frNumber($points),
+            'pl' => $this->pointsLabel($points),
             'e' => $converter->segments($question->getStatement()),
             'a' => array_map(static fn (string $t): array => $converter->segments($t), $texts),
             'letters' => array_map(static fn (int $i): string => self::LETTERS[$i], array_keys($texts)),
             'cols' => $longest <= 12 && \count($texts) >= 4 ? 4 : ($longest <= 32 ? 2 : 1),
         ];
         if (QuestionType::Open === $question->getType()) {
-            $data['l'] = $question->getLines() ?? 5;
+            $lines = AnswerLines::of($question);
+            $data['l'] = $lines->count;
+            $data['lh'] = $lines->height;
+            $data['d'] = $lines->dots;
             $data['steps'] = array_map($this->format->frNumber(...), self::gradingSteps($question->getPoints()));
         }
 

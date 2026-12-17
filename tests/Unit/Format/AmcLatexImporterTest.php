@@ -89,6 +89,25 @@ final class AmcLatexImporterTest extends TestCase
         self::assertSame([], $result->settings, 'Sans groupe, aucun réglage de mélange');
     }
 
+    public function testOpenQuestionKeepsItsAnswerLines(): void
+    {
+        $tex = <<<'TEX'
+            \begin{question}{rediger}
+              Justifiez.
+              \AMCOpen{lines=6,lineheight={0.7cm},dots=false}{\wrongchoice[0]{0}\scoring{0}\correctchoice[2]{2}\scoring{2}}
+            \end{question}
+
+            \begin{question}{court}
+              Un mot.
+              \AMCOpen{}{\correctchoice[1]{1}\scoring{1}}
+            \end{question}
+            TEX;
+        [$long, $short] = (new SubjectImporter())->import($tex)->items;
+
+        self::assertSame(['o', 6, 7.0, false, 2.0], [$long['ty'], $long['l'], $long['lh'], $long['d'], $long['p']]);
+        self::assertSame(['o', 1, 10.0], [$short['ty'], $short['l'], $short['lh']], 'Valeurs par défaut d\'AMC : une ligne de 1 cm');
+    }
+
     public function testProblemsAreLocatedInTheTexFile(): void
     {
         $tex = <<<'TEX'
