@@ -99,7 +99,12 @@ docker compose exec php bin/console mailer:test vous@exemple.fr
 cd /srv/tickly
 ./deploy.sh                 # dernière version de main
 ./deploy.sh ma-branche      # tester une branche (une PR) avant de la fusionner
+./deploy.sh --pull          # idem, en téléchargeant aussi les nouvelles images de base
 ```
+
+Une mise à jour courante ne reconstruit pas tout : Docker garde en cache les couches déjà construites (PHP et ses extensions, Typst, Python et OpenCV, dépendances Composer et npm). Seules les étapes touchées par la PR sont refaites : les dépendances si `composer.lock` ou `package-lock.json` changent, les assets si `assets/` change, la copie du code dans tous les cas. Le service `scanner` n'est reconstruit que si `scanner/` change, et seuls les conteneurs dont l'image a changé redémarrent.
+
+`--pull` télécharge les dernières images de base (FrankenPHP, Python, Node, PostgreSQL) et reconstruit donc tout, en plusieurs minutes. Lancez-le une fois par mois environ pour les correctifs de sécurité, ou après une alerte sur PHP ou Alpine.
 
 Les migrations se jouent au redémarrage de `php`. Les sessions sont sur un volume : une mise à jour ne déconnecte pas les enseignants. Si `deploy.sh` signale que `docker-compose.yaml` a changé dans le dépôt, comparez et recopiez-le.
 
