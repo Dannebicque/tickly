@@ -23,7 +23,7 @@
         "@axe-core/playwright": "^4.10.0",
         "@hotwired/stimulus": "^3.0.0",
         "@hotwired/turbo": "^7.1.0 || ^8.0",
-        "@symfony/reprise": "^1.5.1",
+        "@symfony/reprise": "^1.6.0",
         "@symfony/ux-turbo": "file:vendor/symfony/ux-turbo/assets",
         "@symfony/ux-vue": "file:vendor/symfony/ux-vue/assets",
         "@vitejs/plugin-vue": "^6.0.0",
