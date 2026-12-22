@@ -9,6 +9,7 @@ use App\Entity\User;
 use App\Exam\ExamImages;
 use App\Exam\InvalidImageException;
 use App\Repository\ExamRepository;
+use App\Storage\AccountStorage;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -30,6 +31,7 @@ final class ExamImageController extends AbstractController
     public function __construct(
         private readonly ExamRepository $exams,
         private readonly ExamImages $images,
+        private readonly AccountStorage $accountStorage,
     ) {
     }
 
@@ -44,6 +46,10 @@ final class ExamImageController extends AbstractController
         $file = $request->files->get('image');
         if (!$file instanceof UploadedFile || !$file->isValid()) {
             return $this->json(['error' => 'Aucune image reçue : choisissez un fichier PNG ou JPEG de 2 Mo au plus.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        if (null !== $refusal = $this->accountStorage->refuse($user, (int) $file->getSize())) {
+            return $this->json(['error' => $refusal], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         try {

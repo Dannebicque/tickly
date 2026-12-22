@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Account\AccountDeletion;
 use App\Account\AccountExportDelivery;
 use App\Account\Plan\AccessGrantMailer;
+use App\Account\RegistrationLimit;
 use App\Admin\AdminAction;
 use App\Admin\AdminAudit;
 use App\Admin\ServiceHealth;
@@ -259,12 +260,13 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/sante', name: 'app_admin_health', methods: ['GET'])]
-    public function health(ServiceHealth $health): Response
+    public function health(ServiceHealth $health, RegistrationLimit $registrations): Response
     {
         return $this->render('admin/health.html.twig', [
             'queue' => $health->queue(),
             'failed' => $health->failedTasks(),
             'storage' => $health->storage(),
+            'registrations' => $registrations,
             'staleMinutes' => ServiceHealth::STALE_MINUTES,
         ]);
     }

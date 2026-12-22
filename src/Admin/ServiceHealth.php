@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Storage\DiskUsage;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Envelope;
@@ -135,9 +136,9 @@ final readonly class ServiceHealth
             $total = @disk_total_space($this->varDir);
 
             return [
-                'scans' => self::size($this->scansDir),
-                'copies' => self::size($this->copiesDir),
-                'images' => self::size($this->imagesDir),
+                'scans' => DiskUsage::of($this->scansDir),
+                'copies' => DiskUsage::of($this->copiesDir),
+                'images' => DiskUsage::of($this->imagesDir),
                 'database' => (int) $this->connection->fetchOne('SELECT pg_database_size(current_database())'),
                 'free' => false === $free ? null : (int) $free,
                 'total' => false === $total ? null : (int) $total,
@@ -159,21 +160,5 @@ final readonly class ServiceHealth
             $envelope->last(RedeliveryStamp::class)?->getRedeliveredAt(),
             mb_strlen($error) > self::ERROR_MAX_LENGTH ? mb_substr($error, 0, self::ERROR_MAX_LENGTH).'…' : $error,
         );
-    }
-
-    private static function size(string $directory): int
-    {
-        if (!is_dir($directory)) {
-            return 0;
-        }
-        $bytes = 0;
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
-        foreach ($files as $file) {
-            if ($file instanceof \SplFileInfo && $file->isFile()) {
-                $bytes += $file->getSize();
-            }
-        }
-
-        return $bytes;
     }
 }
