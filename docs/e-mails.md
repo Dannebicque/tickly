@@ -57,4 +57,4 @@ Aucune valeur n'est inventée : une variable vide retire sa ligne. `/dev/e-mails
 
 1. Construire le message avec `TicklyEmail::transactional($to, $objet, 'mon_email', $contexte)` (ou `information(…, $lienDesinscription)`), dans une méthode publique du service qui l'envoie, pour que la prévisualisation utilise le même code.
 2. Écrire `templates/email/mon_email.html.twig` (étend `email/base.html.twig`, blocs `preheader`, `heading`, `body`, `reason` ; macros `email/_macros.html.twig` : `button`, `notice`) et `mon_email.txt.twig` (étend `email/base.txt.twig`).
-3. L'ajouter à `App\Mail\MailPreviews` (catalogue et données d'exemple) et à `EMAILS` dans `tests/a11y/audit.mjs` : les tests de `tests/Controller/MailTest.php` le vérifient alors comme les autres.
+3. L'ajouter à `App\Mail\MailPreviews` (catalogue et données d'exemple) et à `EMAILS` dans `tests/a11y/pages.mjs` : les tests de `tests/Controller/MailTest.php` le vérifient alors comme les autres.
