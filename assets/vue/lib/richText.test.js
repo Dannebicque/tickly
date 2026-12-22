@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { latexText } from './latexFormat.js';
-import { emphasisSpans, richTokens, richToHtml } from './richText.js';
+import { emphasisSpans, isMarkedUp, richTokens, richToHtml } from './richText.js';
 
 test('le code est repéré en bloc et dans la phrase, sans être lu comme une formule', () => {
     const text = 'Que vaut `len("$a$")` ?\n```Python\nx = 1  # $\nprint(x)\n```\nFin $x^2$';
@@ -50,4 +50,9 @@ test('gras et italique, hors formules et sans couper 2*3*4', () => {
     assert.deepEqual(emphasisSpans('\\*pas\\* en italique'), [['*pas* en italique', '']]);
     assert.equal(richToHtml('Le **mot** <b>'), 'Le <strong>mot</strong> &lt;b&gt;');
     assert.equal(latexText('Un **mot** et *un autre*'), 'Un \\textbf{mot} et \\emph{un autre}');
+});
+
+test('isMarkedUp repère ce qui s\'imprime autrement qu\'il s\'écrit', () => {
+    ['$x^2$', '`code`', '**gras**', '*italique*'].forEach((text) => assert.equal(isMarkedUp(text), true, text));
+    ['', 'texte simple', '5 * 3 = 15'].forEach((text) => assert.equal(isMarkedUp(text), false, text));
 });

@@ -156,6 +156,23 @@ export function gradingSteps(points) {
     return steps;
 }
 
+/** Une liste collée → une réponse par ligne, sans puce, lettre ni numéro (« - », « a) », « 1. ») ni ligne vide. */
+export const pastedAnswers = (text) => String(text ?? '').split(/\r?\n/)
+    .map((row) => row.replace(/^\s*(?:[-•–*]|(?:[A-Za-z]|\d{1,2})[.)])\s+/, '').trim())
+    .filter(Boolean);
+
+/** Titre d'un élément dans la page : h2, ou h3 pour ce qui suit une section. */
+export const headingLevel = (items, i) => (items[i].k !== 'sec' && items[i].k !== 'ann' && items.slice(0, i).some((x) => x.k === 'sec') ? 'h3' : 'h2');
+
+/** Ce qui manque à un élément, en quelques mots pour la liste et la lecture ; vide si rien. */
+export function incompleteReason(x, { images = null, letters = {} } = {}) {
+    if (x.k === 'q' && !x.e?.trim()) return 'Énoncé vide';
+    if (x.k === 'q' && x.ty !== 'o' && !x.a.some((a) => a.ok)) return 'Bonne réponse à cocher';
+    if (imageProblems(itemTexts(x), images).length) return 'Image à corriger';
+    if (referenceProblems(itemTexts(x), letters).length) return "Renvoi d'annexe à corriger";
+    return '';
+}
+
 /** Problèmes bloquants à signaler (sans bloquer la saisie). */
 export function issues(items, { images = null } = {}) {
     const found = [];

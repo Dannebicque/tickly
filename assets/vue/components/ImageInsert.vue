@@ -1,6 +1,6 @@
 <template>
-    <details v-if="images.uploadUrl" class="panel image-insert" @toggle="onToggle">
-        <summary><b>Insérer une image</b></summary>
+    <div class="panel image-insert" role="group" :aria-labelledby="`image-title-${uid}`">
+        <p :id="`image-title-${uid}`"><b>Insérer une image</b></p>
         <p class="hint" style="margin: 4px 0 12px">PNG ou JPEG, 2 Mo au plus. Sur la copie, l'image tient dans la largeur de la page, 6,5 cm de haut au plus (2,5 cm dans une réponse).</p>
         <div class="field">
             <label :for="`image-file-${uid}`">Fichier</label>
@@ -20,21 +20,22 @@
         </div>
         <button class="btn btn--sm btn--primary" type="button" :disabled="sending" @click="insert">{{ sending ? 'Envoi…' : 'Insérer l\'image' }}</button>
         <p class="field-error" role="alert">{{ error }}</p>
-        <p class="sr-only" role="status">{{ status }}</p>
-    </details>
+    </div>
 </template>
 
 <script setup>
 /*
  * Envoi d'une image puis insertion de ![description](nom) dans un texte du sujet.
  * targets : [{ label, insert(markup) }], par exemple l'énoncé puis chaque réponse.
+ * L'évènement inserted donne le nom de l'endroit choisi : le parent referme ce panneau et l'annonce.
  */
-import { computed, inject, onBeforeUnmount, ref, useId } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { imageMarkup, uploadImage } from '../lib/images.js';
 
 const props = defineProps({
     targets: { type: Array, required: true },
 });
+const emit = defineEmits(['inserted']);
 
 const images = inject('images', { uploadUrl: '', csrfToken: '', names: [] });
 const uid = useId();
@@ -45,16 +46,13 @@ const alt = ref('');
 const target = ref(0);
 const sending = ref(false);
 const error = ref('');
-const status = ref('');
 const tried = ref(false);
 const missingAlt = computed(() => tried.value && !alt.value.trim());
 
 const revoke = () => previewUrl.value && URL.revokeObjectURL(previewUrl.value);
 onBeforeUnmount(revoke);
 
-const onToggle = () => {
-    error.value = '';
-};
+onMounted(() => fileInput.value?.focus());
 
 const onFile = (event) => {
     revoke();
@@ -65,7 +63,6 @@ const onFile = (event) => {
 
 const insert = async () => {
     tried.value = true;
-    status.value = '';
     if (!file.value) {
         error.value = 'Choisissez d\'abord un fichier PNG ou JPEG.';
         fileInput.value?.focus();
@@ -83,13 +80,13 @@ const insert = async () => {
         if (!images.names.includes(name)) images.names.push(name);
         const destination = props.targets[target.value] ?? props.targets[0];
         destination.insert(imageMarkup(alt.value, name));
-        status.value = `Image insérée : ${destination.label.toLowerCase()}.`;
         revoke();
         file.value = null;
         previewUrl.value = '';
         alt.value = '';
         tried.value = false;
         if (fileInput.value) fileInput.value.value = '';
+        emit('inserted', destination.label);
     } catch (e) {
         error.value = e.message;
     } finally {

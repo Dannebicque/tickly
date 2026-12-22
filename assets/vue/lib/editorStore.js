@@ -2,19 +2,20 @@
  * État de l'éditeur de questions : le sujet, l'élément sélectionné, les actions.
  * Partagé entre les composants de l'îlot par provide / inject.
  */
-import { reactive } from 'vue';
+import { reactive, toRaw } from 'vue';
 import { LETTERS, appendixKey, freeAppendixKey, inGroup, newQuestion, normalize } from './subject.js';
 
 export const EDITOR_KEY = Symbol('tickly-editor');
 
 /**
  * @param {Array} initialItems le sujet à éditer
- * @param {{ onChange?: (items: Array) => void }} options onChange reçoit le sujet après chaque modification
+ * @param {{ onChange?: (items: Array) => void, selected?: number }} options onChange reçoit le sujet après chaque
+ *        modification ; selected : élément ouvert au départ (-1 : aucun)
  */
-export function createEditorStore(initialItems, { onChange = () => {} } = {}) {
+export function createEditorStore(initialItems, { onChange = () => {}, selected = -1 } = {}) {
     const state = reactive({
         items: normalize(JSON.parse(JSON.stringify(initialItems))),
-        selected: initialItems.length > 1 ? 1 : 0,
+        selected,
         announcement: '',
     });
 
@@ -56,7 +57,7 @@ export function createEditorStore(initialItems, { onChange = () => {} } = {}) {
         },
         replaceAll(items) {
             state.items.splice(0, state.items.length, ...items);
-            state.selected = Math.min(state.selected, Math.max(0, items.length - 1));
+            state.selected = -1;
             touch();
         },
         addQuestion() {
@@ -121,12 +122,24 @@ export function createEditorStore(initialItems, { onChange = () => {} } = {}) {
             touch();
             announce('Élément dupliqué');
         },
+        /* Supprime l'élément ouvert ; renvoie de quoi annuler, sans toucher aux modifications faites depuis */
         remove() {
-            const removed = current();
-            state.items.splice(state.selected, 1);
-            state.selected = Math.max(0, Math.min(state.selected, state.items.length - 1));
+            const at = state.selected;
+            const [removed] = state.items.splice(at, 1);
+            // Les questions d'un texte commun supprimé restent, détachées : les rattacher si on annule
+            const attached = [];
+            if (removed.k === 'grp') {
+                for (let i = at; state.items[i]?.k === 'q' && state.items[i].g; i++) attached.push(state.items[i]);
+            }
+            state.selected = -1;
             touch();
-            announce({ sec: 'Section supprimée', grp: 'Texte commun supprimé ; ses questions restent', ann: 'Annexe supprimée' }[removed.k] ?? 'Question supprimée');
+            return () => {
+                const index = Math.min(at, state.items.length);
+                state.items.splice(index, 0, removed);
+                attached.forEach((q) => (q.g = true));
+                touch();
+                return index;
+            };
         },
         setType(type) {
             const q = current();
@@ -148,10 +161,31 @@ export function createEditorStore(initialItems, { onChange = () => {} } = {}) {
             else q.a.forEach((a, k) => (a.ok = k === j));
             touch();
         },
-        addAnswer() {
-            if (current().a.length >= LETTERS.length) return;
-            current().a.push({ t: '', ok: false });
+        /* Nouvelle réponse vide après la réponse j ; faux si la question en a déjà 26 */
+        addAnswer(j) {
+            if (current().a.length >= LETTERS.length) return false;
+            current().a.splice(j + 1, 0, { t: '', ok: false });
             touch();
+            return true;
+        },
+        /* Liste collée dans la réponse j : une réponse par ligne, 26 au plus. Renvoie { count, undo } */
+        pasteAnswers(j, rows) {
+            const answers = current().a;
+            const target = answers[j];
+            const before = target.t;
+            const kept = rows.slice(0, LETTERS.length - answers.length + 1);
+            target.t += kept[0];
+            answers.splice(j + 1, 0, ...kept.slice(1).map((t) => ({ t, ok: false })));
+            const added = answers.slice(j + 1, j + kept.length).map(toRaw);
+            touch();
+            return {
+                count: kept.length,
+                undo() {
+                    target.t = before;
+                    for (let k = answers.length - 1; k >= 0; k--) if (added.includes(toRaw(answers[k]))) answers.splice(k, 1);
+                    touch();
+                },
+            };
         },
         moveAnswer(j, delta) {
             const a = current().a;
@@ -160,9 +194,15 @@ export function createEditorStore(initialItems, { onChange = () => {} } = {}) {
             announce(`Réponse déplacée en ${LETTERS[j + delta]}`);
         },
         removeAnswer(j) {
-            current().a.splice(j, 1);
+            const q = current();
+            const [removed] = q.a.splice(j, 1);
             touch();
-            announce('Réponse supprimée');
+            return () => {
+                // Une autre bonne réponse a pu être choisie entre-temps
+                if (q.ty === 'u' && q.a.some((a) => a.ok)) removed.ok = false;
+                q.a.splice(Math.min(j, q.a.length), 0, removed);
+                touch();
+            };
         },
     };
 }

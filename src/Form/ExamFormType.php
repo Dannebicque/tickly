@@ -26,9 +26,9 @@ use Symfony\Component\Validator\Constraints as Assert;
  */
 final class ExamFormType extends AbstractType
 {
-    /** Onglets de l'éditeur de questions. */
+    /** Façons d'écrire le sujet dans l'éditeur de questions. */
     public const EDITOR_MODES = [
-        'form' => ['Formulaire guidé', 'Une question à la fois, avec l\'aperçu de la copie.'],
+        'form' => ['Formulaire guidé', 'Le sujet se lit de haut en bas, chaque question se modifie sur place.'],
         'text' => ['Texte', 'Rapide à taper ou à coller : # question, puis + bonne réponse, - mauvaise.'],
         'latex' => ['LaTeX', 'Le sujet au format d\'Auto Multiple Choice, en lecture seule pour l\'instant. Pour reprendre un fichier .tex, choisissez-le ci-dessous.'],
     ];

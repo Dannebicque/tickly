@@ -57,6 +57,8 @@ const PAGES = [
     '/epreuves/derivation/identification?filtre=a-regler',
     '/epreuves/derivation/identification/copies/44',
     '/epreuves/thermo/identification',
+    '/epreuves/derivation/questions?ouverte=1',
+    '/epreuves/derivation/questions?texte=1',
     // Administration : le compte de démonstration est super-admin (make db)
     '/admin',
     '/admin/sante',
@@ -75,6 +77,7 @@ let failures = 0;
 /**
  * Ouvre la page. « ?erreurs=1 » envoie le formulaire vide pour auditer l'affichage des erreurs ;
  * « ?modifier=1 » ouvre la modification de la première liste (« modifier=erreurs » l'envoie avec un nom vide) ;
+ * « ?ouverte=1 » ouvre une question, ses réglages, l'aperçu de la copie et un menu ; « ?texte=1 » passe le sujet en texte ;
  * « ?mdp=1 » envoie vide le formulaire du mot de passe (compte) ; « ?apercu=1 » colle une liste d'élèves et affiche son aperçu ; « ?premiere=1 » ouvre le premier lien du tableau ;
  * « ?offrir=1 » ouvre le formulaire d'accès complet du premier inscrit (« offrir=erreurs » l'envoie vide) ;
  * « ?supprimer=1 » ouvre la suppression du compte collègue (« supprimer=erreurs » l'envoie vide : rien n'est supprimé) ;
@@ -136,6 +139,14 @@ async function open(page, path) {
             await page.getByRole('button', { name: 'Supprimer définitivement ce compte' }).click();
             await page.waitForLoadState('networkidle');
         }
+    } else if (query === 'ouverte=1') {
+        await page.getByRole('button', { name: 'Modifier la question 1' }).click();
+        await page.locator('.block-form .settings > summary').click();
+        await page.getByRole('button', { name: 'Aperçu de la copie' }).click();
+        await page.getByRole('button', { name: 'Actions : question 1' }).click();
+    } else if (query === 'texte=1') {
+        await page.getByRole('button', { name: /^Autres actions/ }).click();
+        await page.getByRole('menuitem', { name: 'Modifier tout le sujet en texte' }).click();
     } else if (query === 'premiere=1') {
         await page.locator('main tbody a').first().click();
         await page.waitForLoadState('networkidle');
