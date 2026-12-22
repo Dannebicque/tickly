@@ -106,6 +106,38 @@
         </div>
     </section>
 
+    <section class="stack" aria-labelledby="ds-subject" style="margin-top: 32px">
+        <h2 id="ds-subject">Sujet : liste et lecture</h2>
+        <p>Éditeur de questions. Le sujet se lit (<code>SubjectBlock.vue</code>) et l'élément choisi s'ouvre sur place (<code>SubjectBlockForm.vue</code>), seule carte bordée de l'écran. La liste (<code>SubjectList.vue</code>) tient en une ligne par élément.</p>
+        <div class="grid-2">
+            <ol class="subject-list" aria-label="Exemple de liste du sujet">
+                <li class="subject-list--sec"><button type="button"><span class="subject-list__text">Partie A</span></button></li>
+                <li class="subject-list--q"><button type="button" aria-current="true"><span class="subject-list__num"><span class="sr-only">Question </span>1</span><span class="subject-list__text">Quelle est la capitale de l'Australie ?</span></button></li>
+                <li class="subject-list--q"><button type="button"><span class="subject-list__num"><span class="sr-only">Question </span>2</span><span class="subject-list__text">Expliquez votre choix.</span></button></li>
+            </ol>
+            <article class="block-read block-read--q" aria-labelledby="ds-block">
+                <div class="block-read__head">
+                    <h3 id="ds-block">Question 1</h3>
+                    <span class="block-read__meta">une réponse, 1 pt</span>
+                    <button type="button" class="btn btn--sm btn--ghost block-read__edit">Modifier<span class="sr-only"> la question 1</span></button>
+                </div>
+                <div class="block-read__statement serif">Quelle est la capitale de l'Australie ?</div>
+                <ol class="block-read__answers serif" style="--cols: 2">
+                    <li class="is-ok"><span class="block-read__letter" aria-hidden="true">A</span> Canberra <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="3.4"/></svg><span class="sr-only">(bonne réponse)</span></li>
+                    <li><span class="block-read__letter" aria-hidden="true">B</span> Sydney</li>
+                </ol>
+            </article>
+        </div>
+        <fieldset class="segmented">
+            <legend>Choix côte à côte, empilés quand la place manque</legend>
+            <div class="segmented__choices">
+                <label><input type="radio" name="ds-segmented" checked><span>Une bonne réponse</span></label>
+                <label><input type="radio" name="ds-segmented"><span>Plusieurs bonnes réponses</span></label>
+                <label><input type="radio" name="ds-segmented"><span>Réponse rédigée</span></label>
+            </div>
+        </fieldset>
+    </section>
+
     <section class="stack" aria-labelledby="ds-stepper" style="margin-top: 32px">
         <h2 id="ds-stepper">Ligne d'étapes</h2>
         <p class="note">Les sept étapes restent toujours ouvertes ; l'état est donné en texte aux lecteurs d'écran.</p>

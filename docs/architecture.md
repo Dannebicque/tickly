@@ -71,6 +71,10 @@ Connexion par adresse e-mail et mot de passe (`form_login`, 12 caractères minim
 
 **Dupliquer une épreuve** (`App\Exam\ExamDuplicator`, bouton dans « Modifier ») : sujet, mise en page, barème et liste d'élèves repris ; titre suivi de « (copie) », nouvelle adresse, nouvelle graine. Ni copies générées, ni scans, ni identification, ni notes : la nouvelle épreuve reprend à l'impression.
 
+## Éditeur de questions
+
+Le sujet se lit de haut en bas (`SubjectBlock.vue`) et un seul élément s'ouvre à la fois, sur place (`SubjectBlockForm.vue`). La liste des questions et l'aperçu de la copie se masquent : la liste est affichée d'office et ce choix est retenu sur l'appareil (`localStorage`), l'aperçu est masqué d'office. Sans la place à côté du sujet, ils s'ouvrent en panneau. Les seuils de largeur sont dans `QuestionEditor.vue`, pas dans le CSS. L'état et les actions sont dans `assets/vue/lib/editorStore.js` ; supprimer renvoie l'opération inverse, et non une copie de l'ancien sujet : « Annuler » ne perd donc pas ce qui a été saisi entre-temps.
+
 ## Enregistrement du sujet
 
 L'éditeur (îlot Vue) envoie le sujet entier en JSON (`PUT /epreuves/{slug}/sujet`, jeton CSRF dans l'en-tête `X-CSRF-Token`) une seconde après la dernière modification (`assets/vue/lib/autosave.js`). `App\Exam\SubjectMapper` valide la structure et remplace le sujet en base ; un refus renvoie un message lisible, affiché dans l'éditeur avec un bouton Réessayer. Après la génération des copies, un enregistrement les rend obsolètes (voir plus bas). À revoir avec la lecture des scans : un sujet déjà passé par les élèves ne devra plus être remplacé en entier.
