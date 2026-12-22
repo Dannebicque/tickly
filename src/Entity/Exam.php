@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Exam\ExamStep;
+use App\Exam\QuestionCounting;
 use App\Repository\ExamRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -79,6 +80,15 @@ class Exam
      */
     #[ORM\Column(type: Types::JSON, options: ['default' => '{}'])]
     private array $identification = [];
+
+    /**
+     * Questions retirées des notes ou données à tous, par position dans le sujet (à partir de 0).
+     * Hors du sujet : l'éditeur et les formats texte n'ont pas à les connaître.
+     *
+     * @var array<int|string, string>
+     */
+    #[ORM\Column(type: Types::JSON, options: ['default' => '{}'])]
+    private array $questionCountings = [];
 
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
@@ -355,6 +365,28 @@ class Exam
     public function setAbsence(int $studentId, string $reason): static
     {
         $this->identification['absences'][$studentId] = $reason;
+
+        return $this;
+    }
+
+    /** @return array<int, QuestionCounting> questions qui ne comptent pas normalement, par position dans le sujet */
+    public function getQuestionCountings(): array
+    {
+        $countings = [];
+        foreach ($this->questionCountings as $index => $value) {
+            $countings[(int) $index] = QuestionCounting::from($value);
+        }
+
+        return $countings;
+    }
+
+    /** @param array<int, QuestionCounting> $countings */
+    public function setQuestionCountings(array $countings): static
+    {
+        $this->questionCountings = array_map(
+            static fn (QuestionCounting $c): string => $c->value,
+            array_filter($countings, static fn (QuestionCounting $c): bool => QuestionCounting::Counted !== $c),
+        );
 
         return $this;
     }

@@ -77,7 +77,6 @@ final readonly class CopyAnnotator
     {
         $format = new FormatExtension();
         $key = CopyBuilder::answerKey($exam, (int) $row->copy);
-        $scoring = new ExamScoring($exam);
 
         // Une seule fois chaque page de la copie (un scan en double est ignoré), dans l'ordre
         $byNumber = [];
@@ -126,10 +125,10 @@ final readonly class CopyAnnotator
                 // Points de la question, dans la marge, à hauteur de sa première case
                 if (!isset($labelled[$number])) {
                     $labelled[$number] = true;
-                    $question = $key[$number]['question'];
-                    $score = $row->scores[$key[$number]['index'] - 1] ?? null;
+                    $index = $key[$number]['index'] - 1;
+                    $score = $row->scores[$index] ?? null;
                     if (null !== $score) {
-                        $texts[] = ['x' => 180.0, 'y' => $where['y'] + 3.5, 'text' => \sprintf('%s / %s', $format->frNumber($score->points), $format->frNumber($scoring->max($question))), 'size' => 10.0];
+                        $texts[] = ['x' => 180.0, 'y' => $where['y'] + 3.5, 'text' => $sheet->isExcluded($index) ? 'non comptée' : \sprintf('%s / %s', $format->frNumber($score->points), $format->frNumber($sheet->maxByQuestion[$index])), 'size' => 10.0];
                     }
                 }
             }

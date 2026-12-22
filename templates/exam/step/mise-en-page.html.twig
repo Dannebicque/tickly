@@ -39,31 +39,7 @@
                     <legend>Barème</legend>
                     <label class="option">{{ form_widget(form.showPoints) }}<span><b>{{ form.showPoints.vars.label }}</b></span></label>
                 </fieldset>
-                {{ form_row(form.multipleRule) }}
-                {{ form_row(form.singleWrongPenalty) }}
-                <details class="panel scoring-amc"{{ exam.scoring.singleStrategy or exam.scoring.multipleStrategy or form.singleStrategy.vars.errors|length or form.multipleStrategy.vars.errors|length ? ' open' }}>
-                    <summary><b>Barème détaillé</b></summary>
-                    <p class="hint" style="margin: 4px 0 12px">Des réglages <code>clé=valeur</code> séparés par des virgules : <code>juste</code>, <code>faux</code>, <code>vide</code>, <code>incoherent</code>, <code>toutourien</code>, <code>retrait</code>, <code>formule</code>, <code>plancher</code>, <code>plafond</code>… Une section ou une question peut avoir le sien, dans l'éditeur. <a href="{{ path('app_help') }}#bareme-detaille">Tous les réglages</a></p>
-                    {{ form_row(form.singleStrategy) }}
-                    {{ form_row(form.multipleStrategy) }}
-                </details>
-                {{ form_row(form.finalGrade) }}
-                <details class="panel scoring-amc"{{ exam.scoring.finalGrade.value == 'amc' ? ' open' }}>
-                    <summary><b>Note finale détaillée</b></summary>
-                    <p class="hint" style="margin: 4px 0 12px">Utilisée quand la note finale est « Réglée en détail ».</p>
-                    <div class="row" style="gap: 16px; align-items: flex-start">
-                        {{ form_row(form.markMax) }}
-                        {{ form_row(form.markStep) }}
-                        {{ form_row(form.markRounding) }}
-                    </div>
-                    <label class="option">{{ form_widget(form.markCeiling) }}<span><b>{{ form.markCeiling.vars.label }}</b><span class="option__desc">note_max_plafond : utile avec un total qui donne la note maximale (SUF) ou des points en plus.</span></span></label>
-                    <div class="row" style="gap: 16px; align-items: flex-start">
-                        {{ form_row(form.markFloor) }}
-                        {{ form_row(form.markNull) }}
-                    </div>
-                    {{ form_row(form.markSufficient) }}
-                    {{ form_row(form.markAllowEmpty) }}
-                </details>
+                {{ include('exam/_scoring_fields.html.twig', {form: form, scoring: exam.scoring}, with_context: false) }}
             </div>
             <section class="card" style="margin-top: 16px" aria-labelledby="scoring-preview-title">
                 <h2 id="scoring-preview-title" style="font-size: var(--text-base)">Aperçu du barème</h2>
@@ -80,6 +56,7 @@
                         <span><b>{{ regrade.vars.label }}</b><span class="option__desc">Des scans sont déposés : un changement de barème ou de note finale modifie les notes déjà calculées.</span></span>
                     </label>
                     {{ form_errors(regrade) }}
+                    <p class="hint">Pour voir l'effet sur les notes avant d'enregistrer, passez par <a href="{{ path('app_exam_grading', {slug: exam.slug}) }}">Ajuster le barème</a>.</p>
                 </div>
             {% endif %}
             <div class="row" style="margin-top: 16px">

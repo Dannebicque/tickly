@@ -15,8 +15,8 @@ final class GradesCsv
         $number = static fn (float $value): string => str_replace('.', ',', (string) round($value, 2));
         $lines = [];
         $header = ['Nom', 'Prénom', 'Numéro', 'Copie'];
-        foreach ($sheet->questions as $i => $question) {
-            $header[] = \sprintf('Q%d (/%s)', $i + 1, $number($question->getPoints()));
+        foreach ($sheet->maxByQuestion as $i => $max) {
+            $header[] = $sheet->isExcluded($i) ? \sprintf('Q%d (non comptée)', $i + 1) : \sprintf('Q%d (/%s)', $i + 1, $number($max));
         }
         $header[] = 'Total (/'.$number($sheet->maxPoints).')';
         $header[] = 'Note (/'.$number($sheet->scale).')';
@@ -28,8 +28,8 @@ final class GradesCsv
                 $label = $row->absenceLabel($identificationDone);
                 $line = [...$line, ...array_fill(0, \count($sheet->questions), ''), '', $label];
             } else {
-                foreach ($row->scores as $score) {
-                    $line[] = $number($score->points);
+                foreach ($row->scores as $i => $score) {
+                    $line[] = $sheet->isExcluded($i) ? '' : $number($score->points);
                 }
                 $line[] = $number($row->total);
                 $line[] = $number((float) $row->grade);

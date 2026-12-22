@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Grading;
 
 use App\Entity\Exam;
+use App\Entity\Question;
 use App\Entity\ScanPage;
 use App\Exam\FinalGrade;
+use App\Exam\QuestionCounting;
 use App\Identification\ExamIdentifier;
 use App\Identification\IdentityMode;
 use App\Print\CopyBuilder;
@@ -40,10 +42,16 @@ final readonly class ExamGrades
 
         $questions = $exam->getQuestions();
         $examScoring = new ExamScoring($exam);
-        $maxPoints = $examScoring->total();
         $rule = FinalMarks::of($exam->getScoring());
         $detailed = FinalGrade::Detailed === $exam->getScoring()->finalGrade;
-        $maxByQuestion = array_map($examScoring->max(...), $questions);
+        // Une question retirée des notes ne compte ni dans les points, ni dans le total
+        $countings = array_intersect_key($exam->getQuestionCountings(), $questions);
+        $maxByQuestion = array_map(
+            static fn (Question $q, int $i): float => QuestionCounting::Excluded === ($countings[$i] ?? null) ? 0.0 : $examScoring->max($q),
+            $questions,
+            array_keys($questions),
+        );
+        $maxPoints = (float) array_sum($maxByQuestion);
         $absences = $exam->getAbsences();
 
         $rows = [];
@@ -54,6 +62,11 @@ final readonly class ExamGrades
                 continue;
             }
             $scores = $this->scores($exam, $examScoring, $copy, $pagesByCopy[$copy] ?? []);
+            foreach ($countings as $i => $counting) {
+                $scores[$i] = QuestionCounting::Granted === $counting
+                    ? new QuestionScore($maxByQuestion[$i], QuestionScore::GRANTED)
+                    : new QuestionScore(0.0, QuestionScore::EXCLUDED);
+            }
             [$total, $max] = self::total($scores, $maxByQuestion, $rule->allowEmpty);
             // Règles simples : total ramené à 0 comme avant ; réglage détaillé : plancher de la note seulement
             $total = $detailed ? $total : max(0.0, $total);
@@ -63,6 +76,8 @@ final readonly class ExamGrades
         return new GradeSheet(
             $questions,
             $rows,
+            $maxByQuestion,
+            array_keys(array_filter($countings, static fn (QuestionCounting $c): bool => QuestionCounting::Excluded === $c)),
             $maxPoints,
             $rule->scale($maxPoints),
             $identification->count(IdentityMode::Conflict, IdentityMode::Unknown, IdentityMode::Missing, IdentityMode::Ignored),
