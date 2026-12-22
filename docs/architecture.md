@@ -145,6 +145,8 @@ Barème détaillé (réglages par épreuve, section, question et réponse, note 
 3. `Grader` applique le barème (`App\Grading\Rules`, niveaux réunis par `ScoringStrategies`), comme les règles imprimées sur la copie : réponse unique (pénalité réglable pour une case fausse, 0 sans réponse ou avec plusieurs cases), plusieurs réponses (tout ou rien, prorata des cases justes, ou un point retiré par case fausse, plancher à 0 ; aucune case cochée vaut 0 sauf s'il n'y avait pas de bonne réponse), question rédigée (note cochée par l'enseignant, la plus haute si plusieurs). Les réponses contradictoires et les questions rédigées sans note sont signalées « à revoir ».
 4. Note finale (`FinalMarks` → `Rules\FinalMark`) : sur 20 au quart ou au demi-point, total brut, ou réglée en détail (`FinalGrade`).
 
+**Copies incomplètes** : une page à cases jamais reçue ou illisible fait compter ses questions comme non répondues. `ExamGrades` compare les pages lues à la mise en page des copies (`CopyLayout::answerPages`) ; l'écran Notes prévient et le CSV le dit dans sa colonne « Remarque ».
+
 Export CSV (`GradesCsv`) : point-virgule, virgule décimale, UTF-8 avec BOM, une cellule qui commencerait par `=`, `+`, `-` ou `@` est neutralisée. Un élève sans copie apparaît « Sans copie » tant que l'identification n'est pas validée, puis « Absent » ou le motif choisi.
 
 **Copies annotées** (`CopyAnnotator`) : pour une copie ou pour toutes, PHP prépare les marques à partir des cases lues et du corrigé de la copie (case juste cochée : coche ; case fausse cochée : croix ; bonne réponse oubliée : cercle ; note cochée d'une question rédigée : cercle), les points de chaque question dans la marge et la note en bas de la première page. Le lecteur (`/annotate`, `tickly_scanner.annotate`) les dessine en rouge sur les pages redressées avec pymupdf et rend un PDF, envoyé puis supprimé. Indisponible une fois les scans effacés (conservation). L'export CSV des notes, une fois vérification et identification terminées, fait passer l'épreuve à « Terminée ».
@@ -169,7 +171,7 @@ Règles :
 2. Les écrans du cœur restent complets sans le bundle (en auto-hébergement, pas de quota ni de paiement).
 3. Le CLA permet d'utiliser les contributions dans les deux.
 
-Les maquettes affichent déjà le quota (barre du haut, écran Compte) : ces éléments deviendront des points d'extension.
+Le cœur n'affiche ni quota ni abonnement (barre du haut, écran Compte) : le bundle ajoutera les siens par un point d'extension.
 
 ## Questions ouvertes
 

@@ -32,6 +32,12 @@ final readonly class GradeSheet
         return array_values(array_filter($this->rows, static fn (StudentGrade $r): bool => !$r->isAbsent()));
     }
 
+    /** @return list<StudentGrade> élèves notés sur une copie dont une page à cases n'est pas lue */
+    public function incomplete(): array
+    {
+        return array_values(array_filter($this->rows, static fn (StudentGrade $r): bool => [] !== $r->missingPages));
+    }
+
     /** @return array{mean: float, median: float, min: float, max: float, count: int, histogram: list<int>, success: list<float>} */
     public function stats(): array
     {

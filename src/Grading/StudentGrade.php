@@ -13,7 +13,8 @@ use App\Identification\AbsenceReason;
 final readonly class StudentGrade
 {
     /**
-     * @param list<QuestionScore> $scores par question, dans l'ordre du sujet ; vide si absent
+     * @param list<QuestionScore> $scores       par question, dans l'ordre du sujet ; vide si absent
+     * @param list<int>           $missingPages pages à cases de la copie jamais reçues ou illisibles : leurs questions comptent comme non répondues
      */
     public function __construct(
         public Student $student,
@@ -22,6 +23,7 @@ final readonly class StudentGrade
         public array $scores,
         public float $total,
         public ?float $grade,
+        public array $missingPages = [],
     ) {
     }
 
@@ -39,6 +41,16 @@ final readonly class StudentGrade
     public function isAbsent(): bool
     {
         return null === $this->copy;
+    }
+
+    /** « Copie incomplète : page 3 manquante ou illisible », ou null si toutes les pages à cases sont lues. */
+    public function incompleteLabel(): ?string
+    {
+        return match (\count($this->missingPages)) {
+            0 => null,
+            1 => \sprintf('Copie incomplète : page %d manquante ou illisible', $this->missingPages[0]),
+            default => \sprintf('Copie incomplète : pages %s et %d manquantes ou illisibles', implode(', ', \array_slice($this->missingPages, 0, -1)), $this->missingPages[array_key_last($this->missingPages)]),
+        };
     }
 
     /** Questions à regarder : réponses contradictoires ou question rédigée sans note. */
