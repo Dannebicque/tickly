@@ -47,6 +47,9 @@ const PAGES = [
     '/compte/supprimer?erreurs=1',
     '/design-system',
     ...STEPS.map((step) => `/epreuves/derivation/${step}`),
+    '/epreuves/derivation/notes/bareme',
+    '/epreuves/derivation/notes/bareme?essai=1',
+    '/epreuves/derivation/notes/bareme?essai=erreurs',
     '/epreuves/thermo/verification',
     '/epreuves/thermo/impression',
     '/epreuves/derivation/impression?erreurs=1',
@@ -75,6 +78,7 @@ let failures = 0;
  * « ?mdp=1 » envoie vide le formulaire du mot de passe (compte) ; « ?apercu=1 » colle une liste d'élèves et affiche son aperçu ; « ?premiere=1 » ouvre le premier lien du tableau ;
  * « ?offrir=1 » ouvre le formulaire d'accès complet du premier inscrit (« offrir=erreurs » l'envoie vide) ;
  * « ?supprimer=1 » ouvre la suppression du compte collègue (« supprimer=erreurs » l'envoie vide : rien n'est supprimé) ;
+ * « ?essai=1 » essaie un autre barème sans l'enregistrer (« essai=erreurs » enregistre des points illisibles : refusé) ;
  * « ?verifier=1 » colle un sujet AMC-TXT avec une remarque et affiche sa vérification avant import.
  */
 async function open(page, path) {
@@ -94,6 +98,17 @@ async function open(page, path) {
     } else if (query === 'verifier=1') {
         await page.getByLabel('Ou collez le texte').fill('*( Partie 1\n* La **capitale** de la France ?\n+ Paris\n- Lyon\n- Lyon\n*)\n*<lines=3> Expliquez.\n');
         await page.getByRole('button', { name: 'Vérifier' }).click();
+        await page.waitForLoadState('networkidle');
+    } else if (query?.startsWith('essai=')) {
+        await page.locator('.grading-question summary').first().click();
+        if (query === 'essai=1') {
+            await page.getByLabel('Dans les notes').first().selectOption('excluded');
+            await page.locator('.grading-changes').waitFor();
+        } else {
+            await page.locator('#grading_form_questions_0_points').fill('beaucoup');
+            await page.getByRole('button', { name: 'Enregistrer et recalculer les notes' }).first().click();
+            await page.locator('.form-summary').waitFor();
+        }
         await page.waitForLoadState('networkidle');
     } else if (query?.startsWith('modifier=')) {
         await page.locator('main tbody a').first().click();

@@ -1,0 +1,85 @@
+{#
+  Notes avec le barème enregistré et avec l'essai (cadre Turbo de l'écran « Ajuster le barème »).
+  Variables : exam, comparison (App\Grading\GradingComparison), trying, problems, errors.
+  data-summary : phrase annoncée aux lecteurs d'écran quand le cadre se recharge.
+#}
+{% set before = comparison.before.stats %}
+{% set after = comparison.after.stats %}
+{% set changes = comparison.changes %}
+{% set up = changes|filter(c => c.difference > 0)|length %}
+{% set down = changes|length - up %}
+{% set scale_before = '/ ' ~ comparison.before.scale|fr_number %}
+{% set scale_after = '/ ' ~ comparison.after.scale|fr_number %}
+{% if errors is not empty %}
+    {% set summary = 'Essai refusé : ' ~ errors|map(e => e.message)|join(' ') %}
+{% elseif changes is empty %}
+    {% set summary = 'Aucune note ne change.' %}
+{% else %}
+    {% set summary = (changes|length > 1 ? changes|length ~ ' notes changent' : '1 note change') ~ ' : ' ~ up ~ ' en hausse, ' ~ down ~ ' en baisse. Moyenne ' ~ after.mean|fr_number ~ ' au lieu de ' ~ before.mean|fr_number ~ '.' %}
+{% endif %}
+<turbo-frame id="grading-comparison" data-grading-trial-target="frame">
+    <section class="card" aria-labelledby="comparison-title" data-summary="{{ summary }}">
+        <h2 id="comparison-title" style="font-size: var(--text-lg)">Effet sur les notes</h2>
+        {% if errors is not empty %}
+            <twig:Alert type="error" style="margin: 12px 0"><p><b>Essai refusé.</b></p><ul style="margin: 4px 0 0; padding-left: 20px">{% for error in errors %}<li>{{ error.message }}</li>{% endfor %}</ul></twig:Alert>
+        {% endif %}
+        {% if trying %}
+            <p style="margin: 8px 0"><twig:Badge type="accent">Essai non enregistré</twig:Badge></p>
+        {% endif %}
+        <p style="margin: 8px 0 12px">
+            {% if not trying %}Changez un réglage : les notes se recalculent ici, sans rien enregistrer.
+            {% elseif changes is empty %}Avec ce barème, aucune note ne change.
+            {% else %}<b>{{ changes|length > 1 ? changes|length ~ ' notes changent' : '1 note change' }}</b> sur {{ after.count }} : {{ up }} en hausse, {{ down }} en baisse.{% endif %}
+        </p>
+        {% if comparison.scaleChanges %}
+            <p class="hint" style="margin-bottom: 12px">La note maximale change : comparez les écarts avec prudence.</p>
+        {% endif %}
+
+        <table>
+            <caption class="sr-only">Statistiques avec le barème enregistré et avec l'essai</caption>
+            <thead><tr><td></td><th scope="col" class="num">Enregistré {{ scale_before }}</th><th scope="col" class="num">Essai {{ scale_after }}</th></tr></thead>
+            <tbody>
+                {% for key, label in {mean: 'Moyenne', median: 'Médiane', min: 'Note la plus basse', max: 'Note la plus haute', passed: 'Élèves à la moitié ou plus'} %}
+                    <tr><th scope="row">{{ label }}</th><td class="num">{{ before[key]|fr_number }}</td><td class="num">{% if before[key] != after[key] %}<b>{{ after[key]|fr_number }}</b>{% else %}{{ after[key]|fr_number }}{% endif %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% if problems is not empty %}
+            <twig:Alert style="margin: 16px 0 0">
+                <p><b>À regarder dans ce barème</b></p>
+                <ul style="margin: 4px 0 0; padding-left: 20px">{% for problem in problems|slice(0, 8) %}<li>{{ problem }}</li>{% endfor %}{% if problems|length > 8 %}<li>et {{ problems|length - 8 }} autre{{ problems|length > 9 ? 's' }}</li>{% endif %}</ul>
+            </twig:Alert>
+        {% endif %}
+
+        {% if changes is not empty %}
+            <h3 id="changes-title" style="margin: 20px 0 8px">Notes qui changent</h3>
+            <div class="grading-changes" role="region" aria-labelledby="changes-title" tabindex="0">
+                <table>
+                    <thead><tr><th scope="col">Élève</th><th scope="col" class="num">Enregistrée</th><th scope="col" class="num">Essai</th><th scope="col" class="num">Écart</th></tr></thead>
+                    <tbody>
+                        {% for change in changes %}
+                            <tr>
+                                <th scope="row">{{ change.before.student.lastName }} {{ change.before.student.firstName }}</th>
+                                <td class="num">{{ change.before.grade|fr_number }}</td>
+                                <td class="num"><b>{{ change.after.grade|fr_number }}</b></td>
+                                <td class="num">{{ change.difference > 0 ? '+' : '−' }}{{ change.difference|abs|fr_number }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+
+        {% if trying %}
+            <div class="row" style="margin-top: 16px">
+                {# Même bouton qu'en bas du formulaire, à portée de main quand le sujet est long #}
+                <button class="btn btn--primary" type="submit" form="grading-form" name="grading_form[save]" data-turbo-frame="_top">Enregistrer et recalculer les notes</button>
+                <form method="post" action="{{ path('app_exam_grading_reset', {slug: exam.slug}) }}" data-turbo-frame="_top">
+                    <input type="hidden" name="_token" value="{{ csrf_token('grading-' ~ exam.id) }}">
+                    <button class="btn" type="submit">Abandonner l'essai</button>
+                </form>
+            </div>
+        {% endif %}
+    </section>
+</turbo-frame>

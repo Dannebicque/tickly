@@ -17,6 +17,7 @@
         <twig:PageHead title="Notes" lead="{{ stats.count }} copie{{ stats.count > 1 ? 's' }} notée{{ stats.count > 1 ? 's' }} sur {{ sheet.rows|length }} élèves. Moyenne {{ stats.mean|fr_number }} {{ scaleLabel }}.">
             <div class="row">
                 <a class="btn btn--primary" href="{{ path('app_exam_notes_csv', {slug: exam.slug}) }}" download>Exporter en tableur (CSV)</a>
+                <a class="btn" href="{{ path('app_exam_grading', {slug: exam.slug}) }}">Ajuster le barème</a>
             </div>
         </twig:PageHead>
 
@@ -29,6 +30,11 @@
         {% set issues = sheet.present|reduce((n, r) => n + r.issueCount, 0) %}
         {% if issues > 0 %}
             <twig:Alert style="margin-bottom: 12px"><p>{{ issues > 1 ? issues ~ ' réponses sont à regarder' : '1 réponse est à regarder' }} (marquées « à revoir » dans le tableau) : plusieurs cases cochées, case douteuse ou question rédigée sans note.</p></twig:Alert>
+        {% endif %}
+
+        {% set countings = exam.questionCountings %}
+        {% if countings is not empty %}
+            <twig:Alert type="info" style="margin-bottom: 12px"><p>Choix faits dans « Ajuster le barème » : {% for i, counting in countings %}question {{ i + 1 }} ({{ counting.value == 'granted' ? 'tous les points à tous' : 'non comptée' }}){{ loop.last ? '.' : ', ' }}{% endfor %}</p></twig:Alert>
         {% endif %}
 
         <ul class="kpis">
@@ -61,8 +67,8 @@
                     {% for rate in stats.success %}
                         <div class="bar">
                             <dt>Question {{ loop.index }}</dt>
-                            <dd class="bar__track" aria-hidden="true"><i class="{{ rate < 50 ? 'is-low' }}" style="width: {{ rate }}%"></i></dd>
-                            <dd class="tabular">{{ rate|fr_number }} %{% if rate < 50 %}<span class="sr-only">, faible</span>{% endif %}</dd>
+                            <dd class="bar__track" aria-hidden="true"><i class="{{ rate is not null and rate < 50 ? 'is-low' }}" style="width: {{ rate ?? 0 }}%"></i></dd>
+                            <dd class="tabular">{% if rate is null %}non comptée{% else %}{{ rate|fr_number }} %{% if rate < 50 %}<span class="sr-only">, faible</span>{% endif %}{% endif %}</dd>
                         </div>
                     {% endfor %}
                 </dl>
@@ -77,7 +83,7 @@
                     <tr>
                         <th scope="col">Élève</th>
                         <th scope="col" class="num">Copie</th>
-                        {% for q in sheet.questions %}<th scope="col" class="num"><abbr title="Question {{ loop.index }}, sur {{ q.points|fr_number }}">Q{{ loop.index }}</abbr></th>{% endfor %}
+                        {% for q in sheet.questions %}<th scope="col" class="num"><abbr title="Question {{ loop.index }}, {{ sheet.isExcluded(loop.index0) ? 'non comptée' : 'sur ' ~ sheet.maxByQuestion[loop.index0]|fr_number }}">Q{{ loop.index }}</abbr></th>{% endfor %}
                         <th scope="col" class="num">Total / {{ sheet.maxPoints|fr_number }}</th>
                         <th scope="col" class="num">Note {{ scaleLabel }}</th>
                     </tr>
@@ -91,7 +97,7 @@
                             {% else %}
                                 <td class="num"><a class="btn btn--sm btn--ghost" href="{{ path('app_exam_annotated_copy', {slug: exam.slug, copy: row.copy}) }}" download>{{ row.copy }}<span class="sr-only"> : copie annotée de {{ row.student.firstName }} {{ row.student.lastName }} (PDF)</span></a></td>
                                 {% for score in row.scores %}
-                                    <td class="num">{{ score.points|fr_number }}{% if score.issue in ['ambiguous', 'ungraded'] %}<br><twig:Badge type="warn">à revoir</twig:Badge>{% endif %}</td>
+                                    <td class="num">{% if score.issue == 'excluded' %}<span aria-hidden="true">–</span><span class="sr-only">non comptée</span>{% else %}{{ score.points|fr_number }}{% endif %}{% if score.issue in ['ambiguous', 'ungraded'] %}<br><twig:Badge type="warn">à revoir</twig:Badge>{% endif %}</td>
                                 {% endfor %}
                                 <td class="num">{{ row.total|fr_number }}</td>
                                 <td class="num"><b>{{ row.grade|fr_number }}</b></td>
@@ -113,6 +119,6 @@
         <li>Les graphiques ont un équivalent en tableau masqué visuellement (RGAA 1.3 et 4.x : alternative aux graphiques) ; la couleur n'est jamais seule porteuse d'information.</li>
         <li>Les copies annotées sont dessinées par le lecteur sur la page redressée, en une seule couleur : la forme (coche, croix, cercle) porte le sens. Plus de copie annotée une fois les scans effacés (6 mois).</li>
         <li>Export CSV (point-virgule, virgule décimale, UTF-8) ; XLSX, Pronote, Apogée et Moodle viendront dans le menu d'export.</li>
-        <li>Les notes sont recalculées à chaque affichage à partir des cases lues, des décisions de vérification et du barème : changer le barème les met à jour.</li>
+        <li>Les notes sont recalculées à chaque affichage à partir des cases lues, des décisions de vérification et du barème : changer le barème les met à jour. « Ajuster le barème » montre l'effet avant d'enregistrer.</li>
     </twig:DesignNotes>
 {% endblock %}
