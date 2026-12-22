@@ -309,6 +309,10 @@ final class ExamController extends AbstractController
         if ([] !== $exam->getQuestions()) {
             $exam->completeStep(ExamStep::Questions);
         }
+        // Sujet changé (épreuve non verrouillée) : les questions retirées des notes ne sont plus aux mêmes places
+        if (ExamLock::printed($before) !== ExamLock::printed($after)) {
+            $exam->setQuestionCountings([]);
+        }
         $exam->touch();
         $this->entityManager->flush();
 
@@ -465,6 +469,7 @@ final class ExamController extends AbstractController
         // Réglages du fichier AMC (feuille réponse, mélange, numéro) : ceux de l'épreuve si le sujet est remplacé ou vide
         $settingsApplied = [] !== $result->settings && ($replace || [] === $previous) ? $result->applySettings($exam->getSettings()) : [];
         $exam->completeStep(ExamStep::Questions);
+        $exam->setQuestionCountings([]);
         $exam->touch();
         $this->entityManager->flush();
 

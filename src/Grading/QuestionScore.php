@@ -17,6 +17,10 @@ final readonly class QuestionScore
     public const string UNGRADED = 'ungraded';
     /** Barème impossible à calculer pour cette copie (division par zéro…) : 0 en attendant une correction. */
     public const string SCORING_ERROR = 'scoring-error';
+    /** Question retirée des notes par l'enseignant. */
+    public const string EXCLUDED = 'excluded';
+    /** Question donnée juste à tous par l'enseignant. */
+    public const string GRANTED = 'granted';
 
     public function __construct(
         public float $points,

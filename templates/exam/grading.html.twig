@@ -1,0 +1,104 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Ajuster le barème – {{ exam.title }}{% endblock %}
+
+{% block body %}
+    <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+        <ol>
+            <li><a href="{{ path('app_exam_index') }}">Épreuves</a></li>
+            <li><a href="{{ path('app_exam_notes', {slug: exam.slug}) }}">{{ exam.title }} : notes</a></li>
+            <li aria-current="page">Ajuster le barème</li>
+        </ol>
+    </nav>
+    <twig:PageHead title="Ajuster le barème" lead="Essayez un autre barème sur les copies déjà corrigées et comparez les notes. Rien ne change tant que vous n'enregistrez pas." />
+
+    {% if exam.finished %}
+        <twig:Alert style="margin-bottom: 16px"><p>Les notes de cette épreuve ont déjà été exportées : si vous enregistrez un autre barème, exportez-les à nouveau.</p></twig:Alert>
+    {% endif %}
+    {% if errors is not empty %}
+        <twig:Alert type="error" role="alert" class="form-summary">
+            <p><b>{{ errors|length > 1 ? 'Le formulaire contient ' ~ errors|length ~ ' erreurs.' : 'Le formulaire contient 1 erreur.' }}</b></p>
+            <ul>{% for error in errors %}<li>{% if error.id %}<a href="#{{ error.id }}">{{ error.message }}</a>{% else %}{{ error.message }}{% endif %}</li>{% endfor %}</ul>
+        </twig:Alert>
+    {% endif %}
+
+    <div class="grid-2" data-controller="grading-trial">
+        {{ form_start(form, {attr: {id: 'grading-form', novalidate: 'novalidate', 'data-turbo-frame': 'grading-comparison', 'data-grading-trial-target': 'form', 'data-action': 'input->grading-trial#schedule change->grading-trial#schedule submit->grading-trial#cancel'}}) }}
+            {{ form_widget(form.base) }}
+            <section class="card" style="margin-bottom: 16px" aria-labelledby="rules-title">
+                <h2 id="rules-title" style="margin-bottom: 12px">Règles de l'épreuve</h2>
+                {{ include('exam/_scoring_fields.html.twig', {form: form, scoring: settings.scoring}, with_context: false) }}
+            </section>
+
+            <section class="card" aria-labelledby="questions-title">
+                <h2 id="questions-title">Questions</h2>
+                <p class="hint" style="margin: 4px 0 12px">Une question ratée ou ambiguë ? Retirez-la des notes, donnez ses points à tous ou corrigez la bonne réponse. Les copies imprimées ne changent pas.</p>
+                {% set rates = comparison.before.stats.success %}
+                {% for i, question in exam.questions %}
+                    {% set field = form.questions[i] %}
+                    {% set has_error = errors|filter(e => e.id starts with field.vars.id ~ '_') is not empty %}
+                    {% set counting = settings.questions[i].counting %}
+                    <details class="grading-question"{{ has_error ? ' open' }}>
+                        <summary>
+                            <span class="grading-question__title"><b>Question {{ i + 1 }}</b> <span class="grading-question__statement">{{ question.statement }}</span></span>
+                            <span class="grading-question__state">
+                                {% if counting.value != 'counted' %}<twig:Badge type="accent">{{ counting.label }}</twig:Badge>{% endif %}
+                                {% if rates[i] is not null %}<span class="note tabular">{{ rates[i]|fr_number }} % de réussite{{ rates[i] < 50 ? ', faible' }}</span>{% endif %}
+                            </span>
+                        </summary>
+                        <div class="grading-question__body">
+                            <div class="grading-question__full">{{ question.statement|rich_text }}</div>
+                            <div class="row" style="align-items: flex-start; gap: 16px">
+                                {{ form_row(field.counting) }}
+                                {% if field.points is defined %}{{ form_row(field.points) }}{% endif %}
+                            </div>
+                            {% if question.type.value == 'o' %}
+                                <p class="hint">Question rédigée sur {{ question.points|fr_number }} point{{ question.points > 1 ? 's' }} : ses points sont fixés par les cases imprimées sur la copie.</p>
+                            {% endif %}
+                            {% if field.correct is defined %}
+                                <fieldset id="{{ field.correct.vars.id }}">
+                                    <legend>{{ field.correct.vars.label }}</legend>
+                                    {% for choice in field.correct %}
+                                        <label class="option">{{ form_widget(choice) }}<span>{{ question.answers[choice.vars.value].text|rich_text }}</span></label>
+                                    {% endfor %}
+                                    {{ form_errors(field.correct) }}
+                                </fieldset>
+                            {% endif %}
+                            {% if field.scoring is defined %}{{ form_row(field.scoring) }}{% endif %}
+                        </div>
+                    </details>
+                {% endfor %}
+            </section>
+
+            <div class="row" style="margin-top: 16px">
+                {{ form_widget(form.try, {attr: {class: 'btn', 'data-grading-trial-target': 'try'}}) }}
+                {{ form_widget(form.save, {attr: {class: 'btn btn--primary', 'data-turbo-frame': '_top'}}) }}
+                <a class="btn btn--ghost" href="{{ path('app_exam_notes', {slug: exam.slug}) }}">Retour aux notes</a>
+            </div>
+        {{ form_end(form) }}
+
+        <div class="sticky grading-side">
+            <p class="sr-only" role="status" data-grading-trial-target="status"></p>
+            {{ include('exam/_grading_comparison.html.twig') }}
+
+            {% if versions is not empty %}
+                <section class="card" style="margin-top: 16px" aria-labelledby="versions-title">
+                    <h2 id="versions-title" style="font-size: var(--text-lg)">Barèmes précédents</h2>
+                    <p class="hint" style="margin: 4px 0 12px">Reprenez-en un à l'essai pour comparer, puis enregistrez pour y revenir.</p>
+                    <ul class="files">
+                        {% for version in versions %}
+                            {% set when = version.replacedAt|fr_date ~ ' à ' ~ version.replacedAt|date('H\\hi', 'Europe/Paris') %}
+                            <li>
+                                <span><span class="name">Remplacé le {{ when }}</span>{% if version.mean is not null %}<br><span class="note">Moyenne {{ version.mean|fr_number }} / {{ version.scale|fr_number }}</span>{% endif %}</span>
+                                <form method="post" action="{{ path('app_exam_grading_version', {slug: exam.slug, id: version.id}) }}">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('grading-' ~ exam.id) }}">
+                                    <button class="btn" type="submit">Essayer<span class="sr-only"> le barème remplacé le {{ when }}</span></button>
+                                </form>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </section>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}
