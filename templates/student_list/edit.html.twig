@@ -90,9 +90,4 @@
             <a class="btn" href="{{ path('app_student_list_show', {id: list.id}) }}">Annuler</a>
         </div>
     {{ form_end(form) }}
-
-    <twig:DesignNotes>
-        <li>Formulaire sans JavaScript : chaque élève a ses champs, avec un libellé caché qui nomme l'élève (« Numéro de Rose Martin »), et trois lignes d'ajout.</li>
-        <li>Mêmes règles qu'à l'import : nom obligatoire, numéro de 4 à 12 chiffres, deux élèves gardés ne partagent pas un numéro.</li>
-    </twig:DesignNotes>
 {% endblock %}

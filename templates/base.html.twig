@@ -42,8 +42,6 @@
                         {% set plan = account_plan(app.user) %}
                         {% if plan.full %}
                             <p class="quota"><span>{{ plan.source }}{% if plan.until %}<span class="sr-only"> jusqu'au {{ plan.until|fr_date }} inclus</span>{% endif %}</span></p>
-                        {% else %}
-                            <p class="quota"><span class="meter" aria-hidden="true"><i style="width: 67%"></i></span><span>2 générations sur 3<span class="sr-only"> ce mois-ci</span></span></p>
                         {% endif %}
                     {% endif %}
                     <a class="btn btn--sm btn--ghost" href="{{ path('app_help') }}" {% if app.current_route == 'app_help' %}aria-current="page"{% endif %}>Aide</a>
@@ -80,8 +78,8 @@
 
         <footer class="site-footer">
             <div class="wrap row" style="justify-content: space-between">
-                <p>Version en développement : prototype complet, les écrans seront affinés.</p>
-                <p>{% if is_granted('ROLE_SUPER_ADMIN') %}<a href="{{ path('app_admin') }}">Administration</a> · {% endif %}<a href="{{ path('app_help') }}">Aide</a> · <a href="{{ path('app_design_system') }}">Design system</a> · <a href="https://github.com/Dannebicque/tickly">Code source (AGPL-3.0)</a></p>
+                <p>Tickly, création et correction de QCM papier</p>
+                <p>{% if is_granted('ROLE_SUPER_ADMIN') %}<a href="{{ path('app_admin') }}">Administration</a> · {% endif %}<a href="{{ path('app_help') }}">Aide</a> · <a href="{{ mail_identity.privacyUrl ?? path('app_privacy') }}">Confidentialité</a> · <a href="{{ mail_identity.legalUrl ?? path('app_legal') }}">Mentions légales</a> · <a href="{{ path('app_design_system') }}">Design system</a> · <a href="https://github.com/Dannebicque/tickly">Code source (AGPL-3.0)</a></p>
             </div>
         </footer>
     </body>

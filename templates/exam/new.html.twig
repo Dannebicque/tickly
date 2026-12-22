@@ -30,11 +30,4 @@
             </div>
         {{ form_end(form) }}
     </div>
-
-    <twig:DesignNotes>
-        <li>Validation côté serveur, sans JavaScript : erreur annoncée en tête (<code>role="alert"</code>, lien vers le champ) et à côté du champ (<code>aria-describedby</code>, <code>aria-invalid</code>), titre de page préfixé par « Erreur » (RGAA 11.10, 11.11, 8.6).</li>
-        <li>Le format préféré n'enferme pas : il choisit seulement l'onglet ouvert par défaut.</li>
-        <li>La liste d'élèves se choisira avec l'étape Identification.</li>
-        <li>Un sujet existant (AMC-TXT, LaTeX d'AMC, GIFT, texte Tickly) choisi ici ouvre l'écran d'import déjà vérifié : rien n'est enregistré avant « Importer ».</li>
-    </twig:DesignNotes>
 {% endblock %}

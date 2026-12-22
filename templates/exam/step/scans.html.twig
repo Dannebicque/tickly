@@ -191,12 +191,4 @@
             </div>
         </turbo-frame>
     </section>
-
-    <twig:DesignNotes>
-        <li>La zone de dépôt est un vrai <code>&lt;input type="file"&gt;</code> dans son libellé : clic, clavier (Entrée) et glisser-déposer fonctionnent. L'envoi reste un bouton : choisir des fichiers ne soumet rien tout seul.</li>
-        <li>La lecture se fait en tâche de fond (Messenger, service Python + OpenCV), fichier par fichier : un fichier illisible n'arrête pas les autres.</li>
-        <li>Tant qu'un fichier attend, la liste se recharge seule (intervalle croissant) ; une zone <code>role="status"</code> annonce seulement les changements.</li>
-        <li>Le résumé parle en copies et en cases, pas en « pages détectées ».</li>
-        <li>Pages manquantes : pour chaque copie dont au moins une page est arrivée, les pages qui portent des cases et ne sont pas encore lues (jamais reçues, ou reçues illisibles). L'énoncé, les versos blancs et les annexes, sans case, ne comptent pas. Un nouvel envoi les complète : rien n'est remplacé.</li>
-    </twig:DesignNotes>
 {% endblock %}

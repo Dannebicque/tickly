@@ -92,11 +92,4 @@
             <div {{ vue_component('PaperPreview', copy_preview(exam)|merge({items: subject, head: true, listen: true, imageBase: path('app_exam_image_upload', {slug: exam.slug})})) }}></div>
         </div>
     </div>
-
-    <twig:DesignNotes>
-        <li>Chaque réglage dit son effet en une ligne, sans jargon (pas de « compilation »).</li>
-        <li>Les règles de barème reprennent les notions d'AMC, présentées en phrases ; le barème détaillé, replié, a sa propre syntaxe en français.</li>
-        <li>L'aperçu du barème est un cadre Turbo rechargé quand un réglage change (sans enregistrer) ; sans JavaScript, il montre le barème enregistré.</li>
-        <li><span class="tag tag--twig">Twig</span> formulaire Symfony, enregistré sans JavaScript ; <span class="tag tag--vue">îlot Vue</span> aperçu réutilisé de l'éditeur, mis à jour par un contrôleur Stimulus.</li>
-    </twig:DesignNotes>
 {% endblock %}

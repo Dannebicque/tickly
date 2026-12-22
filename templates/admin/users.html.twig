@@ -67,10 +67,4 @@
         </div>
         {{ include('admin/_pager.html.twig', {route: 'app_admin_users', label: 'des inscrits'}) }}
     {% endif %}
-
-    <twig:DesignNotes>
-        <li>Tri par liens (sans JavaScript), <code>aria-sort</code> sur la colonne triée et légende du tableau qui rappelle le tri.</li>
-        <li>Seul le nombre d'épreuves est lu, par un <code>COUNT</code> : aucun titre ni aucun élève (test <code>AdminIsolationTest</code>).</li>
-        <li>« Actif » : connecté dans les 30 derniers jours. Les comptes jamais connectés sont rangés en dernier.</li>
-    </twig:DesignNotes>
 {% endblock %}

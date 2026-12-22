@@ -164,14 +164,4 @@
             </ul>
         </div>
     </div>
-
-    <twig:DesignNotes>
-        <li>Les copies sont compilées par Typst (version figée) à partir de l'épreuve enregistrée : formules LaTeX converties, questions et réponses mélangées par copie.</li>
-        <li>Le mélange dépend seulement d'une graine propre à l'épreuve et du numéro de copie : chaque copie se reconstruit à l'identique pour la correction.</li>
-        <li>Génération en tâche de fond (Messenger, worker) : pas de délai dépassé, même pour 2 000 copies. La colonne se recharge seule (intervalle croissant) tant qu'un PDF se prépare ; une zone <code>role="status"</code> annonce seulement les changements (en cours, prêt, échec).</li>
-        <li>Pendant la génération, le sujet est verrouillé (ExamLock) ; le nombre de copies demandé ne remplace l'ancien qu'avec des copies prêtes.</li>
-        <li>Le corrigé est préparé avec les copies, puis à nouveau quand une bonne réponse change : le téléchargement est immédiat.</li>
-        <li>Chaque page porte un QR code propre (épreuve, copie, page, clé de contrôle) et la position de chaque case est enregistrée pour la lecture des scans.</li>
-        <li>Corrigé (Typst, <code>corrige.typ</code>) : bonnes réponses dans l'ordre du sujet, puis un tableau des lettres à cocher par copie, reconstruit à partir de la graine comme la correction.</li>
-    </twig:DesignNotes>
 {% endblock %}
