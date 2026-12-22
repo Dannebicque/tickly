@@ -24,7 +24,7 @@
             <div class="field">
                 <label for="password">Mot de passe</label>
                 <input type="password" id="password" name="password" required autocomplete="current-password"
-                       {% if error %}aria-invalid="true"{% endif %}
+                       {% if error %}aria-invalid="true" aria-describedby="login-error"{% endif %}
                        {% if last_email %}autofocus{% endif %}>
             </div>
             {% if error %}<p class="sr-only" id="login-error">{{ error }}</p>{% endif %}

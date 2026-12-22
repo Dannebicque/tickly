@@ -38,8 +38,8 @@
                 <template v-if="current.type === 'box'">
                     <p class="note">Entre 12 % et 35 % de la case noircie, la lecture automatique ne tranche pas.</p>
                     <div class="decide">
-                        <button class="btn btn--ok btn--lg" type="button" :disabled="saving" @click="decide(true)">Cochée <kbd>C</kbd></button>
-                        <button class="btn btn--lg" type="button" :disabled="saving" @click="decide(false)">Non cochée <kbd>N</kbd></button>
+                        <button class="btn btn--ok btn--lg" type="button" :aria-disabled="saving ? 'true' : undefined" @click="decide(true)">Cochée <kbd>C</kbd></button>
+                        <button class="btn btn--lg" type="button" :aria-disabled="saving ? 'true' : undefined" @click="decide(false)">Non cochée <kbd>N</kbd></button>
                         <a v-if="current.image" class="btn btn--lg btn--ghost" :href="current.image" target="_blank" rel="noopener">Voir la page entière<span class="sr-only"> (nouvel onglet)</span></a>
                     </div>
                 </template>
@@ -53,7 +53,7 @@
                         <label class="option"><input v-model="choice" type="radio" name="verification-answer" :value="null"> Aucune : la question n'est pas répondue</label>
                     </fieldset>
                     <div class="decide">
-                        <button class="btn btn--ok btn--lg" type="submit" :disabled="saving">Valider</button>
+                        <button class="btn btn--ok btn--lg" type="submit" :aria-disabled="saving ? 'true' : undefined">Valider</button>
                         <a v-if="current.image" class="btn btn--lg btn--ghost" :href="current.image" target="_blank" rel="noopener">Voir la page entière<span class="sr-only"> (nouvel onglet)</span></a>
                     </div>
                 </form>
@@ -67,7 +67,7 @@
                         <p id="verification-number-hint" class="hint">Recopiez le numéro coché sur la copie ; les « ? » sont les chiffres illisibles.</p>
                     </div>
                     <div class="decide">
-                        <button class="btn btn--ok btn--lg" type="submit" :disabled="saving">Valider</button>
+                        <button class="btn btn--ok btn--lg" type="submit" :aria-disabled="saving ? 'true' : undefined">Valider</button>
                         <a v-if="current.image" class="btn btn--lg btn--ghost" :href="current.image" target="_blank" rel="noopener">Voir la page entière<span class="sr-only"> (nouvel onglet)</span></a>
                     </div>
                 </form>

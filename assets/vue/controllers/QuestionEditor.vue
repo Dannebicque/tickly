@@ -1,6 +1,6 @@
 <template>
     <div class="editor" :class="{ 'has-list': listInline, 'has-preview': previewInline }">
-        <div class="editor__bar">
+        <div ref="bar" class="editor__bar">
             <h1 ref="title" tabindex="-1">Questions</h1>
             <div class="editor__state">
                 <p role="status">
@@ -49,7 +49,7 @@
             <template v-if="mode !== 'form'">
                 <div class="editor__source-head">
                     <h2 id="source-title">{{ mode === 'text' ? 'Tout le sujet en texte' : 'Tout le sujet en LaTeX' }}</h2>
-                    <button type="button" class="btn" @click="setMode('form')">Revenir au formulaire</button>
+                    <button type="button" class="btn" @click="showForm">Revenir au formulaire</button>
                 </div>
                 <template v-if="mode === 'text'">
                     <textarea ref="sourceField" v-model="source" class="code" spellcheck="false" aria-labelledby="source-title" aria-describedby="source-hint" @input="onTextInput"></textarea>
@@ -134,7 +134,7 @@
  * la liste des questions et l'aperçu de la copie s'affichent ou se masquent. Le texte et le LaTeX
  * sont deux autres vues du même modèle (lib/subject.js).
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, toRaw, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, onUpdated, provide, reactive, ref, shallowRef, toRaw, watch } from 'vue';
 import MenuButton from '../components/MenuButton.vue';
 import SubjectBlock from '../components/SubjectBlock.vue';
 import SubjectBlockForm from '../components/SubjectBlockForm.vue';
@@ -215,6 +215,15 @@ const tabsDismissed = ref(false);
 const outdated = ref(false);
 const pageUrl = window.location.pathname;
 let tabs = null;
+const bar = ref(null);
+/* Un message de la barre disparaît avec le bouton qui avait le focus (Réessayer, Fermer…) : le titre le reprend */
+let barHadFocus = false;
+onBeforeUpdate(() => {
+    barHadFocus = Boolean(bar.value?.contains(document.activeElement));
+});
+onUpdated(() => {
+    if (barHadFocus && document.activeElement === document.body) title.value.focus({ preventScroll: true });
+});
 const stale = computed(() => save.state === 'error' && save.code === 'stale');
 const tabNotice = computed(() => {
     if (stale.value) return '';
@@ -483,6 +492,11 @@ const showSource = async (next) => {
     setMode(next);
     await nextTick();
     sourceField.value?.focus();
+};
+
+const showForm = () => {
+    setMode('form');
+    title.value.focus();
 };
 
 let parseTimer = null;

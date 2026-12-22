@@ -35,7 +35,7 @@
 
             {% if roster and roster.valid %}
                 <section aria-labelledby="preview-title" style="margin-top: var(--space-6)">
-                    <h2 id="preview-title" tabindex="-1">Aperçu : {{ roster.students|length }} élève{{ roster.students|length > 1 ? 's' }}</h2>
+                    <h2 id="preview-title" tabindex="-1" data-page-focus>Aperçu : {{ roster.students|length }} élève{{ roster.students|length > 1 ? 's' }}</h2>
                     <p class="note" style="margin: 4px 0 12px">
                         Colonnes reconnues : {{ roster.columns|map(c => c.label)|join(', ') }}{{ roster.hasHeader ? ' (première ligne d\'en-têtes ignorée)' : ' (sans ligne d\'en-têtes)' }}.
                     </p>
