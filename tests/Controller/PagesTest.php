@@ -37,6 +37,8 @@ final class PagesTest extends WebTestCase
         yield 'inscription' => ['/inscription'];
         yield 'mot de passe oublié' => ['/mot-de-passe-oublie'];
         yield 'aide' => ['/aide'];
+        yield 'confidentialité' => ['/confidentialite'];
+        yield 'mentions légales' => ['/mentions-legales'];
         yield 'e-mails (développement)' => ['/dev/e-mails'];
         yield 'page vitrine' => ['/'];
         yield 'administration : tableau de bord' => ['/admin'];

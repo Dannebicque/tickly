@@ -145,6 +145,8 @@ Barème détaillé (réglages par épreuve, section, question et réponse, note 
 3. `Grader` applique le barème (`App\Grading\Rules`, niveaux réunis par `ScoringStrategies`), comme les règles imprimées sur la copie : réponse unique (pénalité réglable pour une case fausse, 0 sans réponse ou avec plusieurs cases), plusieurs réponses (tout ou rien, prorata des cases justes, ou un point retiré par case fausse, plancher à 0 ; aucune case cochée vaut 0 sauf s'il n'y avait pas de bonne réponse), question rédigée (note cochée par l'enseignant, la plus haute si plusieurs). Les réponses contradictoires et les questions rédigées sans note sont signalées « à revoir ».
 4. Note finale (`FinalMarks` → `Rules\FinalMark`) : sur 20 au quart ou au demi-point, total brut, ou réglée en détail (`FinalGrade`).
 
+**Copies incomplètes** : une page à cases jamais reçue ou illisible fait compter ses questions comme non répondues. `ExamGrades` compare les pages lues à la mise en page des copies (`CopyLayout::answerPages`) ; l'écran Notes prévient et le CSV le dit dans sa colonne « Remarque ».
+
 Export CSV (`GradesCsv`) : point-virgule, virgule décimale, UTF-8 avec BOM, une cellule qui commencerait par `=`, `+`, `-` ou `@` est neutralisée. Un élève sans copie apparaît « Sans copie » tant que l'identification n'est pas validée, puis « Absent » ou le motif choisi.
 
 **Ajuster le barème** (`/epreuves/{slug}/notes/bareme`, `GradingController`, `App\Grading\GradingTrials`) : tout ce qui fait les notes sans changer la copie tient dans un `GradingSettings` (règles, note finale et, par question, points, bonnes réponses, barème, place dans les notes). L'essai est gardé en session ; `GradingTrials::compare` l'applique à l'épreuve en mémoire, calcule les notes et remet l'épreuve en l'état, sans rien enregistrer. L'essai tombe si le sujet ou le barème change ailleurs. À l'enregistrement, le barème remplacé est gardé (`GradingVersion` : réglages et moyenne, jamais de note d'élève ; le premier et les neuf plus récents) et peut être repris à l'essai. Les changements faits dans l'éditeur ou à l'étape Mise en page n'y ajoutent pas de version. Une question peut ne pas compter ou donner ses points à tous (`QuestionCounting`, dans `Exam::questionCountings`, par position) : ce choix ne touche ni le sujet, ni les copies, ni le corrigé, et s'efface si le sujet change. Les points d'une question rédigée restent fixes : ses cases sont imprimées.
@@ -171,7 +173,7 @@ Règles :
 2. Les écrans du cœur restent complets sans le bundle (en auto-hébergement, pas de quota ni de paiement).
 3. Le CLA permet d'utiliser les contributions dans les deux.
 
-Les maquettes affichent déjà le quota (barre du haut, écran Compte) : ces éléments deviendront des points d'extension.
+Le cœur n'affiche ni quota ni abonnement (barre du haut, écran Compte) : le bundle ajoutera les siens par un point d'extension.
 
 ## Questions ouvertes
 

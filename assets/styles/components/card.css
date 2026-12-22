@@ -6,11 +6,6 @@
 .empty { text-align: center; padding: 48px 20px; border: 2px dashed var(--color-line); border-radius: var(--radius-lg); }
 .empty p { color: var(--color-muted); margin: 8px auto 16px; max-width: 52ch; }
 
-/* Notes de conception repliables (maquettes) */
-.design-notes { margin-top: 28px; border-top: 1px solid var(--color-line); padding-top: 12px; }
-.design-notes summary { cursor: pointer; font-weight: 700; min-height: var(--target-min); display: flex; align-items: center; gap: 8px; }
-.design-notes ul { margin: 4px 0 0; padding-left: 20px; color: var(--color-muted); max-width: 90ch; }
-.design-notes li { margin-bottom: 4px; }
 
 /* Chiffres clés */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); gap: 12px; margin: 0 0 var(--space-5); padding: 0; list-style: none; }
@@ -24,10 +19,6 @@
 .upload-list { margin-top: 8px; }
 .upload-list[hidden] { display: none; }
 .files .name, .upload-list .name { font-weight: 600; }
-.design-notes summary { list-style: none; }
-.design-notes summary::-webkit-details-marker { display: none; }
-.design-notes summary::before { content: "▸"; color: var(--color-accent); }
-.design-notes[open] summary::before { content: "▾"; }
 
 /* Liste terme : valeur (écran Compte) */
 .identity { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0 0; }

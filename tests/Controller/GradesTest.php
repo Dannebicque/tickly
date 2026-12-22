@@ -11,6 +11,7 @@ use App\Tests\Support\FakeScanReader;
 use App\Tests\Support\LoggedInClientTrait;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Filesystem\Filesystem;
 
 final class GradesTest extends WebTestCase
 {
@@ -107,9 +108,39 @@ final class GradesTest extends WebTestCase
         $content = (string) $client->getResponse()->getContent();
         self::assertStringStartsWith("\u{FEFF}Nom;Prénom;Numéro;Copie;\"Q1 (/1)\";", $content);
         self::assertStringContainsString(';"Total (/9)";"Note (/20)"', $content);
-        self::assertMatchesRegularExpression('/^Roux;Rose;22134229;;;;;;;;;"Sans copie"$/m', $content);
+        self::assertMatchesRegularExpression('/^Roux;Rose;22134229;;;;;;;;;"Sans copie";$/m', $content);
         self::assertStringNotContainsString(';-0', $content);
         self::assertCount(53, explode("\n", trim($content)));
+    }
+
+    /** Une page de réponses jamais reçue : l'écran et le tableur préviennent que la note est peut-être trop basse. */
+    public function testIncompleteCopiesAreFlagged(): void
+    {
+        $client = self::createLoggedInClient(withDemo: true, teacher: $teacher);
+        $client->request('GET', '/epreuves/derivation/notes');
+        self::assertSelectorTextNotContains('main', 'copie incomplète');
+
+        $exam = static::getContainer()->get(ExamRepository::class)->findOneByOwnerAndSlug($teacher, 'derivation') ?? throw new \LogicException('Épreuve introuvable.');
+        $exam->markCopiesGenerated();
+        static::getContainer()->get(EntityManagerInterface::class)->flush();
+        // Copie 1 : cases imprimées en pages 2 et 3 ; seule la page 2 est dans les scans d'exemple
+        $layout = \sprintf('%s/%d.layout.json', static::getContainer()->getParameter('app.copies_dir'), $exam->getId());
+        (new Filesystem())->dumpFile($layout, (string) json_encode([
+            'copies' => [['copy' => '0001', 'page' => 1]],
+            'boxes' => [['copy' => '0001', 'page' => 2], ['copy' => '0001', 'page' => 3]],
+        ]));
+
+        try {
+            $crawler = $client->request('GET', '/epreuves/derivation/notes');
+            self::assertSelectorTextContains('main', '1 élève a une copie incomplète');
+            self::assertSelectorTextContains('main', 'copie n° 1 : page 3');
+            self::assertCount(1, $crawler->filter('.grades-table .badge')->reduce(static fn ($badge): bool => 'incomplète' === trim($badge->text())));
+
+            $client->request('GET', '/epreuves/derivation/notes.csv');
+            self::assertSame(1, substr_count((string) $client->getResponse()->getContent(), 'Copie incomplète : page 3 manquante ou illisible'));
+        } finally {
+            (new Filesystem())->remove($layout);
+        }
     }
 
     public function testEmptyStatesWithoutScansOrList(): void

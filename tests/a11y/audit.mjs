@@ -16,7 +16,7 @@ import { chromium } from 'playwright';
 const BASE_URL = process.env.BASE_URL ?? 'http://127.0.0.1:6600';
 const EMAIL = process.env.A11Y_EMAIL ?? 'demo@tickly.test';
 const PASSWORD = process.env.A11Y_PASSWORD ?? 'demonstration-tickly';
-const PUBLIC_PAGES = ['/', '/aide', '/connexion', '/inscription', '/inscription?erreurs=1', '/mot-de-passe-oublie', '/mot-de-passe-oublie?erreurs=1', '/mot-de-passe/nouveau', '/verifier-adresse/1', '/donnees/00000000000000000000000000000000'];
+const PUBLIC_PAGES = ['/', '/aide', '/confidentialite', '/mentions-legales', '/connexion', '/inscription', '/inscription?erreurs=1', '/mot-de-passe-oublie', '/mot-de-passe-oublie?erreurs=1', '/mot-de-passe/nouveau', '/verifier-adresse/1', '/donnees/00000000000000000000000000000000'];
 // Prévisualisation des e-mails : en développement seulement (auditée si la route répond, pas en CI où l'app tourne en prod)
 const EMAILS = ['email_verification', 'password_reset', 'retention_warning', 'access_granted', 'access_granted_open', 'access_reminder', 'account_export'];
 const DEV_PAGES = ['/dev/e-mails', ...EMAILS.map((name) => `/dev/e-mails/${name}`)];

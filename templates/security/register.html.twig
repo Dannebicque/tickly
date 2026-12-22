@@ -13,6 +13,7 @@
             {{ form_row(form.displayName) }}
             {{ form_row(form.email) }}
             {{ form_row(form.plainPassword) }}
+            <p class="note">Votre nom et votre adresse servent à ouvrir et à gérer votre compte, rien d'autre. Vos droits et les durées de conservation sont dans la page <a href="{{ mail_identity.privacyUrl ?? path('app_privacy') }}">Confidentialité</a>.</p>
             <div class="row" style="margin-top: var(--space-4)">
                 <button class="btn btn--primary" type="submit">Créer mon compte</button>
             </div>

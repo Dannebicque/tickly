@@ -12,8 +12,11 @@ use App\Exam\QuestionCounting;
 use App\Identification\ExamIdentifier;
 use App\Identification\IdentityMode;
 use App\Print\CopyBuilder;
+use App\Print\CopyGenerator;
+use App\Print\CopyLayout;
 use App\Repository\ScanFileRepository;
 use App\Scan\ScanPageStatus;
+use App\Scan\ScanSummary;
 
 /**
  * Calcule les notes d'une épreuve : copies identifiées, cases lues et décisions de la vérification, barème.
@@ -26,6 +29,7 @@ final readonly class ExamGrades
     public function __construct(
         private ExamIdentifier $identifier,
         private ScanFileRepository $scanFiles,
+        private CopyGenerator $copies,
     ) {
     }
 
@@ -39,6 +43,7 @@ final readonly class ExamGrades
         $identification = $result['identification'];
 
         $pagesByCopy = $this->pagesByCopy($exam);
+        $missingPages = $this->missingPages($exam);
 
         $questions = $exam->getQuestions();
         $examScoring = new ExamScoring($exam);
@@ -70,7 +75,7 @@ final readonly class ExamGrades
             [$total, $max] = self::total($scores, $maxByQuestion, $rule->allowEmpty);
             // Règles simples : total ramené à 0 comme avant ; réglage détaillé : plancher de la note seulement
             $total = $detailed ? $total : max(0.0, $total);
-            $rows[] = new StudentGrade($student, $copy, null, $scores, round($total, 2), $rule->mark($total, $max));
+            $rows[] = new StudentGrade($student, $copy, null, $scores, round($total, 2), $rule->mark($total, $max), $missingPages[$copy] ?? []);
         }
 
         return new GradeSheet(
@@ -101,6 +106,25 @@ final readonly class ExamGrades
         }
 
         return $pagesByCopy;
+    }
+
+    /**
+     * Pages à cases qui manquent ou restent illisibles, pour chaque copie reçue. Rien si la mise en page
+     * des copies n'est plus connue (copies retirées).
+     *
+     * @return array<int, list<int>> par numéro de copie
+     */
+    private function missingPages(Exam $exam): array
+    {
+        $answerPages = CopyLayout::fromFile($this->copies->storedLayout($exam))?->answerPages();
+        $missing = [];
+        foreach (ScanSummary::of($this->scanFiles->findByExam($exam), $answerPages)->incomplete as $copy) {
+            $pages = [...$copy['missing'], ...$copy['unreadable']];
+            sort($pages);
+            $missing[$copy['copy']] = $pages;
+        }
+
+        return $missing;
     }
 
     /**

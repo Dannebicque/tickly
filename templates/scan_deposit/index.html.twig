@@ -154,11 +154,4 @@
             </ul>
         </turbo-frame>
     </section>
-
-    <twig:DesignNotes>
-        <li>Le tri se fait en tâche de fond : seul le QR code de chaque page est lu, puis les pages d'une même épreuve forment un fichier lu à l'étape Scans de cette épreuve.</li>
-        <li>Seules les épreuves du compte sont candidates, et la clé du QR code est vérifiée avec la graine de l'épreuve.</li>
-        <li>Une page rattachée à la main est lue comme la copie et la page indiquées, sans son QR code.</li>
-        <li>« Retirer » efface le fichier déposé et ses aperçus ; les pages déjà rattachées restent dans leur épreuve.</li>
-    </twig:DesignNotes>
 {% endblock %}

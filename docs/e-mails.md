@@ -39,8 +39,9 @@ Tous les e-mails de Tickly partagent un gabarit, une feuille de style et un pied
 | `TICKLY_PUBLISHER_NAME` | Éditeur du service : nom ou raison sociale | omis |
 | `TICKLY_PUBLISHER_ADDRESS` | Adresse postale de l'éditeur | omise |
 | `TICKLY_SUPPORT_EMAIL` | Contact pour l'aide | omis |
-| `TICKLY_PRIVACY_URL` | Politique de confidentialité | lien omis |
-| `TICKLY_LEGAL_URL` | Mentions légales | lien omis |
+| `TICKLY_PRIVACY_URL` | Politique de confidentialité tenue ailleurs | page `/confidentialite` de Tickly |
+| `TICKLY_LEGAL_URL` | Mentions légales tenues ailleurs | page `/mentions-legales` de Tickly |
+| `TICKLY_HOSTING` | Hébergeur (nom, adresse, téléphone), pour les pages légales | « non renseigné » |
 
 Aucune valeur n'est inventée : une variable vide retire sa ligne. `/dev/e-mails` liste celles qui manquent. L'expéditeur et la réponse sont ajoutés à l'envoi par `MailEnvelopeSubscriber` ; chaque message porte aussi `Auto-Submitted: auto-generated` (pas de réponse d'absence en retour).
 

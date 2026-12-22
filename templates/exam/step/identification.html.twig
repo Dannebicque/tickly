@@ -144,11 +144,4 @@
             <p class="note" style="margin-top: 20px">Réglez d'abord {{ pending > 1 ? 'les ' ~ pending ~ ' copies signalées' : 'la copie signalée' }} pour valider l'identification.</p>
         {% endif %}
     {% endif %}
-
-    <twig:DesignNotes>
-        <li>Étape à part entière, car c'est la source d'erreur la plus grave : une note donnée au mauvais élève.</li>
-        <li>Pour une copie à régler, les élèves sans copie au numéro proche (un ou deux chiffres) sont proposés en premier ; l'enseignant confirme d'après le nom écrit.</li>
-        <li>Les extraits manuscrits sont des images, illisibles par un lecteur d'écran : le numéro lu et le motif d'alerte restent en texte.</li>
-        <li><span class="tag tag--twig">Twig + Stimulus</span> filtres en boutons radio (flèches au clavier), envoyés sans JavaScript ou dans un Turbo Frame avec.</li>
-    </twig:DesignNotes>
 {% endblock %}

@@ -1,0 +1,76 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Confidentialité{% endblock %}
+
+{% block body %}
+    {% set publisher = mail_identity.publisherName ?? 'l\'administrateur de cette instance' %}
+    <twig:PageHead title="Confidentialité" lead="Ce que Tickly garde sur vous et sur vos élèves, pourquoi, combien de temps, et comment le récupérer ou l'effacer." />
+
+    <div class="help__body prose">
+        <section aria-labelledby="qui-titre">
+            <h2 id="qui-titre">Qui est responsable de quoi</h2>
+            <ul>
+                <li><b>Votre compte</b> : {{ publisher }}, qui édite ce service, est responsable de ces données.</li>
+                <li><b>Les données de vos élèves</b> : votre établissement, ou vous-même selon votre situation, en est responsable. Ce service les traite pour votre compte, seulement pour faire fonctionner Tickly.</li>
+            </ul>
+            <p>Avant d'enregistrer des données d'élèves, vérifiez auprès de votre établissement ou de son délégué à la protection des données que vous pouvez utiliser ce service.</p>
+        </section>
+
+        <section aria-labelledby="quoi-titre">
+            <h2 id="quoi-titre">Ce qui est enregistré, et combien de temps</h2>
+            <div class="scroll-x" tabindex="0" role="region" aria-labelledby="quoi-titre">
+                <table>
+                    <caption class="sr-only">Données enregistrées, leur usage et leur durée de conservation</caption>
+                    <thead><tr><th scope="col">Données</th><th scope="col">Pour quoi faire</th><th scope="col">Durée</th></tr></thead>
+                    <tbody>
+                        <tr><th scope="row">Votre nom, votre adresse e-mail, l'empreinte de votre mot de passe, la date de votre dernière connexion</th><td>Ouvrir et gérer votre compte, vous écrire à son sujet</td><td>Jusqu'à la suppression du compte</td></tr>
+                        <tr><th scope="row">Vos sujets, leurs images et vos réglages</th><td>Créer, imprimer et corriger vos épreuves</td><td>Jusqu'à ce que vous les supprimiez</td></tr>
+                        <tr><th scope="row">Listes d'élèves : nom, prénom, numéro</th><td>Rattacher chaque copie à son élève</td><td>Jusqu'à ce que vous les supprimiez</td></tr>
+                        <tr><th scope="row">Copies scannées, qui montrent l'écriture des élèves</th><td>Lire les réponses, vérifier, annoter</td><td>{{ scanMonths }} mois après le dépôt, avec un e-mail {{ warningDays }} jours avant l'effacement</td></tr>
+                        <tr><th scope="row">Réponses lues, élève de chaque copie, absences ; les notes en sont calculées</th><td>Vous donner les notes</td><td>Jusqu'à la suppression de l'épreuve</td></tr>
+                        <tr><th scope="row">Journal d'usage : genre d'action, quantité et date, jamais le contenu</th><td>Suivre la charge du service</td><td>Rattaché à votre compte {{ usageMonths }} mois au plus, puis anonyme</td></tr>
+                        <tr><th scope="row">Journal d'administration : adresse du compte concerné, action, motif</th><td>Garder la trace des suspensions, accès offerts et suppressions décidés par l'administrateur</td><td>Sans limite fixée</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>Une donnée effacée peut rester quelque temps de plus dans les sauvegardes du serveur, avant leur remplacement.</p>
+            <p>La gestion de votre compte repose sur le service que vous demandez en vous inscrivant ; les journaux, sur l'intérêt légitime à faire fonctionner et à protéger le service.</p>
+        </section>
+
+        <section aria-labelledby="acces-titre">
+            <h2 id="acces-titre">Qui y a accès</h2>
+            <ul>
+                <li>Vous seul voyez vos épreuves, vos listes d'élèves et vos notes dans Tickly. Les écrans d'administration montrent des comptes et des totaux, jamais vos sujets ni vos élèves.</li>
+                <li>Les personnes qui gèrent le serveur peuvent techniquement accéder aux données, pour la maintenance.</li>
+                <li>L'hébergeur{% if mail_identity.hosting %} ({{ mail_identity.hosting }}){% endif %} stocke les données. Le service d'envoi d'e-mails reçoit votre adresse et le contenu des messages qui vous sont envoyés.</li>
+                <li>Aucune donnée n'est vendue ni utilisée pour de la publicité.</li>
+            </ul>
+        </section>
+
+        <section aria-labelledby="cookies-titre">
+            <h2 id="cookies-titre">Cookies</h2>
+            <p>Seulement ceux qui font marcher le site : votre session, « Rester connecté » pendant 30 jours si vous cochez la case, et la protection des formulaires. Votre choix de thème clair ou sombre reste dans votre navigateur. Pas de mesure d'audience ni de traceur.</p>
+        </section>
+
+        <section aria-labelledby="droits-titre">
+            <h2 id="droits-titre">Vos droits</h2>
+            <ul>
+                <li><b>Récupérer vos données</b> : « Télécharger mes données », sur l'écran Compte.</li>
+                <li><b>Corriger</b> votre nom, une liste d'élèves ou une épreuve : à tout moment, dans l'application.</li>
+                <li><b>Effacer</b> une épreuve, une liste ou tout votre compte : dans l'application aussi.</li>
+                <li><b>Toute autre demande</b> (accès, opposition, limitation) : {% if mail_identity.supportEmail %}écrivez à <a href="mailto:{{ mail_identity.supportEmail }}">{{ mail_identity.supportEmail }}</a>{% else %}adressez-vous à l'administrateur de cette instance{% endif %}.</li>
+            </ul>
+            <p>Un élève s'adresse à son enseignant ou à son établissement, responsable de ses données. Si une réponse ne vous convient pas, vous pouvez saisir la <a href="https://www.cnil.fr/fr/plaintes">CNIL</a>.</p>
+        </section>
+
+        <section id="information-eleves" aria-labelledby="eleves-titre">
+            <h2 id="eleves-titre">Informer vos élèves</h2>
+            <p>Les élèves doivent savoir comment leurs copies sont traitées. Voici un texte à adapter et à faire valider par votre établissement :</p>
+            <blockquote class="panel" style="margin: 0">
+                <p>Vos copies de QCM sont scannées et corrigées avec Tickly, un service en ligne. Il enregistre votre nom, votre prénom, votre numéro d'élève, l'image de votre copie, vos réponses et votre note. Ces données servent uniquement à corriger l'épreuve et à calculer les notes.</p>
+                <p>Les images des copies sont effacées {{ scanMonths }} mois environ après leur dépôt. Les réponses et les notes sont gardées jusqu'à [durée fixée par l'établissement].</p>
+                <p>Responsable : [établissement]. Pour consulter ou faire corriger vos données, ou exercer vos autres droits : [contact ou délégué à la protection des données]. Vous pouvez aussi saisir la CNIL (cnil.fr).</p>
+            </blockquote>
+        </section>
+    </div>
+{% endblock %}

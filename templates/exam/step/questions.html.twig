@@ -29,13 +29,4 @@
     }) }}>
         <p class="note">Chargement de l'éditeur…</p>
     </div>
-
-    <twig:DesignNotes>
-        <li><span class="tag tag--vue">îlot Vue</span> l'éditeur et l'aperçu partagent le même modèle JSON ; les trois onglets en sont des vues. Le mode Texte est réellement analysé : modifiez-le, la liste et l'aperçu suivent.</li>
-        <li>Enregistrement automatique une seconde après la dernière modification ; l'état (« Enregistré », « Échec ») est annoncé aux lecteurs d'écran.</li>
-        <li>Onglets selon le motif ARIA (flèches gauche et droite, Début, Fin). Réordonner par boutons Monter et Descendre, pour le clavier.</li>
-        <li>Choix unique : boutons radio ; choix multiple : cases à cocher. Le losange « plusieurs réponses » reprend la copie validée.</li>
-        <li>Formules rendues par KaTeX avec MathML pour les lecteurs d'écran.</li>
-        <li>Images : envoyées une à une (PNG ou JPEG, 2 Mo), texte alternatif obligatoire, rendu dans l'aperçu comme sur la copie. Code entre accents graves ou entre deux lignes <code>```</code>.</li>
-    </twig:DesignNotes>
 {% endblock %}

@@ -1,0 +1,36 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mentions légales{% endblock %}
+
+{% block body %}
+    {% set missing = 'Non renseigné par l\'administrateur de cette instance.' %}
+    <twig:PageHead title="Mentions légales" lead="Qui édite et qui héberge ce service." />
+
+    <div class="help__body prose">
+        <section aria-labelledby="editeur-titre">
+            <h2 id="editeur-titre">Éditeur</h2>
+            {% if mail_identity.publisherName %}
+                <p>{{ mail_identity.publisherName }}{% if mail_identity.publisherAddress %}<br>{{ mail_identity.publisherAddress }}{% endif %}</p>
+            {% else %}
+                <p>{{ missing }}</p>
+            {% endif %}
+            <p>Contact : {% if mail_identity.supportEmail %}<a href="mailto:{{ mail_identity.supportEmail }}">{{ mail_identity.supportEmail }}</a>{% else %}{{ missing|lower }}{% endif %}</p>
+        </section>
+
+        <section aria-labelledby="hebergeur-titre">
+            <h2 id="hebergeur-titre">Hébergeur</h2>
+            <p>{{ mail_identity.hosting ?? missing }}</p>
+        </section>
+
+        <section aria-labelledby="logiciel-titre">
+            <h2 id="logiciel-titre">Logiciel et contenus</h2>
+            <p>Tickly est un logiciel libre, publié sous licence AGPL-3.0 : son <a href="https://github.com/Dannebicque/tickly">code source</a> est public.</p>
+            <p>Les sujets, images et listes que vous enregistrez restent à vous.</p>
+        </section>
+
+        <section aria-labelledby="donnees-titre">
+            <h2 id="donnees-titre">Données personnelles</h2>
+            <p>Voir la page <a href="{{ mail_identity.privacyUrl ?? path('app_privacy') }}">Confidentialité</a>.</p>
+        </section>
+    </div>
+{% endblock %}

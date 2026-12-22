@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Grading;
 
 /**
- * Notes au format CSV : une ligne par élève, points par question, total et note.
+ * Notes au format CSV : une ligne par élève, points par question, total, note et remarque
+ * (copie incomplète, dont la note est peut-être trop basse).
  * Point-virgule et virgule décimale, comme l'attend un tableur réglé en français.
  */
 final class GradesCsv
@@ -20,19 +21,21 @@ final class GradesCsv
         }
         $header[] = 'Total (/'.$number($sheet->maxPoints).')';
         $header[] = 'Note (/'.$number($sheet->scale).')';
+        $header[] = 'Remarque';
         $lines[] = $header;
 
         foreach ($sheet->rows as $row) {
             $line = [$row->student->getLastName(), $row->student->getFirstName(), $row->student->getNumber() ?? '', $row->copy ?? ''];
             if ($row->isAbsent()) {
                 $label = $row->absenceLabel($identificationDone);
-                $line = [...$line, ...array_fill(0, \count($sheet->questions), ''), '', $label];
+                $line = [...$line, ...array_fill(0, \count($sheet->questions), ''), '', $label, ''];
             } else {
                 foreach ($row->scores as $i => $score) {
                     $line[] = $sheet->isExcluded($i) ? '' : $number($score->points);
                 }
                 $line[] = $number($row->total);
                 $line[] = $number((float) $row->grade);
+                $line[] = $row->incompleteLabel() ?? '';
             }
             $lines[] = $line;
         }

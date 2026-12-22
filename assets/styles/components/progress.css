@@ -1,8 +1,6 @@
 /* Progression et jauges */
 .progress { height: 12px; border-radius: 6px; background: var(--color-line); overflow: hidden; }
 .progress > i { display: block; height: 100%; background: var(--color-accent); transition: width 0.2s; }
-.meter { width: 70px; height: 8px; border-radius: 4px; background: var(--color-line); overflow: hidden; }
-.meter > i { display: block; height: 100%; background: var(--color-accent); }
 
 /* Barres horizontales (réussite par question) */
 .bars { display: grid; gap: 8px; margin: 0; }

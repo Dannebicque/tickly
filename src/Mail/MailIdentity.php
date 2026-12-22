@@ -9,7 +9,8 @@ use Symfony\Component\Mime\Address;
 
 /**
  * Qui écrit, et les mentions du pied de chaque e-mail : expéditeur, adresse de réponse,
- * éditeur du service, contact, confidentialité, mentions légales.
+ * éditeur du service, contact, hébergeur, confidentialité, mentions légales. Les pages Confidentialité
+ * et Mentions légales (App\Controller\LegalController) lisent les mêmes valeurs.
  *
  * Tout vient des variables d'environnement (voir .env et docs/e-mails.md). Une valeur vide
  * retire la ligne correspondante : rien n'est inventé. Disponible dans Twig sous `mail_identity`.
@@ -31,6 +32,8 @@ final readonly class MailIdentity
         private ?string $privacyUrl = null,
         #[Autowire('%env(default::TICKLY_LEGAL_URL)%')]
         private ?string $legalUrl = null,
+        #[Autowire('%env(default::TICKLY_HOSTING)%')]
+        private ?string $hosting = null,
     ) {
     }
 
@@ -59,11 +62,19 @@ final readonly class MailIdentity
         return self::clean($this->supportEmail);
     }
 
+    /** Hébergeur : nom, adresse et téléphone, en une ligne. */
+    public function hosting(): ?string
+    {
+        return self::clean($this->hosting);
+    }
+
+    /** Politique de confidentialité tenue ailleurs ; null : la page de Tickly (app_privacy). */
     public function privacyUrl(): ?string
     {
         return self::clean($this->privacyUrl);
     }
 
+    /** Mentions légales tenues ailleurs ; null : la page de Tickly (app_legal). */
     public function legalUrl(): ?string
     {
         return self::clean($this->legalUrl);
@@ -81,8 +92,7 @@ final readonly class MailIdentity
             'TICKLY_PUBLISHER_NAME' => null === $this->publisherName(),
             'TICKLY_PUBLISHER_ADDRESS' => null === $this->publisherAddress(),
             'TICKLY_SUPPORT_EMAIL' => null === $this->supportEmail(),
-            'TICKLY_PRIVACY_URL' => null === $this->privacyUrl(),
-            'TICKLY_LEGAL_URL' => null === $this->legalUrl(),
+            'TICKLY_HOSTING' => null === $this->hosting(),
         ]));
     }
 
