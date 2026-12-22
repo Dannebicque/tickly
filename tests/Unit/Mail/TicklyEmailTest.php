@@ -45,7 +45,7 @@ final class TicklyEmailTest extends TestCase
 
         self::assertNull($identity->replyTo());
         self::assertSame('Collège exemple', $identity->publisherName());
-        self::assertSame(['MAILER_REPLY_TO', 'TICKLY_PUBLISHER_ADDRESS', 'TICKLY_PRIVACY_URL', 'TICKLY_LEGAL_URL'], $identity->missing());
+        self::assertSame(['MAILER_REPLY_TO', 'TICKLY_PUBLISHER_ADDRESS', 'TICKLY_HOSTING'], $identity->missing());
     }
 
     public function testEnvelopeAddsSenderAndReplyTo(): void

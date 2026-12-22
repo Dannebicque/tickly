@@ -63,9 +63,7 @@
                             {% set publisher = mail_identity.publisherName %}
                             {% set address = mail_identity.publisherAddress %}
                             <p>Tickly, création et correction de QCM papier{% if publisher %}, service édité par {{ publisher }}{% endif %}{% if address %}, {{ address }}{% endif %}.
-                                {%- if mail_identity.privacyUrl %} <a href="{{ mail_identity.privacyUrl }}">Confidentialité</a>{% endif %}
-                                {%- if mail_identity.privacyUrl and mail_identity.legalUrl %} ·{% endif %}
-                                {%- if mail_identity.legalUrl %} <a href="{{ mail_identity.legalUrl }}">Mentions légales</a>{% endif %}</p>
+                                <a href="{{ mail_identity.privacyUrl ?? url('app_privacy') }}">Confidentialité</a> · <a href="{{ mail_identity.legalUrl ?? url('app_legal') }}">Mentions légales</a></p>
                         </td>
                     </tr>
                 </table>

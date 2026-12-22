@@ -21,7 +21,5 @@ Ce message part d'une adresse qui ne lit pas les réponses.{% if mail_identity.s
 {%- endif %}{{ nl }}
 Pas de pixel de suivi ni de lien pisté dans ce message.
 Tickly, création et correction de QCM papier{% if mail_identity.publisherName %}, service édité par {{ mail_identity.publisherName }}{% endif %}{% if mail_identity.publisherAddress %}, {{ mail_identity.publisherAddress }}{% endif %}.
-{% if mail_identity.privacyUrl %}Confidentialité : {{ mail_identity.privacyUrl }}
-{% endif %}
-{%- if mail_identity.legalUrl %}Mentions légales : {{ mail_identity.legalUrl }}
-{% endif %}
+Confidentialité : {{ mail_identity.privacyUrl ?? url('app_privacy') }}
+Mentions légales : {{ mail_identity.legalUrl ?? url('app_legal') }}
