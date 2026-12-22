@@ -1,0 +1,7 @@
+/* Bouton de menu (MenuButton.vue) : actions rares, flèches au clavier */
+.menu { position: relative; flex: none; }
+.menu__list { position: absolute; top: calc(100% + 4px); right: 0; z-index: 12; min-width: 240px; margin: 0; padding: 6px; list-style: none; background: var(--color-bg); border: 1px solid var(--color-field-border); border-radius: var(--radius); box-shadow: var(--shadow-paper); }
+.menu__list :is(a, button) { width: 100%; min-height: var(--target-min); display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--color-ink); font: inherit; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.menu__list :is(a, button):is(:hover, :focus) { background: var(--color-panel); }
+.menu__list [aria-disabled="true"] { color: var(--color-muted); cursor: not-allowed; }
+.menu__list .is-danger { color: var(--color-err); }

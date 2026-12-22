@@ -1,24 +1,15 @@
 {% extends 'exam/_layout.html.twig' %}
 
 {% block body %}
-    <twig:PageHead title="Questions" lead="Écrivez dans le mode qui vous va ; l'aperçu de la copie se met à jour en direct.">
-        <div class="row">
-            <a class="btn btn--ghost" href="{{ path('app_exam_import', {slug: exam.slug}) }}">Importer des questions</a>
-            <a class="btn btn--ghost" href="{{ path('app_exam_export_text', {slug: exam.slug}) }}" download>Télécharger le sujet (texte)</a>
-            <a class="btn btn--ghost" href="{{ path('app_exam_export_amc', {slug: exam.slug}) }}" download><span class="sr-only">Télécharger le sujet au format </span>AMC-TXT</a>
-        </div>
-    </twig:PageHead>
-
     {% if lock.isLocked(exam) %}
         {{ include('exam/_lock_notice.html.twig') }}
     {% endif %}
 
-    {# Îlot Vue : liste du sujet, formulaire / texte / LaTeX, aperçu de la copie #}
+    {# Îlot Vue : le sujet modifié sur place, la liste des questions et l'aperçu masquables. Il reprend le titre de l'écran. #}
     <div {{ vue_component('QuestionEditor', {
         subject: subject,
         examTitle: exam.title,
         paper: copy_preview(exam),
-        sampleCopyUrl: path('app_exam_sample_copy', {slug: exam.slug}),
         initialMode: mode,
         saveUrl: path('app_exam_subject_save', {slug: exam.slug}),
         csrfToken: csrf_token('subject-' ~ exam.id),
@@ -26,16 +17,14 @@
         helpUrl: path('app_help') ~ '#bareme-detaille',
         imagesUrl: path('app_exam_image_upload', {slug: exam.slug}),
         images: images,
+        links: [
+            {label: 'Importer des questions', href: path('app_exam_import', {slug: exam.slug})},
+            {label: "Copie d'exemple en PDF", href: path('app_exam_sample_copy', {slug: exam.slug}), newTab: true},
+            {label: 'Télécharger le sujet (texte)', href: path('app_exam_export_text', {slug: exam.slug}), download: true},
+            {label: 'Télécharger le sujet (AMC-TXT)', href: path('app_exam_export_amc', {slug: exam.slug}), download: true},
+        ],
     }) }}>
+        <h1>Questions</h1>
         <p class="note">Chargement de l'éditeur…</p>
     </div>
-
-    <twig:DesignNotes>
-        <li><span class="tag tag--vue">îlot Vue</span> l'éditeur et l'aperçu partagent le même modèle JSON ; les trois onglets en sont des vues. Le mode Texte est réellement analysé : modifiez-le, la liste et l'aperçu suivent.</li>
-        <li>Enregistrement automatique une seconde après la dernière modification ; l'état (« Enregistré », « Échec ») est annoncé aux lecteurs d'écran.</li>
-        <li>Onglets selon le motif ARIA (flèches gauche et droite, Début, Fin). Réordonner par boutons Monter et Descendre, pour le clavier.</li>
-        <li>Choix unique : boutons radio ; choix multiple : cases à cocher. Le losange « plusieurs réponses » reprend la copie validée.</li>
-        <li>Formules rendues par KaTeX avec MathML pour les lecteurs d'écran.</li>
-        <li>Images : envoyées une à une (PNG ou JPEG, 2 Mo), texte alternatif obligatoire, rendu dans l'aperçu comme sur la copie. Code entre accents graves ou entre deux lignes <code>```</code>.</li>
-    </twig:DesignNotes>
 {% endblock %}

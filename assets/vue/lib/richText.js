@@ -112,5 +112,8 @@ export function richSummaryHtml(text) {
     }).join('').trim();
 }
 
+/** Le texte s'imprime-t-il autrement qu'il s'écrit (formule, code, gras, italique, image, renvoi) ? */
+export const isMarkedUp = (text) => richTokens(text).some((token) => token.t === undefined || /\$[^$]+\$/.test(token.t) || emphasisSpans(token.t).some(([, style]) => style));
+
 /** Lignes d'un texte, en distinguant celles qui ouvrent ou ferment un bloc de code (format texte). */
 export const isFence = (line) => line.trim().startsWith('```');
