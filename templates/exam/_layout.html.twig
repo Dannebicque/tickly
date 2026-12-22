@@ -6,18 +6,16 @@
 {% block exam_head %}
     <div class="exam-head">
         <div class="wrap">
-            <nav class="breadcrumb" aria-label="Fil d'Ariane">
-                <ol>
-                    <li><a href="{{ path('app_exam_index') }}">Épreuves</a></li>
-                    <li><a href="{{ path(exam.currentStep.route, {slug: exam.slug}) }}">{{ exam.title }}</a></li>
-                    <li aria-current="page">{{ step.label }}</li>
-                </ol>
-            </nav>
             <div class="exam-title">
-                <strong>{{ exam.title }}</strong>
+                <nav class="breadcrumb" aria-label="Fil d'Ariane">
+                    <ol>
+                        <li><a href="{{ path('app_exam_index') }}">Épreuves</a></li>
+                        <li><strong>{{ exam.title }}</strong></li>
+                    </ol>
+                </nav>
                 <span class="note">{{ exam.examDate|fr_date }}</span>
                 <a class="btn btn--sm btn--ghost" href="{{ path('app_exam_edit', {slug: exam.slug}) }}">Modifier<span class="sr-only"> le titre et la date</span></a>
-                <a class="exam-title__help" href="{{ path('app_help') }}#etape-{{ step.value }}">Aide : étape {{ step.label|lower }}</a>
+                <a class="exam-title__help" href="{{ path('app_help') }}#etape-{{ step.value }}">Aide<span class="sr-only"> : étape {{ step.label|lower }}</span></a>
             </div>
             <twig:Stepper :exam="exam" :current="step" :pending="pending|default({})" />
         </div>
