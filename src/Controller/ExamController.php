@@ -59,6 +59,7 @@ use App\Scan\ScanStorage;
 use App\Scan\ScanSummary;
 use App\Usage\UsageKind;
 use App\Usage\UsageRecorder;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\ClickableInterface;
@@ -89,6 +90,7 @@ final class ExamController extends AbstractController
     private const MAX_IMPORT_ERRORS = 15;
     /** Clé de session : texte du fichier choisi à la création, vérifié à l'ouverture de l'import. */
     private const PENDING_IMPORT = 'pending_import_';
+    private const STALE_MESSAGE = 'Ce sujet a été modifié ailleurs (autre onglet ou autre appareil). Vos dernières modifications ne sont pas enregistrées : choisissez la version à garder.';
 
     public function __construct(
         private readonly ExamRepository $exams,
@@ -262,10 +264,12 @@ final class ExamController extends AbstractController
     {
         $exam = $this->find($user, $slug);
         $mode = $request->query->getString('mode');
+        $subject = $this->subjectMapper->toArray($exam);
 
         return $this->step($exam, ExamStep::Questions, [
             'lock' => $this->lock,
-            'subject' => $this->subjectMapper->toArray($exam),
+            'subject' => $subject,
+            'version' => SubjectMapper::version($subject),
             'images' => $this->images->names($exam),
             'mode' => \array_key_exists($mode, ExamFormType::EDITOR_MODES) ? $mode : 'form',
         ]);
@@ -273,6 +277,8 @@ final class ExamController extends AbstractController
 
     /**
      * Enregistrement du sujet par l'éditeur (JSON). Le jeton CSRF arrive dans l'en-tête X-CSRF-Token.
+     * « version » est celle du sujet chargé par l'éditeur : si le sujet enregistré a changé depuis, rien n'est
+     * écrasé (409, code « stale »), l'enseignant choisit la version à garder.
      */
     #[Route('/{slug}/sujet', name: 'app_exam_subject_save', methods: ['PUT'], format: 'json')]
     public function saveSubject(Request $request, #[CurrentUser] User $user, string $slug): JsonResponse
@@ -283,6 +289,24 @@ final class ExamController extends AbstractController
             return $this->json(['error' => 'La session a expiré. Rechargez la page pour continuer : vos dernières modifications ne sont pas enregistrées.'], Response::HTTP_FORBIDDEN);
         }
 
+        // Deux onglets peuvent enregistrer en même temps : l'épreuve est réservée le temps de comparer puis d'écrire
+        $this->entityManager->beginTransaction();
+        try {
+            $this->entityManager->refresh($exam, LockMode::PESSIMISTIC_WRITE);
+            $response = $this->storeSubject($request, $exam);
+            $this->entityManager->commit();
+        } catch (\Throwable $e) {
+            $this->entityManager->rollback();
+
+            throw $e;
+        }
+
+        return $response;
+    }
+
+    /** Vérifie puis enregistre le sujet reçu ; un refus n'écrit rien (pas de flush). */
+    private function storeSubject(Request $request, Exam $exam): JsonResponse
+    {
         $before = $this->subjectMapper->toArray($exam);
         try {
             $payload = json_decode($request->getContent(), true, 64, \JSON_THROW_ON_ERROR);
@@ -299,8 +323,16 @@ final class ExamController extends AbstractController
             return $this->json(['error' => $problems[0]], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        // Copies générées : rien n'est enregistré (pas de flush) si le sujet imprimé change
         $after = $this->subjectMapper->toArray($exam);
+        $version = SubjectMapper::version($after);
+
+        // Modifié ailleurs depuis le chargement ; sans conflit si les deux sujets sont identiques
+        $current = SubjectMapper::version($before);
+        if (\is_array($payload) && isset($payload['version']) && $payload['version'] !== $current && $version !== $current) {
+            return $this->json(['error' => self::STALE_MESSAGE, 'code' => 'stale', 'version' => $current], Response::HTTP_CONFLICT);
+        }
+
+        // Copies générées : rien n'est enregistré (pas de flush) si le sujet imprimé change
         $violation = $this->lock->subjectViolation($exam, $before, $after, \is_array($payload) && true === ($payload['regrade'] ?? false));
         if (null !== $violation) {
             return $this->json(['error' => $violation['message'], 'code' => $violation['code']], Response::HTTP_CONFLICT);
@@ -319,6 +351,7 @@ final class ExamController extends AbstractController
         return $this->json([
             'questions' => \count($exam->getQuestions()),
             'totalPoints' => $exam->getTotalPoints(),
+            'version' => $version,
         ]);
     }
 
