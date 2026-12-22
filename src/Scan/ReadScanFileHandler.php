@@ -9,6 +9,8 @@ use App\Entity\ScanPage;
 use App\Exam\ExamStep;
 use App\Print\CopyGenerator;
 use App\Repository\ExamRepository;
+use App\Usage\UsageKind;
+use App\Usage\UsageRecorder;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\Exception\RecoverableMessageHandlingException;
@@ -28,6 +30,7 @@ final readonly class ReadScanFileHandler
         private ScanReader $reader,
         private CopyGenerator $copies,
         private ExamRepository $exams,
+        private UsageRecorder $usage,
     ) {
     }
 
@@ -79,6 +82,7 @@ final readonly class ReadScanFileHandler
             $file->addPage(ScanPage::fromReading($file, $result));
         }
         $file->markRead();
+        $this->usage->record($exam->getOwner(), UsageKind::PagesRead, \count($pages));
         if ($file->getPages()->exists(static fn (int $i, ScanPage $page): bool => ScanPageStatus::Ok === $page->getStatus())) {
             $exam->completeStep(ExamStep::Scans);
         }

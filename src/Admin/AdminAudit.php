@@ -21,11 +21,12 @@ final readonly class AdminAudit
 
     /**
      * @param User|null             $actor   null pour une commande console
+     * @param User|null             $target  null pour une action sans compte (tâche de fond)
      * @param array<string, string> $details
      */
-    public function record(?User $actor, AdminAction $action, User $target, array $details = []): AdminAuditEntry
+    public function record(?User $actor, AdminAction $action, ?User $target, array $details = []): AdminAuditEntry
     {
-        $entry = new AdminAuditEntry($actor, $actor?->getEmail() ?? self::CONSOLE, $action, $target, $target->getEmail(), $details);
+        $entry = new AdminAuditEntry($actor, $actor?->getEmail() ?? self::CONSOLE, $action, $target, $target?->getEmail() ?? '', $details);
         $this->entityManager->persist($entry);
 
         return $entry;

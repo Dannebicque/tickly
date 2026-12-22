@@ -8,8 +8,8 @@ Tickly crée, imprime et corrige des QCM papier depuis le navigateur (alternativ
 
 - Symfony 7.4 LTS, PHP 8.4 (FrankenPHP), Twig + Turbo + Stimulus, îlots Vue 3 via Symfony UX Vue, build Vite via Symfony Reprise.
 - PDF des copies : Typst en version figée (`Dockerfile`), gabarit `templates/typst/epreuve.typ` (données de `App\Print\CopyBuilder`) ; `copie.typ` reste la maquette validée.
-- État : comptes, épreuves, sujet, mise en page, barème, génération des copies, dépôt/lecture des scans (par épreuve ou depuis l'accueil), vérification, listes d'élèves, identification, notes et copies annotées réels, administration de l'instance (`src/Entity/`, `src/Print/`, `src/Scan/`, `src/Deposit/`, `src/Roster/`, `src/Identification/`, `src/Grading/`, `src/Admin/`, `scanner/`). `src/Demo/` ne sert plus qu'au compte de démonstration et au design system.
-- Tâches de fond : Symfony Messenger (transport Doctrine) et Scheduler (conservation des scans chaque nuit, `src/Retention/`), conteneurs `worker` et `scanner` dans `compose.yaml`. E-mails : Symfony Mailer, Mailpit en développement. Après un changement de code PHP lu par le worker : `make worker-restart`.
+- État : comptes, épreuves, sujet, mise en page, barème, génération des copies, dépôt/lecture des scans (par épreuve ou depuis l'accueil), vérification, listes d'élèves, identification, notes et copies annotées réels, administration de l'instance avec tableau de bord d'usage, santé du service et suppression RGPD (`src/Entity/`, `src/Print/`, `src/Scan/`, `src/Deposit/`, `src/Roster/`, `src/Identification/`, `src/Grading/`, `src/Admin/`, `src/Usage/`, `scanner/`). `src/Demo/` ne sert plus qu'au compte de démonstration et au design system.
+- Tâches de fond : Symfony Messenger (transport Doctrine : génération des copies et du corrigé, lecture des scans) et Scheduler (chaque nuit : conservation des scans, rappels d'échéance des accès offerts, journal d'usage rendu anonyme après 24 mois, archives de données effacées après 7 jours ; `src/Retention/RetentionSchedule.php`), conteneurs `worker` et `scanner` dans `compose.yaml`. E-mails : Symfony Mailer, Mailpit en développement. Après un changement de code PHP lu par le worker : `make worker-restart`.
 - Architecture et décisions : [docs/architecture.md](docs/architecture.md).
 
 ## Langue
@@ -24,7 +24,7 @@ Le `Makefile` est le point d'entrée : `make` liste les cibles. Réutilisez-les 
 
 ```bash
 make install        # première mise en route (image, conteneurs, dépendances, base)
-make db             # migrations + compte demo@tickly.test / demonstration-tickly, rempli d'épreuves d'exemple
+make db             # migrations + compte demo@tickly.test / demonstration-tickly (super-admin), rempli d'épreuves d'exemple, et collegue@tickly.test vide
 make up / make down # stack complète, http://localhost:6600 (Vite 6601, Postgres 6602, Mailpit 6603)
 make qa             # style PHP/Twig, lint Symfony, PHPStan, PHPUnit, tests JS (comme la CI)
 make test-js        # tests JS (node --test, pas vitest)

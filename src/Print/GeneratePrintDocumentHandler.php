@@ -6,6 +6,8 @@ namespace App\Print;
 
 use App\Entity\PrintJob;
 use App\Exam\ExamStep;
+use App\Usage\UsageKind;
+use App\Usage\UsageRecorder;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -25,6 +27,7 @@ final readonly class GeneratePrintDocumentHandler
         private EntityManagerInterface $entityManager,
         private CopyGenerator $copies,
         private LoggerInterface $logger,
+        private UsageRecorder $usage,
     ) {
     }
 
@@ -46,6 +49,7 @@ final readonly class GeneratePrintDocumentHandler
                     $exam->getSettings()->copies = $job->getCopies();
                 }
                 $this->copies->generate($exam);
+                $this->usage->record($exam->getOwner(), UsageKind::CopiesGenerated, $exam->getSettings()->copies);
                 $exam->completeStep(ExamStep::Print);
                 $this->entityManager->remove($job);
                 $this->entityManager->flush();

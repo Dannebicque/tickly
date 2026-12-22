@@ -31,6 +31,8 @@ APP_URL   ?= http://localhost:$(HTTP_PORT)
 # Compte de démonstration créé par `make db` (développement seulement), utilisé par l'audit a11y
 DEMO_EMAIL    ?= demo@tickly.test
 DEMO_PASSWORD ?= demonstration-tickly
+# Compte vide, pour essayer l'administration (accès offert, suppression) et l'auditer
+COLLEAGUE_EMAIL ?= collegue@tickly.test
 
 # Image Playwright alignée sur la version du paquet npm (package-lock.json)
 PW_VERSION = $(shell sed -n '/"node_modules\/playwright"/,/"version"/s/.*"version": "\([^"]*\)".*/\1/p' package-lock.json)
@@ -148,12 +150,13 @@ public/build/entrypoints.json:
 
 ##@ Base de données
 
-db: ## Crée la base, joue les migrations, crée et remplit le compte de démonstration
+db: ## Crée la base, joue les migrations, crée et remplit le compte de démonstration (super-admin), plus un compte collègue vide
 	$(CONSOLE) doctrine:database:create --if-not-exists
 	$(CONSOLE) doctrine:migrations:migrate --no-interaction --allow-no-migration
 	$(CONSOLE) app:compte:creer $(DEMO_EMAIL) --nom="Compte de démonstration" --mot-de-passe="$(DEMO_PASSWORD)" --si-absent
 	$(CONSOLE) app:demo:charger $(DEMO_EMAIL)
 	$(CONSOLE) app:admin:promouvoir $(DEMO_EMAIL)
+	$(CONSOLE) app:compte:creer $(COLLEAGUE_EMAIL) --nom="Collègue de démonstration" --mot-de-passe="$(DEMO_PASSWORD)" --si-absent
 
 e-mails-essai: ## Envoie un exemplaire de chaque e-mail : make e-mails-essai EMAIL=vous@exemple.fr (Mailpit en développement)
 	@test -n "$(EMAIL)" || (echo "Indiquez l'adresse : make e-mails-essai EMAIL=vous@exemple.fr" && exit 1)

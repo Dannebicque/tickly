@@ -11,6 +11,7 @@ Tous les e-mails de Tickly partagent un gabarit, une feuille de style et un pied
 | `retention_warning` | 14 jours avant l'effacement des scans | Service | Liens vers les épreuves |
 | `access_granted` | Accès complet offert (case « Prévenir par e-mail ») | Service | |
 | `access_reminder` | 14 jours avant la fin d'un accès offert | Service | |
+| `account_export` | Données envoyées par un administrateur (demande RGPD, avant une suppression) | Service | Lien signé vers une archive, 7 jours |
 
 **Service** (transactionnel) : suite d'une action sur le compte. Pas de lien de désinscription ; le pied dit pourquoi la personne reçoit le message. **Information** (nouveautés, lettre) : aucune pour l'instant ; `TicklyEmail::information()` exige un lien de désinscription, affiché dans le pied et envoyé en en-tête `List-Unsubscribe` avec la désinscription en un clic (RFC 8058).
 

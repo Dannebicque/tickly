@@ -1,0 +1,11 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Lien expiré{% endblock %}
+
+{% block body %}
+    <div style="max-width: 640px">
+        <twig:PageHead title="Ce lien ne fonctionne plus" lead="Le lien vers vos données vaut {{ days }} jours. Passé ce délai, l'archive est effacée." />
+        <p style="margin-top: 16px">Si votre compte existe encore, connectez-vous et téléchargez vos données depuis la page Compte. Sinon, écrivez à l'administrateur du service pour qu'il vous envoie un nouveau lien.</p>
+        <p style="margin-top: 16px"><a class="btn btn--primary" href="{{ path('app_login') }}">Se connecter</a></p>
+    </div>
+{% endblock %}

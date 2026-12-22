@@ -57,6 +57,8 @@ use App\Scan\ReviewCases;
 use App\Scan\ScanReaderException;
 use App\Scan\ScanStorage;
 use App\Scan\ScanSummary;
+use App\Usage\UsageKind;
+use App\Usage\UsageRecorder;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\ClickableInterface;
@@ -101,6 +103,7 @@ final class ExamController extends AbstractController
         private readonly ExamLock $lock,
         private readonly ExamImages $images,
         private readonly PrintJobs $printJobs,
+        private readonly UsageRecorder $usage,
     ) {
     }
 
@@ -141,6 +144,7 @@ final class ExamController extends AbstractController
             $slugger->assign($exam);
             $this->entityManager->persist($exam);
             $this->entityManager->flush();
+            $this->usage->record($user, UsageKind::ExamCreated);
 
             if (null !== $subject) {
                 $request->getSession()->set(self::PENDING_IMPORT.$exam->getId(), $subject);
@@ -198,6 +202,7 @@ final class ExamController extends AbstractController
         $copy = $duplicator->duplicate($exam);
         $this->entityManager->persist($copy);
         $this->entityManager->flush();
+        $this->usage->record($user, UsageKind::ExamCreated);
         $this->images->copy($exam, $copy);
         $this->addFlash('ok', \sprintf('Épreuve dupliquée : « %s ». Changez son titre et sa date si besoin, puis générez les copies.', $copy->getTitle()));
 
@@ -1013,6 +1018,7 @@ final class ExamController extends AbstractController
         $name = null === $copy
             ? \sprintf('copies-annotees-%s.pdf', $exam->getSlug())
             : \sprintf('copie-%s-%s.pdf', $exam->getSlug(), (new AsciiSlugger('fr'))->slug($rows[0]->student->getLastName().' '.$rows[0]->student->getFirstName())->lower());
+        $this->usage->record($user, UsageKind::AnnotatedCopies, \count($rows));
         $response = new BinaryFileResponse($output, headers: ['Content-Type' => 'application/pdf']);
         $response->setContentDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $name);
         $response->setPrivate();
@@ -1032,6 +1038,7 @@ final class ExamController extends AbstractController
             $exam->completeStep(ExamStep::Grades);
             $this->entityManager->flush();
         }
+        $this->usage->record($user, UsageKind::GradesExported);
 
         return new Response("\u{FEFF}".GradesCsv::of($sheet, $exam->isDone(ExamStep::Identification)), headers: [
             'Content-Type' => 'text/csv; charset=UTF-8',
