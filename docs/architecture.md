@@ -79,6 +79,8 @@ Le sujet se lit de haut en bas (`SubjectBlock.vue`) et un seul élément s'ouvre
 
 L'éditeur (îlot Vue) envoie le sujet entier en JSON (`PUT /epreuves/{slug}/sujet`, jeton CSRF dans l'en-tête `X-CSRF-Token`) une seconde après la dernière modification (`assets/vue/lib/autosave.js`). `App\Exam\SubjectMapper` valide la structure et remplace le sujet en base ; un refus renvoie un message lisible, affiché dans l'éditeur avec un bouton Réessayer. Après la génération des copies, un enregistrement les rend obsolètes (voir plus bas). À revoir avec la lecture des scans : un sujet déjà passé par les élèves ne devra plus être remplacé en entier.
 
+**Sujet ouvert deux fois.** L'éditeur reçoit la version du sujet (`SubjectMapper::version`, empreinte du contenu, sans colonne en base) et la renvoie à chaque enregistrement. Si le sujet enregistré n'est plus celui-là (autre onglet, autre appareil, import, barème ajusté), le serveur n'écrit rien et répond 409, code `stale`, avec la version actuelle ; l'envoi automatique s'arrête jusqu'à ce que l'enseignant abandonne ses modifications ou remplace la version enregistrée. La comparaison et l'écriture se font sous un verrou de ligne sur l'épreuve. Une requête sans `version` n'est pas contrôlée. Après une réponse perdue, `createSubjectSaver` renvoie d'abord le sujet déjà envoyé, pour ne pas prendre son propre enregistrement pour celui d'un autre. Entre onglets d'un même navigateur, `assets/vue/lib/tabs.js` (BroadcastChannel) prévient dès l'ouverture, puis à chaque enregistrement.
+
 ## Formats de sujet
 
 `src/Format/` lit les sujets écrits ailleurs et produit le modèle JSON de l'éditeur, ensuite validé par `SubjectMapper` :

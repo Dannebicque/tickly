@@ -57,6 +57,17 @@ final class SubjectMapper
     }
 
     /**
+     * Version d'un sujet : l'empreinte de son contenu. L'éditeur renvoie celle qu'il a chargée, pour ne pas
+     * écraser un sujet modifié entre-temps dans un autre onglet ou sur un autre appareil.
+     *
+     * @param list<array<string, mixed>> $items sujet au format toArray()
+     */
+    public static function version(array $items): string
+    {
+        return sha1(json_encode($items, \JSON_THROW_ON_ERROR));
+    }
+
+    /**
      * Remplace le sujet de l'épreuve par les éléments reçus.
      *
      * @param mixed $items liste décodée du JSON de l'éditeur

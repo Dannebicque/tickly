@@ -1,12 +1,12 @@
 <template>
     <div class="editor" :class="{ 'has-list': listInline, 'has-preview': previewInline }">
         <div class="editor__bar">
-            <h1>Questions</h1>
+            <h1 ref="title" tabindex="-1">Questions</h1>
             <div class="editor__state">
                 <p role="status">
-                    <span class="badge" :class="{ 'badge--ok': save.state === 'saved', 'badge--warn': save.state === 'error' }">
-                        <svg v-if="save.state === 'saved'" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="3" /></svg>
-                        {{ SAVE_LABELS[save.state] }}
+                    <span class="badge" :class="{ 'badge--ok': save.state === 'saved' && !outdated, 'badge--warn': save.state === 'error' || outdated }">
+                        <svg v-if="save.state === 'saved' && !outdated" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="3" /></svg>
+                        {{ outdated && save.state === 'saved' ? 'Version dépassée' : SAVE_LABELS[save.state] }}
                     </span>
                 </p>
                 <span class="note">{{ questionCount }} question{{ questionCount > 1 ? 's' : '' }}, {{ pointsLabel(totalPoints(items)) }}</span>
@@ -19,9 +19,20 @@
             </div>
             <div v-if="save.state === 'error'" class="editor__error">
                 <p role="alert">{{ save.error }}</p>
-                <button v-if="save.code === 'regrade'" type="button" class="btn btn--sm btn--primary" @click="confirmRegrade">Recalculer les notes et enregistrer</button>
+                <template v-if="save.code === 'stale'">
+                    <a class="btn btn--sm" :href="pageUrl" target="_blank" rel="noopener">Voir la version enregistrée<span class="sr-only"> (nouvel onglet)</span></a>
+                    <button type="button" class="btn btn--sm" @click="discardChanges">Abandonner mes modifications</button>
+                    <button type="button" class="btn btn--sm" @click="keepMine">Remplacer par ma version</button>
+                </template>
+                <button v-else-if="save.code === 'regrade'" type="button" class="btn btn--sm btn--primary" @click="confirmRegrade">Recalculer les notes et enregistrer</button>
                 <button v-else-if="save.code === 'locked'" type="button" class="btn btn--sm" @click="discardChanges">Revenir au sujet enregistré</button>
                 <button v-else type="button" class="btn btn--sm" @click="autosave.flush()">Réessayer</button>
+            </div>
+            <!-- Même sujet dans un autre onglet : la zone reste en place pour que son texte soit annoncé -->
+            <div class="editor__tabs" :class="{ 'is-empty': !tabNotice }">
+                <p role="status">{{ tabNotice }}</p>
+                <button v-if="tabNotice && outdated" type="button" class="btn btn--sm" @click="reload">Charger la dernière version</button>
+                <button v-else-if="tabNotice" type="button" class="btn btn--sm btn--ghost" @click="dismissTabs">Fermer ce message</button>
             </div>
         </div>
 
@@ -129,11 +140,12 @@ import SubjectBlock from '../components/SubjectBlock.vue';
 import SubjectBlockForm from '../components/SubjectBlockForm.vue';
 import SubjectList from '../components/SubjectList.vue';
 import PaperPreview from './PaperPreview.vue';
-import { createAutosave, putSubject } from '../lib/autosave.js';
+import { createAutosave, createSubjectSaver } from '../lib/autosave.js';
 import { EDITOR_KEY, createEditorStore } from '../lib/editorStore.js';
 import { toLatex } from '../lib/latexFormat.js';
 import { richToHtml } from '../lib/richText.js';
 import { appendixLetters, incompleteReason, issues, pointsLabel, questionNumber, questions, totalPoints } from '../lib/subject.js';
+import { createTabs } from '../lib/tabs.js';
 import { parseText, toText } from '../lib/textFormat.js';
 
 const props = defineProps({
@@ -143,6 +155,8 @@ const props = defineProps({
     /** Adresse d'enregistrement (PUT JSON) ; sans elle, l'éditeur ne sauvegarde pas. */
     saveUrl: { type: String, default: '' },
     csrfToken: { type: String, default: '' },
+    /** Version du sujet chargé (SubjectMapper::version) : un sujet modifié ailleurs entre-temps n'est pas écrasé */
+    version: { type: String, default: '' },
     /** Aperçu du barème d'une question (GET JSON) ; sans elle, pas d'aperçu. */
     scoringPreviewUrl: { type: String, default: '' },
     helpUrl: { type: String, default: '/aide#bareme-detaille' },
@@ -168,8 +182,17 @@ const SAVE_LABELS = { saved: 'Enregistré', pending: 'Modifications en attente',
 const save = reactive({ state: 'saved', error: '', code: '' });
 /* Copies générées et scans déposés : l'enseignant a accepté que les notes changent (une fois pour la page) */
 const regrade = ref(false);
+const saver = createSubjectSaver({
+    url: props.saveUrl,
+    csrfToken: props.csrfToken,
+    version: props.version,
+    onSaved: (version) => {
+        outdated.value = false;
+        tabs?.saved(version);
+    },
+});
 const autosave = createAutosave({
-    save: (items) => (props.saveUrl ? putSubject(props.saveUrl, props.csrfToken, items, fetch, { regrade: regrade.value }) : Promise.resolve()),
+    save: (items) => (props.saveUrl ? saver.save(items, { regrade: regrade.value }) : Promise.resolve()),
     onChange: (status) => Object.assign(save, status),
 });
 
@@ -185,11 +208,66 @@ const discardChanges = () => {
     window.location.reload();
 };
 
+/* Même sujet ouvert dans un autre onglet : prévenir dès l'ouverture, puis quand l'autre onglet enregistre */
+const title = ref(null);
+const otherTabs = ref(0);
+const tabsDismissed = ref(false);
+const outdated = ref(false);
+const pageUrl = window.location.pathname;
+let tabs = null;
+const stale = computed(() => save.state === 'error' && save.code === 'stale');
+const tabNotice = computed(() => {
+    if (stale.value) return '';
+    if (outdated.value) return 'Ce sujet vient d\'être modifié dans un autre onglet : la version affichée ici est dépassée.';
+    if (otherTabs.value && !tabsDismissed.value) return 'Ce sujet est aussi ouvert dans un autre onglet. Modifiez-le dans un seul onglet à la fois.';
+    return '';
+});
+const dismissTabs = () => {
+    tabsDismissed.value = true;
+    title.value.focus();
+};
+const reload = () => window.location.reload();
+const openTabs = () => {
+    if (!props.saveUrl) return;
+    tabs = createTabs({
+        name: `tickly-sujet:${props.saveUrl}`,
+        onOthers: (count) => {
+            otherTabs.value = count;
+            if (!count) tabsDismissed.value = false;
+        },
+        onSaved: (version) => (outdated.value = version !== saver.version),
+    });
+};
+const closeTabs = () => {
+    tabs?.close();
+    tabs = null;
+};
+const onPageShow = (event) => {
+    if (event.persisted && !tabs) openTabs();
+};
+const onVisible = () => {
+    if (document.visibilityState === 'visible') tabs?.refresh();
+};
+
+/* Conflit : la version de cet onglet remplace celle enregistrée ailleurs */
+const keepMine = () => {
+    applyText();
+    saver.overwrite();
+    autosave.flush();
+    title.value.focus();
+};
+
 /* Prévenir avant de quitter la page avec des modifications non envoyées */
 const beforeUnload = (event) => {
     if (discarding || !autosave.hasUnsavedChanges()) return;
-    autosave.flush();
+    if (!stale.value) autosave.flush();
     event.preventDefault();
+};
+/* Les liens de Tickly (Turbo) ne passent pas par beforeunload : en cas de conflit, rien ne serait enregistré */
+const beforeVisit = (event) => {
+    if (!stale.value || discarding) return;
+    if (window.confirm('Vos dernières modifications ne sont pas enregistrées. Quitter cette page et les abandonner ?')) discarding = true;
+    else event.preventDefault();
 };
 
 /* Sujet : rien d'ouvert à l'arrivée, sauf si la seule question est encore vide */
@@ -433,10 +511,20 @@ if (['text', 'latex'].includes(props.initialMode)) setMode(props.initialMode);
 
 onMounted(() => {
     window.addEventListener('beforeunload', beforeUnload);
+    window.addEventListener('pagehide', closeTabs);
+    window.addEventListener('pageshow', onPageShow);
+    document.addEventListener('visibilitychange', onVisible);
+    document.addEventListener('turbo:before-visit', beforeVisit);
+    openTabs();
     window.addEventListener('resize', onResize);
 });
 onBeforeUnmount(() => {
     window.removeEventListener('beforeunload', beforeUnload);
+    window.removeEventListener('pagehide', closeTabs);
+    window.removeEventListener('pageshow', onPageShow);
+    document.removeEventListener('visibilitychange', onVisible);
+    document.removeEventListener('turbo:before-visit', beforeVisit);
+    closeTabs();
     window.removeEventListener('resize', onResize);
     // Quitter l'écran sans perdre la dernière saisie
     applyText();

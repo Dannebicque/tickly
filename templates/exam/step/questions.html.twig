@@ -1,5 +1,8 @@
 {% extends 'exam/_layout.html.twig' %}
 
+{# Pas de copie en cache : « Précédent » afficherait le sujet d'avant les dernières modifications #}
+{% block meta %}<meta name="turbo-cache-control" content="no-cache">{% endblock %}
+
 {% block body %}
     {% if lock.isLocked(exam) %}
         {{ include('exam/_lock_notice.html.twig') }}
@@ -8,6 +11,7 @@
     {# Îlot Vue : le sujet modifié sur place, la liste des questions et l'aperçu masquables. Il reprend le titre de l'écran. #}
     <div {{ vue_component('QuestionEditor', {
         subject: subject,
+        version: version,
         examTitle: exam.title,
         paper: copy_preview(exam),
         initialMode: mode,

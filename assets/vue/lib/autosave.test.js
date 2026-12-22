@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
-import { createAutosave, putSubject } from './autosave.js';
+import { createAutosave, createSubjectSaver, putSubject } from './autosave.js';
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -97,4 +97,77 @@ test('copies générées : le code du serveur est relayé, la confirmation des n
     await autosave.flush();
     assert.equal(autosave.status.state, 'error');
     assert.equal(autosave.status.code, 'locked');
+});
+
+test('sujet modifié ailleurs : les envois automatiques s’arrêtent jusqu’au choix de l’enseignant', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const sent = [];
+    let stale = true;
+    const autosave = createAutosave({
+        save: async (v) => {
+            sent.push(v);
+            if (stale) throw Object.assign(new Error('Modifié ailleurs.'), { code: 'stale' });
+        },
+        delay: 100,
+    });
+    autosave.schedule('a');
+    await autosave.flush();
+    autosave.schedule('b');
+    mock.timers.tick(500);
+    await tick();
+    assert.deepEqual(sent, ['a']);
+    assert.equal(autosave.status.code, 'stale', 'le message reste affiché pendant la saisie');
+
+    stale = false;
+    await autosave.flush();
+    assert.deepEqual(sent, ['a', 'b'], 'la dernière saisie est envoyée');
+    assert.equal(autosave.status.state, 'saved');
+    mock.timers.reset();
+});
+
+/** Serveur simulé : même règle que ExamController::storeSubject, la version est le contenu. */
+function fakeServer(initial) {
+    const server = { subject: JSON.stringify(initial), loseResponse: false };
+    server.fetch = async (url, init) => {
+        const { items, version } = JSON.parse(init.body);
+        const next = JSON.stringify(items);
+        if (version !== server.subject && next !== server.subject) {
+            return { ok: false, status: 409, json: async () => ({ error: 'Modifié ailleurs.', code: 'stale', version: server.subject }) };
+        }
+        server.subject = next;
+        if (server.loseResponse) throw new TypeError('Failed to fetch');
+        return { ok: true, json: async () => ({ version: next }) };
+    };
+    server.tab = (onSaved) => createSubjectSaver({ url: '/s', csrfToken: 'jeton', version: server.subject, onSaved, fetchImpl: server.fetch });
+    return server;
+}
+
+test('deux onglets : le second n’écrase pas le premier, sauf si l’enseignant le demande', async () => {
+    const server = fakeServer(['départ']);
+    const saved = [];
+    const first = server.tab((version) => saved.push(version));
+    const second = server.tab();
+
+    await first.save(['un']);
+    await first.save(['un', 'suite']);
+    assert.equal(saved.length, 2, 'un onglet seul enregistre sans conflit');
+
+    await assert.rejects(second.save(['deux']), { code: 'stale' });
+    assert.equal(server.subject, '["un","suite"]');
+
+    second.overwrite();
+    await second.save(['deux']);
+    assert.equal(server.subject, '["deux"]');
+    await assert.rejects(first.save(['un', 'fin']), { code: 'stale' });
+});
+
+test('réponse perdue : l’onglet ne se met pas en conflit avec lui-même', async () => {
+    const server = fakeServer(['départ']);
+    const tab = server.tab();
+    server.loseResponse = true;
+    await assert.rejects(tab.save(['a']), /Connexion perdue/);
+    server.loseResponse = false;
+
+    await tab.save(['a', 'b']);
+    assert.equal(server.subject, '["a","b"]');
 });

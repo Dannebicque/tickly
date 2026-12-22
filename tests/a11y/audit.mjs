@@ -59,6 +59,8 @@ const PAGES = [
     '/epreuves/thermo/identification',
     '/epreuves/derivation/questions?ouverte=1',
     '/epreuves/derivation/questions?texte=1',
+    '/epreuves/derivation/questions?onglets=1',
+    '/epreuves/derivation/questions?conflit=1',
     // Administration : le compte de démonstration est super-admin (make db)
     '/admin',
     '/admin/sante',
@@ -78,6 +80,7 @@ let failures = 0;
  * Ouvre la page. « ?erreurs=1 » envoie le formulaire vide pour auditer l'affichage des erreurs ;
  * « ?modifier=1 » ouvre la modification de la première liste (« modifier=erreurs » l'envoie avec un nom vide) ;
  * « ?ouverte=1 » ouvre une question, ses réglages, l'aperçu de la copie et un menu ; « ?texte=1 » passe le sujet en texte ;
+ * « ?onglets=1 » ouvre le même sujet dans un autre onglet ; « ?conflit=1 » simule un sujet modifié ailleurs (rien n'est enregistré) ;
  * « ?mdp=1 » envoie vide le formulaire du mot de passe (compte) ; « ?apercu=1 » colle une liste d'élèves et affiche son aperçu ; « ?premiere=1 » ouvre le premier lien du tableau ;
  * « ?offrir=1 » ouvre le formulaire d'accès complet du premier inscrit (« offrir=erreurs » l'envoie vide) ;
  * « ?supprimer=1 » ouvre la suppression du compte collègue (« supprimer=erreurs » l'envoie vide : rien n'est supprimé) ;
@@ -147,6 +150,14 @@ async function open(page, path) {
     } else if (query === 'texte=1') {
         await page.getByRole('button', { name: /^Autres actions/ }).click();
         await page.getByRole('menuitem', { name: 'Modifier tout le sujet en texte' }).click();
+    } else if (query === 'onglets=1') {
+        await (await page.context().newPage()).goto(BASE_URL + url, { waitUntil: 'networkidle' });
+        await page.getByText('aussi ouvert dans un autre onglet').waitFor();
+    } else if (query === 'conflit=1') {
+        await page.route('**/sujet', (route) => route.fulfill({ status: 409, json: { error: 'Ce sujet a été modifié ailleurs.', code: 'stale', version: 'x' } }));
+        await page.getByRole('button', { name: 'Modifier la question 1' }).click();
+        await page.locator('.block-form textarea').first().fill('Énoncé modifié');
+        await page.getByRole('button', { name: 'Remplacer par ma version' }).waitFor();
     } else if (query === 'premiere=1') {
         await page.locator('main tbody a').first().click();
         await page.waitForLoadState('networkidle');
@@ -188,6 +199,9 @@ for (const colorScheme of ['light', 'dark']) {
             // La barre de débogage Symfony n'existe qu'en développement
             .exclude('.sf-toolbar')
             .analyze();
+        // Remettre l'onglet audité dans son état normal pour l'écran suivant
+        await page.unroute('**/sujet');
+        for (const other of context.pages().filter((p) => p !== page)) await other.close();
 
         if (violations.length === 0) {
             console.log(`✓ ${colorScheme.padEnd(5)} ${path}`);

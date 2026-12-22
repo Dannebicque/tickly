@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Controller;
 
 use App\Entity\Exam;
+use App\Entity\Section;
 use App\Entity\User;
 use App\Exam\ExamStep;
 use App\Exam\FinalGrade;
@@ -158,7 +159,8 @@ final class ExamControllerTest extends WebTestCase
         ], $token);
 
         self::assertResponseIsSuccessful();
-        self::assertSame(['questions' => 2, 'totalPoints' => 3.5], json_decode((string) $client->getResponse()->getContent(), true));
+        $saved = json_decode((string) $client->getResponse()->getContent(), true);
+        self::assertSame([2, 3.5], [$saved['questions'], $saved['totalPoints']]);
 
         $exam = $this->exam($teacher, 'derivee');
         self::assertCount(3, $exam->getItems());
@@ -167,6 +169,38 @@ final class ExamControllerTest extends WebTestCase
         // Le sujet enregistré revient dans l'éditeur au chargement suivant
         $client->request('GET', '/epreuves/derivee/questions');
         self::assertSame('Dérivée de $x^2$ ?', $this->editorProps($client)['subject'][1]['e']);
+        self::assertSame($saved['version'], $this->editorProps($client)['version'], 'La version ne dépend pas de l\'aller-retour en base.');
+        self::assertSelectorExists('meta[name="turbo-cache-control"][content="no-cache"]');
+    }
+
+    public function testASubjectChangedInAnotherTabIsNotOverwritten(): void
+    {
+        $client = self::createLoggedInClient(teacher: $teacher);
+        $this->persistExam($teacher, 'onglets');
+        $client->request('GET', '/epreuves/onglets/questions');
+        ['csrfToken' => $token, 'version' => $opened] = $this->editorProps($client);
+
+        // Premier onglet
+        $this->putSubject($client, 'onglets', [['k' => 'sec', 't' => 'Premier onglet']], $token, $opened);
+        self::assertResponseIsSuccessful();
+        $first = json_decode((string) $client->getResponse()->getContent(), true)['version'];
+
+        // Second onglet, ouvert avant : refusé, rien n'est écrasé
+        $second = [['k' => 'sec', 't' => 'Second onglet']];
+        $this->putSubject($client, 'onglets', $second, $token, $opened);
+        self::assertResponseStatusCodeSame(409);
+        $refusal = json_decode((string) $client->getResponse()->getContent(), true);
+        self::assertSame(['stale', $first], [$refusal['code'], $refusal['version']]);
+        self::assertSame('Premier onglet', $this->sectionTitle($teacher, 'onglets'));
+
+        // Même contenu que la version enregistrée : pas de conflit
+        $this->putSubject($client, 'onglets', [['k' => 'sec', 't' => 'Premier onglet']], $token, $opened);
+        self::assertResponseIsSuccessful();
+
+        // « Remplacer par ma version » : la modification porte sur la version signalée
+        $this->putSubject($client, 'onglets', $second, $token, $refusal['version']);
+        self::assertResponseIsSuccessful();
+        self::assertSame('Second onglet', $this->sectionTitle($teacher, 'onglets'));
     }
 
     public function testEditorSaveIsRefusedWithoutAValidToken(): void
@@ -417,22 +451,30 @@ final class ExamControllerTest extends WebTestCase
     /**
      * Les propriétés passées à l'îlot Vue de l'éditeur.
      *
-     * @return array{subject: list<array<string, mixed>>, initialMode: string, csrfToken: string}
+     * @return array{subject: list<array<string, mixed>>, version: string, initialMode: string, csrfToken: string}
      */
     private function editorProps(KernelBrowser $client): array
     {
         $json = $client->getCrawler()->filter('[data-symfony--ux-vue--vue-component-value="QuestionEditor"]')->attr('data-symfony--ux-vue--vue-props-value');
 
-        /* @var array{subject: list<array<string, mixed>>, initialMode: string, csrfToken: string} */
+        /* @var array{subject: list<array<string, mixed>>, version: string, initialMode: string, csrfToken: string} */
         return json_decode((string) $json, true, flags: \JSON_THROW_ON_ERROR);
     }
 
     /** @param list<array<string, mixed>> $items */
-    private function putSubject(KernelBrowser $client, string $slug, array $items, string $token): void
+    private function putSubject(KernelBrowser $client, string $slug, array $items, string $token, ?string $version = null): void
     {
         $client->request('PUT', '/epreuves/'.$slug.'/sujet', server: [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_X_CSRF_TOKEN' => $token,
-        ], content: json_encode(['items' => $items], \JSON_THROW_ON_ERROR));
+        ], content: json_encode(['items' => $items] + (null === $version ? [] : ['version' => $version]), \JSON_THROW_ON_ERROR));
+    }
+
+    private function sectionTitle(User $owner, string $slug): string
+    {
+        $section = $this->exam($owner, $slug)->getItems()->first();
+        self::assertInstanceOf(Section::class, $section);
+
+        return $section->getTitle();
     }
 }
