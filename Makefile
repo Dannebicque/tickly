@@ -43,7 +43,7 @@ c ?=
 
 .PHONY: help install image-prod image-prod-check doctor build up down restart ps logs logs-php logs-scans worker-restart vite sh sh-node \
 	console composer npm vendor node_modules audit assets watch db db-reset super-admin \
-	test test-php test-js test-scanner cs cs-fix lint stan qa a11y a11y-host copie ci reset
+	test test-php test-js test-scanner cs cs-fix lint stan qa a11y a11y-clavier a11y-host copie ci reset
 
 ##@ Premiers pas
 
@@ -214,13 +214,19 @@ stan: ## Analyse statique (PHPStan)
 
 qa: cs lint stan test ## Vérifications de la CI : style, lint, PHPStan, tests
 
-a11y: ## Audit axe-core clair et sombre de la stack lancée (Playwright en Docker)
+a11y: ## Audit axe-core puis tests au clavier de la stack lancée (Playwright en Docker)
 	docker run --rm --network host --ipc host -v "$(CURDIR)":/app -w /app \
 		-e BASE_URL=$(APP_URL) -e A11Y_EMAIL=$(DEMO_EMAIL) -e A11Y_PASSWORD=$(DEMO_PASSWORD) \
-		$(PW_IMAGE) node tests/a11y/audit.mjs
+		$(PW_IMAGE) sh -c 'node tests/a11y/audit.mjs && node tests/a11y/clavier.mjs'
 
-a11y-host: ## Même audit avec Node et Playwright installés sur la machine
+a11y-clavier: ## Tests au clavier seuls (c="onglets" pour ceux dont le nom contient ce mot)
+	docker run --rm --network host --ipc host -v "$(CURDIR)":/app -w /app \
+		-e BASE_URL=$(APP_URL) -e A11Y_EMAIL=$(DEMO_EMAIL) -e A11Y_PASSWORD=$(DEMO_PASSWORD) \
+		$(PW_IMAGE) node tests/a11y/clavier.mjs $(c)
+
+a11y-host: ## Même audit et mêmes tests avec Node et Playwright installés sur la machine
 	BASE_URL=$(APP_URL) A11Y_EMAIL=$(DEMO_EMAIL) A11Y_PASSWORD=$(DEMO_PASSWORD) npm run a11y
+	BASE_URL=$(APP_URL) A11Y_EMAIL=$(DEMO_EMAIL) A11Y_PASSWORD=$(DEMO_PASSWORD) npm run a11y:clavier
 
 copie: ## Génère avec Typst var/copie-exemple.pdf (maquette) et var/copies-exemple.pdf (épreuve d'exemple)
 	$(CONSOLE) app:copie:rendre

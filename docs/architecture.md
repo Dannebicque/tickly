@@ -81,6 +81,10 @@ Connexion par adresse e-mail et mot de passe (`form_login`, 12 caractères minim
 
 Le sujet se lit de haut en bas (`SubjectBlock.vue`) et un seul élément s'ouvre à la fois, sur place (`SubjectBlockForm.vue`). La liste des questions et l'aperçu de la copie se masquent : la liste est affichée d'office et ce choix est retenu sur l'appareil (`localStorage`), l'aperçu est masqué d'office. Sans la place à côté du sujet, ils s'ouvrent en panneau. Les seuils de largeur sont dans `QuestionEditor.vue`, pas dans le CSS. L'état et les actions sont dans `assets/vue/lib/editorStore.js` ; supprimer renvoie l'opération inverse, et non une copie de l'ancien sujet : « Annuler » ne perd donc pas ce qui a été saisi entre-temps.
 
+## Focus et annonces
+
+Turbo remplace la page sans la recharger : le focus serait perdu à chaque écran. `assets/lib/pageFocus.js` le place sur le récapitulatif des erreurs, le message de réussite ou, à défaut, le titre (`h1`). Un résultat affiché plus bas (aperçu d'une liste, vérification d'un import) porte `data-page-focus`. `assets/lib/frameFocus.js` rend le focus au même élément quand une zone se recharge seule. Un bouton occupé pendant un envoi prend `aria-disabled`, pas `disabled`, qui ferait perdre le focus. `tests/a11y/clavier.mjs` vérifie tout cela ; la passe au lecteur d'écran suit [verification-lecteur-ecran.md](verification-lecteur-ecran.md).
+
 ## Enregistrement du sujet
 
 L'éditeur (îlot Vue) envoie le sujet entier en JSON (`PUT /epreuves/{slug}/sujet`, jeton CSRF dans l'en-tête `X-CSRF-Token`) une seconde après la dernière modification (`assets/vue/lib/autosave.js`). `App\Exam\SubjectMapper` valide la structure et remplace le sujet en base ; un refus renvoie un message lisible, affiché dans l'éditeur avec un bouton Réessayer. Après la génération des copies, un enregistrement les rend obsolètes (voir plus bas). À revoir avec la lecture des scans : un sujet déjà passé par les élèves ne devra plus être remplacé en entier.

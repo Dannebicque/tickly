@@ -5,6 +5,7 @@
  */
 import { startStimulusApp } from '@symfony/reprise/stimulus';
 import { registerVueControllerComponents } from '@symfony/ux-vue';
+import { startPageFocus } from './lib/pageFocus.js';
 import './styles/app.css';
 
 // UX Vue attend un contexte « à la webpack » (fonction + keys()) : on l'adapte depuis import.meta.glob,
@@ -14,4 +15,5 @@ const vueContext = (key) => vueModules[key.replace('./', './vue/controllers/')](
 vueContext.keys = () => Object.keys(vueModules).map((path) => path.replace('./vue/controllers/', './'));
 registerVueControllerComponents(vueContext);
 
+startPageFocus();
 startStimulusApp();

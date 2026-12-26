@@ -6,7 +6,7 @@
 {% set n = check.questions %}
 {% set plural = n > 1 ? 's' %}
 <section class="import-check" aria-labelledby="import-check-title">
-    <h2 id="import-check-title" tabindex="-1">Vérification : {{ n }} question{{ plural }} reconnue{{ plural }}, {{ check.points|fr_number }} point{{ check.points > 1 ? 's' }}</h2>
+    <h2 id="import-check-title" tabindex="-1" data-page-focus>Vérification : {{ n }} question{{ plural }} reconnue{{ plural }}, {{ check.points|fr_number }} point{{ check.points > 1 ? 's' }}</h2>
     <p style="margin-top: 8px">
         Format lu : {{ check.format.label }}.
         {% if check.replace and check.existing > 0 %}

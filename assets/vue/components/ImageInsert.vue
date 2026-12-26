@@ -18,7 +18,7 @@
                 <option v-for="(t, i) in targets" :key="t.label" :value="i">{{ t.label }}</option>
             </select>
         </div>
-        <button class="btn btn--sm btn--primary" type="button" :disabled="sending" @click="insert">{{ sending ? 'Envoi…' : 'Insérer l\'image' }}</button>
+        <button class="btn btn--sm btn--primary" type="button" :aria-disabled="sending ? 'true' : undefined" @click="insert">{{ sending ? 'Envoi…' : 'Insérer l\'image' }}</button>
         <p class="field-error" role="alert">{{ error }}</p>
     </div>
 </template>
@@ -62,6 +62,7 @@ const onFile = (event) => {
 };
 
 const insert = async () => {
+    if (sending.value) return;
     tried.value = true;
     if (!file.value) {
         error.value = 'Choisissez d\'abord un fichier PNG ou JPEG.';
