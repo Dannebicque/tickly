@@ -23,6 +23,7 @@
         </twig:Alert>
     {% endif %}
 
+    {{ include('account/_storage_warning.html.twig') }}
     <div class="grid-2">
         <div>
             {% if not copiesReady %}

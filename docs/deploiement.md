@@ -51,6 +51,7 @@ Ouvrez `.env` et complétez chaque ligne. Les points importants :
 - `MAILER_DSN` : `smtp://utilisateur:motdepasse@smtp.exemple.fr:587` (STARTTLS) ou `smtps://…:465` (SSL). Testez l'envoi à l'étape 4.
 - `MAILER_SENDER` : une adresse que votre SMTP a le droit d'utiliser (SPF/DKIM du domaine), sinon les messages partent en indésirables.
 - Pages Confidentialité et Mentions légales : elles reprennent `TICKLY_PUBLISHER_NAME`, `TICKLY_PUBLISHER_ADDRESS`, `TICKLY_SUPPORT_EMAIL` et `TICKLY_HOSTING` (hébergeur : nom, adresse, téléphone). Remplissez-les et relisez les deux pages avant d'ouvrir les inscriptions.
+- Garde-fous contre les abus : `TICKLY_REGISTRATIONS_PER_HOUR` (20 comptes par heure et par connexion), `TICKLY_REGISTRATIONS_PER_DAY` (200 comptes en 24 heures) et `TICKLY_STORAGE_PER_ACCOUNT_MB` (2048 Mo par compte). `0` coupe la limite ; absents, ces réglages prennent les valeurs entre parenthèses. Réglez la place par compte selon le disque du serveur et le nombre d'inscrits attendu. Après un changement : `docker compose up -d`.
 - Pied des e-mails : `MAILER_REPLY_TO` (adresse qui reçoit les réponses), `TICKLY_PUBLISHER_NAME` et `TICKLY_PUBLISHER_ADDRESS` (éditeur du service), `TICKLY_SUPPORT_EMAIL`, `TICKLY_PRIVACY_URL`, `TICKLY_LEGAL_URL`. Une valeur vide retire sa ligne ; voir [e-mails.md](e-mails.md). Désactivez le suivi des ouvertures et des clics si votre fournisseur SMTP en propose : le pied des e-mails annonce qu'il n'y en a pas.
 
 ## 3. Premier démarrage
@@ -118,6 +119,12 @@ docker compose build && docker compose up -d --wait
 ```
 
 `./deploy.sh` remet ensuite sur `main`. Une migration déjà jouée ne s'annule pas d'elle-même : restaurez la sauvegarde de la base si la version précédente ne la comprend pas.
+
+### Dépendances vulnérables
+
+Chaque jour, GitHub Actions compare les versions figées (Composer, npm, pip) aux failles connues (`.github/workflows/dependances.yaml`). À partir d'une gravité moyenne (toute gravité pour Python), une issue « Dépendances vulnérables » s'ouvre, assignée au propriétaire du dépôt ; elle se ferme seule une fois les versions corrigées. Le même contrôle se lance avec `make audit`. Il ne couvre pas les images de base : c'est le rôle de `./deploy.sh --pull`.
+
+GitHub suspend les contrôles programmés d'un dépôt public resté 60 jours sans activité : relancez-le alors depuis l'onglet Actions.
 
 ## 6. Sauvegardes
 

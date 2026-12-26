@@ -65,6 +65,15 @@
         {% endif %}
     </section>
 
+    <section aria-labelledby="inscriptions-titre" style="margin-top: 24px">
+        <h2 id="inscriptions-titre">Inscriptions</h2>
+        {% set created = registrations.lastDay %}
+        <p style="margin: 4px 0 0">{{ created|fr_number }} compte{{ created > 1 ? 's' }} créé{{ created > 1 ? 's' }} ces dernières 24 heures, {{ registrations.dailyLimit is null ? 'sans limite' : 'pour une limite de ' ~ registrations.dailyLimit|fr_number }}.</p>
+        {% if registrations.dayFull %}
+            <twig:Alert type="warn"><p><b>Les inscriptions sont en pause</b> : la limite est atteinte. Si ces comptes sont légitimes, augmentez <code>TICKLY_REGISTRATIONS_PER_DAY</code> dans le fichier <code>.env</code> du serveur, puis lancez <code>docker compose up -d</code>. Sinon, suspendez-les depuis les <a href="{{ path('app_admin_users') }}">inscrits</a> : la pause se lève d'elle-même quand ils ont plus de 24 heures.</p></twig:Alert>
+        {% endif %}
+    </section>
+
     <section aria-labelledby="espace-titre" style="margin-top: 24px">
         <h2 id="espace-titre">Place occupée</h2>
         <dl class="identity">
