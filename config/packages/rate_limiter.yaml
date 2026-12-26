@@ -1,3 +1,8 @@
-# Nécessaire à login_throttling (config/packages/security.yaml)
+# Nécessaire aussi à login_throttling (config/packages/security.yaml)
 framework:
-    rate_limiter: ~
+    rate_limiter:
+        # Comptes créés depuis une même connexion, par heure (App\Account\RegistrationLimit)
+        registration:
+            policy: sliding_window
+            limit: '%env(int:TICKLY_REGISTRATIONS_PER_HOUR)%'
+            interval: '1 hour'

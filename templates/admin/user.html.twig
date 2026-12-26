@@ -18,6 +18,8 @@
                 <dt>Adresse e-mail</dt><dd>{{ account.email }} ({{ account.emailVerified ? 'confirmée' : 'à confirmer' }})</dd>
                 <dt>Inscription</dt><dd>{{ account.createdAt|fr_date }}</dd>
                 <dt>Dernière connexion</dt><dd>{{ account.lastLoginAt|fr_date('jamais') }}</dd>
+                {% set storage = account_storage(account) %}
+                <dt>Place occupée</dt><dd>{{ storage.used|fr_bytes }}{{ storage.limit is null ? '' : ' sur ' ~ storage.limit|fr_bytes }}</dd>
                 <dt>Épreuves</dt><dd>{{ exams|fr_number }}</dd>
                 {% for kind in kinds|filter(k => k.value != 'epreuve-creee') %}
                     <dt>{{ kind.label }}<span class="sr-only">, 12 derniers mois</span></dt><dd>{{ usage[kind.value]|fr_number }}</dd>

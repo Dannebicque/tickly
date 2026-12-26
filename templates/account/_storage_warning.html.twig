@@ -1,0 +1,7 @@
+{# Prévient avant que le plafond de stockage ne bloque un envoi. Paramètre facultatif : storage (StorageUsage). #}
+{% set storage = storage ?? account_storage(app.user) %}
+{% if storage.nearlyFull %}
+    <twig:Alert type="warn">
+        <p><b>{{ storage.full ? 'Votre espace est plein' : 'Votre espace est bientôt plein' }}</b> : {{ storage.used|fr_bytes }} sur {{ storage.limit|fr_bytes }}. {{ storage.full ? 'Vous ne pouvez plus déposer de scans ni générer de copies.' : 'Une fois plein, vous ne pourrez plus déposer de scans ni générer de copies.' }} Supprimez d'anciens scans ou des épreuves terminées.</p>
+    </twig:Alert>
+{% endif %}

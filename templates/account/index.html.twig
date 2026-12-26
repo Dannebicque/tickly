@@ -5,6 +5,7 @@
 {% block body %}
     <twig:PageHead title="Compte" lead="Votre nom, votre mot de passe et l'offre de votre compte." />
     {{ include('account/_email_banner.html.twig') }}
+    {{ include('account/_storage_warning.html.twig') }}
 
     <div class="grid-2">
         <div>
@@ -35,12 +36,21 @@
                 <p style="margin-top: 8px">Pas de limite de sujets, {{ plan.until ? 'jusqu\'au ' ~ plan.until|fr_date ~ ' inclus' : 'sans limite de durée' }}.{% if plan.until %} Vos épreuves restent ensuite.{% endif %}</p>
             {% else %}
                 <h2>Votre offre</h2>
-                <p style="margin-top: 8px">Aucune limite n'est appliquée pour l'instant : vous générez et corrigez autant d'épreuves que vous voulez.</p>
+                <p style="margin-top: 8px">Pas de limite d'épreuves pour l'instant : vous en générez et corrigez autant que vous voulez, dans la place de votre compte.</p>
             {% endif %}
             {% if is_granted('ROLE_SUPER_ADMIN') %}
                 <h2 style="margin-top: 20px">Administration</h2>
                 <p style="margin-top: 8px">Vous êtes super-admin de cette instance. <a href="{{ path('app_admin') }}">Ouvrir l'administration</a> : tableau de bord, inscrits, santé du service, journal.</p>
             {% endif %}
+            {% set storage = account_storage(app.user) %}
+            <h2 style="margin-top: 20px">Place occupée</h2>
+            {% if storage.limit is null %}
+                <p style="margin-top: 8px">{{ storage.used|fr_bytes }}, sans plafond.</p>
+            {% else %}
+                <p style="margin: 8px 0">{{ storage.used|fr_bytes }} sur {{ storage.limit|fr_bytes }} ({{ storage.percent == 0 and storage.used > 0 ? 'moins de 1' : storage.percent }} %).</p>
+                <div class="progress" aria-hidden="true"><i style="width: {{ storage.percent }}%"></i></div>
+            {% endif %}
+            <p class="note" style="margin-top: 8px">Vos scans, vos copies générées et les images de vos sujets. Pour libérer de la place, supprimez d'anciens scans ou des épreuves terminées.</p>
             <h2 style="margin-top: 20px">Données</h2>
             <p style="margin-top: 8px">Les scans sont effacés 6 mois après leur dépôt, avec un e-mail 14 jours avant ; les notes restent. <a href="{{ mail_identity.privacyUrl ?? path('app_privacy') }}">Confidentialité</a> dit tout ce que Tickly garde, et combien de temps.</p>
             <form method="post" action="{{ path('app_account_export') }}" style="margin-top: 12px">

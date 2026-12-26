@@ -33,6 +33,7 @@ make a11y           # audit axe-core clair + sombre, puis tests au clavier (stac
 make a11y-clavier   # tests au clavier seuls ; c="onglets" pour n'en lancer que quelques-uns
 make copie          # var/copie-exemple.pdf avec Typst
 make ci             # qa + a11y + copie
+make audit          # failles connues dans les dépendances (contrôle quotidien en CI : dependances.yaml)
 make doctor         # diagnostic Docker, horloge, disque, réseau, ports
 ```
 

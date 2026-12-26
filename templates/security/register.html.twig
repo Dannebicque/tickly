@@ -7,17 +7,21 @@
         <h1 tabindex="-1">Créer un compte</h1>
         <p class="lead">Gratuit, sans carte bancaire. Vous écrivez votre première épreuve juste après.</p>
 
-        {{ include('form/_error_summary.html.twig') }}
+        {% if paused ?? false %}
+            <twig:Alert type="warn"><p><b>Les inscriptions sont en pause.</b> Trop de comptes ont été créés aujourd'hui : réessayez demain.</p></twig:Alert>
+        {% else %}
+            {{ include('form/_error_summary.html.twig') }}
 
-        {{ form_start(form, {attr: {class: 'auth__form', novalidate: 'novalidate'}}) }}
-            {{ form_row(form.displayName) }}
-            {{ form_row(form.email) }}
-            {{ form_row(form.plainPassword) }}
-            <p class="note">Votre nom et votre adresse servent à ouvrir et à gérer votre compte, rien d'autre. Vos droits et les durées de conservation sont dans la page <a href="{{ mail_identity.privacyUrl ?? path('app_privacy') }}">Confidentialité</a>.</p>
-            <div class="row" style="margin-top: var(--space-4)">
-                <button class="btn btn--primary" type="submit">Créer mon compte</button>
-            </div>
-        {{ form_end(form) }}
+            {{ form_start(form, {attr: {class: 'auth__form', novalidate: 'novalidate'}}) }}
+                {{ form_row(form.displayName) }}
+                {{ form_row(form.email) }}
+                {{ form_row(form.plainPassword) }}
+                <p class="note">Votre nom et votre adresse servent à ouvrir et à gérer votre compte, rien d'autre. Vos droits et les durées de conservation sont dans la page <a href="{{ mail_identity.privacyUrl ?? path('app_privacy') }}">Confidentialité</a>.</p>
+                <div class="row" style="margin-top: var(--space-4)">
+                    <button class="btn btn--primary" type="submit">Créer mon compte</button>
+                </div>
+            {{ form_end(form) }}
+        {% endif %}
 
         <p class="auth__switch">Déjà un compte ? <a href="{{ path('app_login') }}">Se connecter</a></p>
     </div>
