@@ -76,6 +76,8 @@ docker compose logs worker scanner database
 2. Créez un compte depuis « Inscription » (ou en ligne de commande, ci-dessous). L'e-mail de confirmation doit arriver.
 3. Créez une épreuve courte, générez 2 copies, imprimez-les, cochez-les, scannez-les et déposez le PDF. La génération des copies et la lecture se font en tâche de fond, dans le conteneur `worker` (`docker compose logs -f worker`) : si l'étape Impression reste sur « Génération en attente », le worker ne tourne pas.
 
+4. Assistants IA (facultatif) : rien à régler. `curl -i -X POST https://tickly.davidannebicque.com/mcp` doit répondre 401. Connectez ensuite un assistant depuis Compte › Assistants IA ; voir [assistants-ia.md](assistants-ia.md).
+
 Créer un compte sans passer par le site :
 
 ```bash

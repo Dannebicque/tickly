@@ -11,6 +11,7 @@ Un enseignant de lycée ou du supérieur écrit son sujet, imprime des copies pe
 
 - **Une seule ligne de sept étapes** pour chaque épreuve : Questions, Mise en page et barème, Impression, Scans, Vérification, Identification, Notes. Les étapes ne bloquent jamais : l'interface signale ce qui manque.
 - **Trois façons d'écrire les questions** sur un même modèle, convertibles entre elles : formulaire guidé, format texte maison, LaTeX compatible AMC.
+- **Un assistant IA pour préparer les questions**, si vous le souhaitez : Claude, ChatGPT ou Le Chat propose, vous relisez avant d'ajouter ([docs/assistants-ia.md](docs/assistants-ia.md)).
 - **La copie papier** porte des repères ArUco aux coins, un QR code par page et une grille d'identifiant élève : l'ordre d'impression et de scan n'a pas d'importance.
 - **L'humain tranche les cas douteux** (vérification des cases, identification des copies) avec une interface pensée pour le clavier et la tablette.
 - **Accessibilité** visée : RGAA 4.1 / WCAG 2.2 niveau AA pour l'interface enseignant.
