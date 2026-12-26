@@ -1,0 +1,112 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Assistants IA{% endblock %}
+
+{% block body %}
+    <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+        <ol>
+            <li><a href="{{ path('app_account') }}">Compte</a></li>
+            <li aria-current="page">Assistants IA</li>
+        </ol>
+    </nav>
+    <twig:PageHead title="Assistants IA" lead="Préparez des questions depuis Claude, ChatGPT ou Le Chat. Elles arrivent ici, et vous choisissez celles qui entrent dans vos sujets." />
+
+    {% if proposals is not empty %}
+        <section class="panel" aria-labelledby="relire-titre" style="margin-bottom: var(--space-6)">
+            <h2 id="relire-titre">À relire</h2>
+            <ul style="padding-left: 20px; margin-top: 8px">
+                {% for proposal in proposals %}
+                    <li><a href="{{ path('app_proposal_show', {slug: proposal.exam.slug, id: proposal.id}) }}">{{ proposal.questionCount }} question{{ proposal.questionCount > 1 ? 's' }} pour « {{ proposal.exam.title }} »</a>, par {{ proposal.assistant }}, le {{ proposal.createdAt|fr_date }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
+
+    <section aria-labelledby="acces-titre">
+        <h2 id="acces-titre">Assistants connectés</h2>
+        {% if accesses is empty %}
+            <p style="margin-top: 8px">Aucun assistant n'a accès à votre compte.</p>
+        {% else %}
+            <div class="scroll-x" tabindex="0" role="region" aria-labelledby="acces-titre" style="margin-top: 12px">
+                <table>
+                    <caption class="sr-only">Assistants qui ont accès à votre compte</caption>
+                    <thead><tr><th scope="col">Assistant</th><th scope="col">Accès donné le</th><th scope="col">Dernière utilisation</th><th scope="col">Action</th></tr></thead>
+                    <tbody>
+                        {% for access in accesses %}
+                            <tr>
+                                <th scope="row">{{ access.client.name }}</th>
+                                <td>{{ access.createdAt|fr_date }}</td>
+                                <td>{{ access.lastUsedAt ? access.lastUsedAt|fr_date : 'Jamais' }}</td>
+                                <td>
+                                    <form method="post" action="{{ path('app_assistant_revoke', {id: access.id}) }}">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('revoke-assistant') }}">
+                                        <button class="btn btn--sm" type="submit">Retirer l'accès<span class="sr-only"> de {{ access.client.name }}</span></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="hint" style="margin-top: 8px">Changer votre mot de passe retire aussi tous ces accès.</p>
+        {% endif %}
+    </section>
+
+    <section aria-labelledby="connecter-titre" style="margin-top: var(--space-8); max-width: 760px">
+        <h2 id="connecter-titre">Connecter un assistant</h2>
+        <div class="field" data-controller="copy" style="margin-top: 12px">
+            <label for="adresse-serveur">Adresse à donner à votre assistant</label>
+            <div class="row">
+                <input id="adresse-serveur" class="code" type="text" readonly value="{{ server_url }}" data-copy-target="source" style="flex: 1 1 280px; width: auto">
+                <button class="btn" type="button" data-action="copy#copy" hidden data-copy-target="button">Copier l'adresse</button>
+            </div>
+            <p class="hint" role="status" data-copy-target="status"></p>
+        </div>
+        <p>Votre assistant ouvre ensuite Tickly, où vous acceptez la connexion. Aucun mot de passe ni aucune clé n'est à recopier. Les intitulés ci-dessous peuvent changer.</p>
+
+        <details class="panel" style="margin-top: 12px">
+            <summary><b>Claude</b></summary>
+            <ol style="padding-left: 20px; margin-top: 8px">
+                <li>Ouvrez <a href="https://claude.ai/customize/connectors">la page des connecteurs</a>, puis choisissez d'ajouter un connecteur personnalisé.</li>
+                <li>Collez l'adresse, continuez, et gardez la connexion par « OAuth ».</li>
+                <li>Cliquez sur « Se connecter », puis acceptez dans Tickly.</li>
+            </ol>
+            <p style="margin-top: 8px">Possible avec toutes les offres, un seul connecteur personnalisé avec l'offre gratuite. Dans un établissement, un administrateur doit d'abord ajouter le connecteur.</p>
+        </details>
+        <details class="panel" style="margin-top: 12px">
+            <summary><b>Le Chat (Mistral)</b></summary>
+            <ol style="padding-left: 20px; margin-top: 8px">
+                <li>Dans le panneau latéral, ouvrez « Intelligence », puis « Connectors ».</li>
+                <li>Choisissez « Add Connector », puis l'onglet « Custom MCP Connector ».</li>
+                <li>Donnez le nom « Tickly », collez l'adresse, puis connectez et acceptez dans Tickly.</li>
+            </ol>
+        </details>
+        <details class="panel" style="margin-top: 12px">
+            <summary><b>ChatGPT</b></summary>
+            <ol style="padding-left: 20px; margin-top: 8px">
+                <li>Dans les paramètres avancés des applications, activez le mode développeur.</li>
+                <li>Ajoutez un serveur MCP personnalisé : nom « Tickly », l'adresse, connexion « OAuth ».</li>
+                <li>Acceptez dans Tickly.</li>
+            </ol>
+            <p style="margin-top: 8px">Selon votre offre, ChatGPT peut n'autoriser que la lecture : il lira vos sujets, mais ne pourra pas envoyer de questions.</p>
+        </details>
+        <details class="panel" style="margin-top: 12px">
+            <summary><b>Un autre assistant</b></summary>
+            <p style="margin-top: 8px">Tout assistant qui accepte un serveur MCP distant avec une connexion OAuth convient, comme Claude Code : <code>claude mcp add --transport http tickly {{ server_url }}</code></p>
+        </details>
+    </section>
+
+    <section aria-labelledby="demander-titre" style="margin-top: var(--space-8); max-width: 760px">
+        <h2 id="demander-titre">Que lui demander ?</h2>
+        <ul style="padding-left: 20px; margin-top: 8px">
+            <li>« Voici mon cours. Propose 15 questions pour mon épreuve de dérivation dans Tickly, du plus simple au plus difficile. »</li>
+            <li>« Lis mon sujet sur la guerre froide dans Tickly et propose 5 questions sur ce qu'il ne couvre pas. »</li>
+            <li>« Crée une épreuve “Voters Symfony” et propose 20 questions, avec du code à lire. »</li>
+        </ul>
+        <p style="margin-top: 12px">Une IA se trompe parfois avec assurance : vérifiez chaque énoncé et chaque réponse juste avant d'ajouter une question.</p>
+    </section>
+
+    <section aria-label="Ce qu'un assistant peut faire" style="margin-top: var(--space-6); max-width: 760px">
+        {{ include('assistant/_rights.html.twig') }}
+    </section>
+{% endblock %}

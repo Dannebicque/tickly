@@ -8,6 +8,12 @@
         {{ include('exam/_lock_notice.html.twig') }}
     {% endif %}
 
+    {% for proposal in proposals %}
+        <twig:Alert type="info">
+            <p><b>{{ proposal.questionCount }} question{{ proposal.questionCount > 1 ? 's' }} proposée{{ proposal.questionCount > 1 ? 's' }} par {{ proposal.assistant }}</b>, pas encore dans le sujet. <a href="{{ path('app_proposal_show', {slug: exam.slug, id: proposal.id}) }}">Relire {{ proposal.questionCount > 1 ? 'ces questions' : 'cette question' }}</a></p>
+        </twig:Alert>
+    {% endfor %}
+
     {# Îlot Vue : le sujet modifié sur place, la liste des questions et l'aperçu masquables. Il reprend le titre de l'écran. #}
     <div {{ vue_component('QuestionEditor', {
         subject: subject,

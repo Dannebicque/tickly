@@ -14,6 +14,7 @@ enum UsageKind: string
     case PagesRead = 'pages-lues';
     case GradesExported = 'notes-exportees';
     case AnnotatedCopies = 'copies-annotees';
+    case AssistantQuestions = 'questions-assistant';
 
     public function label(): string
     {
@@ -23,6 +24,7 @@ enum UsageKind: string
             self::PagesRead => 'Pages de scans lues',
             self::GradesExported => 'Exports de notes',
             self::AnnotatedCopies => 'Téléchargements de copies annotées',
+            self::AssistantQuestions => 'Questions proposées par une IA, ajoutées',
         };
     }
 }

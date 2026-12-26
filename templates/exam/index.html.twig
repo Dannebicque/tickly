@@ -35,6 +35,9 @@
                 <p class="note">
                     {% if exam.finished %}Terminée{% else %}Étape {{ step.number }} sur 7 : {{ step.label }}{% endif %}
                 </p>
+                {% for proposal in proposed[exam.id] ?? [] %}
+                    <p style="margin-top: 8px"><a href="{{ path('app_proposal_show', {slug: exam.slug, id: proposal.id}) }}">Relire {{ proposal.questionCount }} question{{ proposal.questionCount > 1 ? 's' }} proposée{{ proposal.questionCount > 1 ? 's' }}<span class="sr-only"> pour {{ exam.title }}</span></a></p>
+                {% endfor %}
                 {% set waiting = pending[exam.id] ?? {} %}
                 {% set toReview = waiting.verification ?? 0 %}
                 {% set toIdentify = waiting.identification ?? 0 %}

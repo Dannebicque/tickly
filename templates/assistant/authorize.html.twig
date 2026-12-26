@@ -1,0 +1,35 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ expired ? 'Erreur : ' }}Donner accès à un assistant IA{% endblock %}
+
+{# Page à usage unique : jamais reprise du cache de Turbo #}
+{% block meta %}<meta name="turbo-cache-control" content="no-cache">{% endblock %}
+
+{% block body %}
+    <div style="max-width: 640px">
+        <h1 tabindex="-1">Donner accès à « {{ demand.client.name }} » ?</h1>
+        <p class="lead">Cet assistant IA demande à lire vos sujets et à vous proposer des questions.</p>
+        {% if expired %}
+            <twig:Alert type="error" role="alert" style="margin-top: 16px"><p>La page est restée ouverte trop longtemps. Choisissez à nouveau.</p></twig:Alert>
+        {% endif %}
+
+        <dl class="identity" style="margin-top: var(--space-5)">
+            <dt>Votre compte</dt><dd>{{ app.user.email }}</dd>
+            <dt>Demande venant de</dt><dd><b>{{ demand.local ? 'un programme de cet ordinateur' : demand.host }}</b></dd>
+        </dl>
+
+        <twig:Alert style="margin-top: var(--space-4)">
+            <p><b>Vérifiez d'où vient la demande.</b> N'autorisez que si vous venez vous-même de connecter Tickly depuis votre assistant{{ demand.local ? ', sur cet ordinateur' : ', et si « ' ~ demand.host ~ ' » est bien son site' }}. Le nom affiché est choisi par le demandeur.</p>
+        </twig:Alert>
+
+        {{ include('assistant/_rights.html.twig') }}
+
+        {# Envoi classique : la suite mène hors de Tickly, ce que Turbo ne sait pas suivre #}
+        <form method="post" class="row" data-turbo="false" style="margin-top: var(--space-6)">
+            <input type="hidden" name="_token" value="{{ csrf_token('authorize-assistant') }}">
+            <button class="btn btn--primary" type="submit" name="decision" value="oui">Autoriser</button>
+            <button class="btn" type="submit" name="decision" value="non">Refuser</button>
+        </form>
+        <p class="hint" style="margin-top: 12px">Vous pourrez retirer cet accès à tout moment : Compte, puis Assistants IA.</p>
+    </div>
+{% endblock %}

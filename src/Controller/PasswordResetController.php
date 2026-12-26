@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Account\PasswordReset;
+use App\Assistant\AssistantAuthorization;
 use App\Form\NewPasswordFormType;
 use App\Form\PasswordResetRequestFormType;
 use Doctrine\ORM\EntityManagerInterface;
@@ -53,7 +54,7 @@ final class PasswordResetController extends AbstractController
     }
 
     #[Route('/mot-de-passe/nouveau', name: 'app_password_reset', methods: ['GET', 'POST'])]
-    public function reset(Request $request, UserPasswordHasherInterface $hasher, EntityManagerInterface $entityManager): Response
+    public function reset(Request $request, UserPasswordHasherInterface $hasher, EntityManagerInterface $entityManager, AssistantAuthorization $assistants): Response
     {
         $session = $request->getSession();
         $token = $session->get(self::SESSION_TOKEN);
@@ -69,6 +70,7 @@ final class PasswordResetController extends AbstractController
             $plainPassword = $form->get('plainPassword')->getData();
             $user->changePassword($hasher->hashPassword($user, $plainPassword));
             $entityManager->flush();
+            $assistants->revokeAll($user);
             $session->remove(self::SESSION_TOKEN);
             $this->addFlash('ok', 'Votre mot de passe est changé. Connectez-vous avec le nouveau.');
 

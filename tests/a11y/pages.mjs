@@ -34,6 +34,13 @@ export const PAGES = [
     '/compte',
     '/aide',
     '/compte?mdp=1',
+    '/compte/assistants',
+    '/compte/assistants?assistant=demande',
+    '/compte/assistants?assistant=refus',
+    '/compte/assistants?assistant=connecte',
+    '/oauth/autoriser',
+    '/epreuves/r101/questions?relire=1',
+    '/epreuves/r101/questions?relire=erreurs',
     '/compte/supprimer',
     '/compte/supprimer?erreurs=1',
     '/design-system',
@@ -76,6 +83,8 @@ export const launch = () => chromium.launch(process.env.CHROMIUM_PATH ? { execut
  * « ?offrir=1 » ouvre le formulaire d'accès complet du premier inscrit (« offrir=erreurs » l'envoie vide) ;
  * « ?supprimer=1 » ouvre la suppression du compte collègue (« supprimer=erreurs » l'envoie vide : rien n'est supprimé) ;
  * « ?essai=1 » essaie un autre barème sans l'enregistrer (« essai=erreurs » enregistre des points illisibles : refusé) ;
+ * « ?assistant=… » présente un assistant IA factice et ouvre sa demande d'accès (« refus » y répond non, « connecte » oui, puis affiche la liste) ;
+ * « ?relire=1 » ouvre les questions proposées par un assistant (« relire=erreurs » les envoie toutes décochées : rien n'est ajouté) ;
  * « ?verifier=1 » colle un sujet AMC-TXT avec une remarque et affiche sa vérification avant import.
  */
 export async function open(page, path) {
@@ -149,12 +158,42 @@ export async function open(page, path) {
         await page.getByRole('button', { name: 'Modifier la question 1' }).click();
         await page.locator('.block-form textarea').first().fill('Énoncé modifié');
         await page.getByRole('button', { name: 'Remplacer par ma version' }).waitFor();
+    } else if (query?.startsWith('assistant=')) {
+        await askAccess(page, query === 'assistant=connecte');
+        if (query === 'assistant=refus') {
+            await page.getByRole('button', { name: 'Refuser' }).click();
+            await page.getByRole('link', { name: 'Audit' }).waitFor();
+        } else if (query === 'assistant=connecte') {
+            await page.getByRole('button', { name: 'Autoriser' }).click();
+            await page.waitForURL(/assistant\.example/);
+            await page.goto(BASE_URL + url, { waitUntil: 'networkidle' });
+        }
+    } else if (query?.startsWith('relire=')) {
+        await page.getByRole('link', { name: /^Relire/ }).click();
+        await page.locator('input[name="garder[]"]').first().waitFor();
+        if (query === 'relire=erreurs') {
+            for (const box of await page.locator('input[name="garder[]"]').all()) await box.uncheck();
+            await page.getByRole('button', { name: 'Ajouter les questions cochées' }).click();
+            await page.locator('.alert--error').waitFor();
+        }
     } else if (query === 'premiere=1') {
         await page.locator('main tbody a').first().click();
         await page.waitForLoadState('networkidle');
     }
     // Turbo pose aria-busy sur <html> pendant une visite : attendre la fin pour ne pas l'auditer
     await page.waitForSelector('html:not([aria-busy])');
+}
+
+/** Se présente comme un assistant IA et ouvre la page où l'enseignant accepte ou refuse. */
+async function askAccess(page, leave) {
+    // Assistant factice. Une réponse vide (204) garde à l'écran la page qui y renvoie d'elle-même
+    const back = 'https://assistant.example/retour';
+    await page.route(`${back}**`, (route) => route.fulfill(leave ? { body: 'Audit' } : { status: 204 }));
+    const registered = await page.request.post(`${BASE_URL}/oauth/enregistrer`, { data: { client_name: 'Audit', redirect_uris: [back] } });
+    const { client_id: clientId } = await registered.json();
+    await page.goto(`${BASE_URL}/oauth/autoriser?${new URLSearchParams({
+        response_type: 'code', client_id: clientId, redirect_uri: back, code_challenge: 'x'.repeat(43), code_challenge_method: 'S256',
+    })}`, { waitUntil: 'networkidle' });
 }
 
 export async function logIn(page) {

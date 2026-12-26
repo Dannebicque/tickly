@@ -1,0 +1,14 @@
+# Assistants IA (serveur MCP, docs/assistants-ia.md)
+framework:
+    rate_limiter:
+        # Assistants qui se présentent, par adresse IP. Large : les assistants en ligne (Claude, ChatGPT…)
+        # appellent tous depuis quelques adresses de leur éditeur, partagées par tous les enseignants.
+        assistant_registration:
+            policy: sliding_window
+            limit: 100
+            interval: '1 hour'
+        # Appels au serveur MCP, par accès donné
+        assistant_calls:
+            policy: sliding_window
+            limit: 60
+            interval: '1 minute'

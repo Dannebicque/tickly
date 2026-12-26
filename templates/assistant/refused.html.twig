@@ -1,0 +1,12 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Demande d'accès refusée{% endblock %}
+
+{% block body %}
+    <div style="max-width: 640px">
+        <h1 tabindex="-1">Cette demande d'accès n'est pas valable</h1>
+        <p class="lead">{{ reason }}</p>
+        <p style="margin-top: 16px">Aucun accès n'a été donné. Dans votre assistant, retirez Tickly puis ajoutez-le à nouveau pour refaire une demande.</p>
+        <p style="margin-top: var(--space-5)"><a class="btn" href="{{ path('app_assistant_index') }}">Voir comment connecter un assistant</a></p>
+    </div>
+{% endblock %}

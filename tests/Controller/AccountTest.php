@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
+use App\Entity\AssistantAccess;
+use App\Entity\AssistantClient;
 use App\Entity\User;
+use App\Repository\AssistantAccessRepository;
 use App\Repository\UserRepository;
 use App\Tests\Support\TeacherTrait;
 use Doctrine\ORM\EntityManagerInterface;
@@ -44,6 +47,7 @@ final class AccountTest extends WebTestCase
         self::assertResponseRedirects('/mot-de-passe/nouveau');
         $client->followRedirect();
         self::assertSelectorTextContains('.lead', $user->getEmail());
+        $this->connectAssistant($user);
 
         $client->submitForm('Enregistrer le mot de passe', ['new_password_form[plainPassword]' => 'court']);
         self::assertResponseStatusCodeSame(422);
@@ -52,6 +56,7 @@ final class AccountTest extends WebTestCase
         $client->submitForm('Enregistrer le mot de passe', ['new_password_form[plainPassword]' => self::NEW_PASSWORD]);
         self::assertResponseRedirects('/connexion', 303);
         self::assertTrue($this->passwordIs($user, self::NEW_PASSWORD));
+        $this->assertNoAssistant($user);
 
         // Le lien ne sert qu'une fois
         $client->request('GET', $match[1]);
@@ -116,11 +121,13 @@ final class AccountTest extends WebTestCase
         self::assertPageTitleContains('Erreur');
         self::assertSelectorTextContains('#password_currentPassword_error1', 'Le mot de passe actuel est incorrect');
 
+        $this->connectAssistant($user);
         $client->submitForm('Changer le mot de passe', ['password[currentPassword]' => self::PASSWORD, 'password[plainPassword]' => self::NEW_PASSWORD]);
         self::assertResponseRedirects('/compte', 303);
         $client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('[role="status"]', 'Votre mot de passe est changé');
+        $this->assertNoAssistant($user);
 
         $saved = static::getContainer()->get(UserRepository::class)->find($user->getId());
         self::assertInstanceOf(User::class, $saved);
@@ -137,6 +144,24 @@ final class AccountTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(422);
         self::assertSelectorTextContains('#profile_displayName_error1', 'Indiquez votre nom');
+    }
+
+    /** Un assistant IA a accès au compte : changer le mot de passe doit le lui retirer. */
+    private function connectAssistant(User $user): void
+    {
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $assistant = new AssistantClient('Claude', ['https://claude.ai/retour']);
+        $access = new AssistantAccess($entityManager->getReference(User::class, $user->getId()), $assistant, hash('sha256', uniqid('', true)), new \DateTimeImmutable(), 'https://claude.ai/retour', str_repeat('x', 43));
+        $access->activate(new \DateTimeImmutable());
+        $entityManager->persist($assistant);
+        $entityManager->persist($access);
+        $entityManager->flush();
+        self::assertCount(1, static::getContainer()->get(AssistantAccessRepository::class)->activeOf($user));
+    }
+
+    private function assertNoAssistant(User $user): void
+    {
+        self::assertSame([], static::getContainer()->get(AssistantAccessRepository::class)->activeOf($user));
     }
 
     private function teacherWithPassword(): User
