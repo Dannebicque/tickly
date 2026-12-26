@@ -29,7 +29,7 @@ L'accessibilité n'est pas une option : visez **RGAA 4.1 / WCAG 2.2 AA**.
 - Chaque écran : un seul `h1`, un `<title>` unique, un focus visible, tout utilisable au clavier.
 - Chaque champ a un libellé visible ; aides et erreurs sont liées par `aria-describedby`.
 - Jamais d'information portée par la seule couleur ; chaque graphique a une alternative textuelle.
-- Vérifiez en thème clair **et** sombre, puis lancez `npm run a11y`.
+- Vérifiez en thème clair **et** sombre, puis lancez `npm run a11y` et `npm run a11y:clavier`. Pour un changement important, suivez aussi la [grille de vérification au lecteur d'écran](docs/verification-lecteur-ecran.md).
 - Vocabulaire d'enseignant : copie, case, barème. Pas de « compilation », « OMR » ni « parsing » dans l'interface.
 
 ### Twig, Stimulus ou Vue ?
@@ -40,7 +40,7 @@ L'accessibilité n'est pas une option : visez **RGAA 4.1 / WCAG 2.2 AA**.
 ### Code
 
 - PHP : `declare(strict_types=1)`, classes `final` par défaut, style @Symfony (`make cs-fix`), PHPStan sans erreur.
-- Tests : tout nouvel écran est ajouté à `tests/Controller/PagesTest.php` et à `tests/a11y/audit.mjs` ; toute logique JS pure a son test `*.test.js`.
+- Tests : tout nouvel écran est ajouté à `tests/Controller/PagesTest.php` et à `tests/a11y/pages.mjs` ; toute logique JS pure a son test `*.test.js`.
 - Typst : la version est figée dans le `Dockerfile`. La changer demande de valider à nouveau le rendu de la copie.
 
 ### Open core

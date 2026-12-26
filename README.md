@@ -57,7 +57,7 @@ Serveur Docker avec Traefik, base PostgreSQL commune, sauvegardes : voir [docs/d
 | `make test`       | Tests PHPUnit et JS (`make test-php c="--filter=PagesTest"` pour un seul) |
 | `make qa`         | Ce que vérifie la CI : style, lint Symfony, PHPStan, tests          |
 | `make cs-fix`     | Corrige le style PHP et Twig                                       |
-| `make a11y`       | Audit axe-core, thèmes clair et sombre, de la stack lancée         |
+| `make a11y`       | Audit axe-core (clair et sombre) et tests au clavier, stack lancée |
 | `make copie`      | Génère `var/copie-exemple.pdf` avec Typst                          |
 | `make ci`         | `qa` + `a11y` + `copie` : tout avant d'ouvrir une pull request     |
 | `make assets`     | Compile les assets dans `public/build` (arrête le serveur Vite)    |
@@ -68,7 +68,7 @@ Serveur Docker avec Traefik, base PostgreSQL commune, sauvegardes : voir [docs/d
 
 **Réglages locaux** : `.env.local` (copié depuis [`.env.local.dist`](.env.local.dist), non versionné) change les ports, Xdebug ou la base. Le Makefile le passe à Docker Compose.
 
-**Accessibilité** : `make a11y` lance Playwright dans un conteneur (`mcr.microsoft.com/playwright`, même version que le paquet npm) en réseau `host`. Sous Docker Desktop (macOS, Windows), activez *Settings › Resources › Network › Enable host networking*, ou utilisez `make a11y-host` avec Node et Playwright installés sur la machine (`npx playwright install chromium`).
+**Accessibilité** : la passe au lecteur d'écran se fait à la main, avec [cette grille](docs/verification-lecteur-ecran.md). `make a11y` lance Playwright dans un conteneur (`mcr.microsoft.com/playwright`, même version que le paquet npm) en réseau `host`. Sous Docker Desktop (macOS, Windows), activez *Settings › Resources › Network › Enable host networking*, ou utilisez `make a11y-host` avec Node et Playwright installés sur la machine (`npx playwright install chromium`).
 
 **Sans Docker** : PHP 8.4, Composer, Node 22, PostgreSQL et le [binaire Typst 0.15.1](https://github.com/typst/typst/releases/tag/v0.15.1). Ajoutez `NO_DOCKER=1` aux commandes : `make vendor node_modules NO_DOCKER=1`, `make qa NO_DOCKER=1`. Lancez le serveur avec `symfony serve` (ou `php -S 127.0.0.1:6600 -t public`) et `npm run dev`.
 
@@ -151,6 +151,7 @@ templates/
 tests/
   Controller/, Unit/, Integration/  PHPUnit (Integration : base PostgreSQL réelle)
   a11y/audit.mjs     audit axe-core (WCAG 2.2 AA) de tous les écrans, clair et sombre
+  a11y/clavier.mjs   parcours au clavier de tous les écrans et scénarios de focus
 docs/                architecture, choix techniques
 ```
 
@@ -172,7 +173,7 @@ docs/                architecture, choix techniques
 | PHPStan niveau 6         | `make stan`     |
 | PHPUnit                  | `make test-php` |
 | Tests JS (node:test)     | `make test-js`  |
-| axe-core + Playwright    | `make a11y`     |
+| axe-core et tests au clavier (Playwright) | `make a11y` |
 
 `make qa` enchaîne style, lint, PHPStan et tests ; `make ci` ajoute l'audit d'accessibilité et la copie Typst. La CI GitHub Actions lance tout cela à chaque pull request, construit l'image Docker et compile la copie Typst.
 

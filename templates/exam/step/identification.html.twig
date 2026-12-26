@@ -67,10 +67,11 @@
             <fieldset class="chips">
                 <legend class="sr-only">Afficher</legend>
                 {% for value, label in {tout: 'Toutes les copies', 'a-regler': 'À régler', main: 'Réglées à la main', 'sans-copie': 'Élèves sans copie'} %}
-                    <label><input type="radio" name="filtre" value="{{ value }}" {{ filter == value ? 'checked' }} data-action="autosubmit#submit"> {{ label }} <span class="badge">{{ counts[value] }}</span></label>
+                    <label><input type="radio" name="filtre" value="{{ value }}" {{ filter == value ? 'checked' }} data-action="autosubmit#submit" data-announce="Liste affichée : {{ label|lower }}, {{ counts[value]|fr_number }}."> {{ label }} <span class="badge">{{ counts[value] }}</span></label>
                 {% endfor %}
                 <noscript><button class="btn btn--sm" type="submit">Filtrer</button></noscript>
             </fieldset>
+            <p class="sr-only" role="status" data-autosubmit-target="status"></p>
         </form>
 
         <turbo-frame id="identification-list" target="_top">

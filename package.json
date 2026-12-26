@@ -11,7 +11,8 @@
         "build": "vite build",
         "watch": "vite build --watch --mode development",
         "test": "node --test 'assets/**/*.test.js'",
-        "a11y": "node tests/a11y/audit.mjs"
+        "a11y": "node tests/a11y/audit.mjs",
+        "a11y:clavier": "node tests/a11y/clavier.mjs"
     },
     "dependencies": {
         "@fontsource/caveat": "^5.2.0",
