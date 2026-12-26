@@ -16,8 +16,10 @@ use App\Repository\ExamRepository;
 use App\Repository\ScanDepositRepository;
 use App\Retention\ScanRetention;
 use App\Scan\ScanStorage;
+use App\Storage\AccountStorage;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
@@ -39,6 +41,7 @@ final class ScanDepositController extends AbstractController
         private readonly ScanStorage $storage,
         private readonly EntityManagerInterface $entityManager,
         private readonly MessageBusInterface $bus,
+        private readonly AccountStorage $accountStorage,
     ) {
     }
 
@@ -47,6 +50,14 @@ final class ScanDepositController extends AbstractController
     {
         $form = $this->createForm(ScanUploadFormType::class, options: ['action' => $this->generateUrl('app_deposit_index')]);
         $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            /** @var list<UploadedFile> $uploads */
+            $uploads = $form->get('files')->getData();
+            if (null !== $refusal = $this->accountStorage->refuse($user, array_sum(array_map(static fn (UploadedFile $f): int => (int) $f->getSize(), $uploads)))) {
+                $form->get('files')->addError(new FormError($refusal));
+            }
+        }
 
         if ($form->isSubmitted() && $form->isValid()) {
             /** @var list<UploadedFile> $uploads */

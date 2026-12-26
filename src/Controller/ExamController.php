@@ -58,6 +58,7 @@ use App\Scan\ReviewCases;
 use App\Scan\ScanReaderException;
 use App\Scan\ScanStorage;
 use App\Scan\ScanSummary;
+use App\Storage\AccountStorage;
 use App\Usage\UsageKind;
 use App\Usage\UsageRecorder;
 use Doctrine\DBAL\LockMode;
@@ -107,6 +108,7 @@ final class ExamController extends AbstractController
         private readonly ExamImages $images,
         private readonly PrintJobs $printJobs,
         private readonly UsageRecorder $usage,
+        private readonly AccountStorage $accountStorage,
     ) {
     }
 
@@ -204,6 +206,14 @@ final class ExamController extends AbstractController
         $exam = $this->find($user, $slug);
         if (!$this->isCsrfTokenValid('duplicate-exam-'.$exam->getId(), $request->request->getString('_token'))) {
             $this->addFlash('warn', 'La demande a expiré. Cliquez à nouveau sur « Dupliquer l\'épreuve ».');
+
+            return $this->redirectToRoute('app_exam_edit', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+        }
+
+        // Seules les images prennent de la place : un sujet sans image se duplique même quand l'espace est plein
+        $imageBytes = $this->images->bytes($exam);
+        if ($imageBytes > 0 && null !== $refusal = $this->accountStorage->refuse($user, $imageBytes)) {
+            $this->addFlash('warn', $refusal);
 
             return $this->redirectToRoute('app_exam_edit', ['slug' => $slug], Response::HTTP_SEE_OTHER);
         }
@@ -706,6 +716,12 @@ final class ExamController extends AbstractController
                 return $this->redirectToRoute('app_exam_impression', ['slug' => $slug], Response::HTTP_SEE_OTHER);
             }
 
+            if (null !== $refusal = $this->accountStorage->refuse($user)) {
+                $this->addFlash('warn', $refusal);
+
+                return $this->redirectToRoute('app_exam_impression', ['slug' => $slug], Response::HTTP_SEE_OTHER);
+            }
+
             $this->printJobs->requestCopies($exam, $requested);
             $this->addFlash('ok', \sprintf('Génération de %d copie%s demandée. Elle se poursuit même si vous quittez cette page.', $requested, $requested > 1 ? 's' : ''));
 
@@ -828,6 +844,14 @@ final class ExamController extends AbstractController
         $copiesReady = null !== $this->copies->storedLayout($exam);
         $form = $this->createForm(ScanUploadFormType::class);
         $form->handleRequest($request);
+
+        if ($copiesReady && $form->isSubmitted() && $form->isValid()) {
+            /** @var list<UploadedFile> $uploads */
+            $uploads = $form->get('files')->getData();
+            if (null !== $refusal = $this->accountStorage->refuse($user, array_sum(array_map(static fn (UploadedFile $f): int => (int) $f->getSize(), $uploads)))) {
+                $form->get('files')->addError(new FormError($refusal));
+            }
+        }
 
         if ($copiesReady && $form->isSubmitted() && $form->isValid()) {
             /** @var list<UploadedFile> $uploads */

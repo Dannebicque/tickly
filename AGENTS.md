@@ -32,6 +32,7 @@ make assets         # build Vite
 make a11y           # audit axe-core clair + sombre (stack lancée)
 make copie          # var/copie-exemple.pdf avec Typst
 make ci             # qa + a11y + copie
+make audit          # failles connues dans les dépendances (contrôle quotidien en CI : dependances.yaml)
 make doctor         # diagnostic Docker, horloge, disque, réseau, ports
 ```
 

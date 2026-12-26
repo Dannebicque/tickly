@@ -42,7 +42,7 @@ PW_IMAGE   = mcr.microsoft.com/playwright:v$(PW_VERSION)-noble
 c ?=
 
 .PHONY: help install image-prod image-prod-check doctor build up down restart ps logs logs-php logs-scans worker-restart vite sh sh-node \
-	console composer npm vendor node_modules assets watch db db-reset super-admin \
+	console composer npm vendor node_modules audit assets watch db db-reset super-admin \
 	test test-php test-js test-scanner cs cs-fix lint stan qa a11y a11y-host copie ci reset
 
 ##@ Premiers pas
@@ -129,6 +129,18 @@ reset: ## Arrête tout et supprime les volumes (base de données comprise)
 
 vendor: ## Installe les dépendances PHP (composer install)
 	$(COMPOSER) install --prefer-dist --no-interaction
+
+audit: ## Cherche les failles connues dans les dépendances PHP, JS et Python
+ifeq ($(NO_DOCKER),)
+	@status=0; \
+	$(COMPOSER) audit --locked --abandoned=ignore --ignore-severity=low || status=1; \
+	$(NODE) npm audit --package-lock-only --audit-level=moderate || status=1; \
+	docker run --rm -v "$(CURDIR)/scanner":/scanner:ro python:3.13-slim sh -c \
+		'pip install --quiet --root-user-action=ignore pip-audit && pip-audit --progress-spinner off -r /scanner/requirements.txt' || status=1; \
+	exit $$status
+else
+	sh .github/scripts/audit-dependances.sh
+endif
 
 # Les paquets @symfony/ux-* viennent de vendor/ : composer avant npm.
 node_modules: ## Installe les dépendances JS (npm ci)

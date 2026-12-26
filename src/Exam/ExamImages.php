@@ -9,6 +9,7 @@ use App\Entity\Exam;
 use App\Entity\Question;
 use App\Entity\Section;
 use App\Entity\SharedText;
+use App\Storage\DiskUsage;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\File\File;
@@ -140,6 +141,12 @@ final readonly class ExamImages
     public function remove(Exam $exam): void
     {
         (new Filesystem())->remove($this->dir($exam));
+    }
+
+    /** Octets occupés par les images de l'épreuve. */
+    public function bytes(Exam $exam): int
+    {
+        return DiskUsage::of($this->dir($exam));
     }
 
     /** @return list<string> */

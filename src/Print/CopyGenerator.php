@@ -6,6 +6,7 @@ namespace App\Print;
 
 use App\Entity\Exam;
 use App\Exam\ExamImages;
+use App\Storage\DiskUsage;
 use App\Typst\TypstRenderer;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
@@ -141,7 +142,19 @@ final readonly class CopyGenerator
     /** L'épreuve ou le compte est supprimé : les copies générées partent aussi. */
     public function remove(Exam $exam): void
     {
-        (new Filesystem())->remove([$this->path($exam), $this->layoutPath($exam), $this->answerKeyPath($exam), $this->answerKeyPath($exam).'.sha1']);
+        (new Filesystem())->remove($this->files($exam));
+    }
+
+    /** Octets occupés par les copies générées et le corrigé. */
+    public function bytes(Exam $exam): int
+    {
+        return DiskUsage::of(...$this->files($exam));
+    }
+
+    /** @return list<string> */
+    private function files(Exam $exam): array
+    {
+        return [$this->path($exam), $this->layoutPath($exam), $this->answerKeyPath($exam), $this->answerKeyPath($exam).'.sha1'];
     }
 
     private function answerKeyPath(Exam $exam): string

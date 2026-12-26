@@ -9,6 +9,7 @@ use App\Entity\ScanDeposit;
 use App\Entity\ScanFile;
 use App\Entity\ScanPage;
 use App\Entity\User;
+use App\Storage\DiskUsage;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -138,6 +139,18 @@ final readonly class ScanStorage
     public function removeOwnerDeposits(User $owner): void
     {
         (new Filesystem())->remove($this->ownerDirectory($owner));
+    }
+
+    /** Octets occupés par les scans de l'épreuve, pages à vérifier comprises. */
+    public function examBytes(Exam $exam): int
+    {
+        return DiskUsage::of($this->examDirectory($exam));
+    }
+
+    /** Octets occupés par les dépôts depuis l'accueil, vignettes comprises. */
+    public function ownerDepositBytes(User $owner): int
+    {
+        return DiskUsage::of($this->ownerDirectory($owner));
     }
 
     private static function randomName(UploadedFile $upload): string

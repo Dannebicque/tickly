@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Account\EmailVerification;
+use App\Account\RegistrationLimit;
 use App\Entity\User;
 use App\Form\RegistrationFormType;
 use App\Security\AccountSuspendedException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -52,6 +54,7 @@ final class SecurityController extends AbstractController
         EntityManagerInterface $entityManager,
         Security $security,
         EmailVerification $verification,
+        RegistrationLimit $limit,
     ): Response {
         if (null !== $this->getUser()) {
             return $this->redirectToRoute('app_exam_index');
@@ -60,6 +63,14 @@ final class SecurityController extends AbstractController
         $user = new User();
         $form = $this->createForm(RegistrationFormType::class, $user);
         $form->handleRequest($request);
+
+        // Compté seulement quand tout le reste est juste : une erreur de saisie ne consomme pas d'essai
+        $refusal = $form->isSubmitted() && $form->isValid() ? $limit->refuse($request->getClientIp()) : null;
+        if (null !== $refusal) {
+            $form->addError(new FormError($refusal));
+
+            return $this->render('security/register.html.twig', ['form' => $form], new Response(status: Response::HTTP_TOO_MANY_REQUESTS));
+        }
 
         if ($form->isSubmitted() && $form->isValid()) {
             /** @var string $plainPassword */
@@ -79,6 +90,8 @@ final class SecurityController extends AbstractController
 
         return $this->render('security/register.html.twig', [
             'form' => $form,
+            // Limite du jour atteinte : le dire avant que la personne ne remplisse le formulaire
+            'paused' => !$form->isSubmitted() && $limit->isDayFull(),
         ]);
     }
 
