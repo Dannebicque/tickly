@@ -21,6 +21,10 @@ final readonly class LoginRecorder
 
     public function __invoke(LoginSuccessEvent $event): void
     {
+        // Un appel d'assistant IA (pare-feu « mcp ») n'est pas une connexion de l'enseignant
+        if ('main' !== $event->getFirewallName()) {
+            return;
+        }
         $user = $event->getUser();
         if (!$user instanceof User) {
             return;

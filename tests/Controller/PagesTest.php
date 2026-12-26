@@ -31,6 +31,7 @@ final class PagesTest extends WebTestCase
         yield 'ajuster le barème' => ['/epreuves/derivation/notes/bareme'];
         yield 'déposer des scans' => ['/depots'];
         yield 'compte' => ['/compte'];
+        yield 'assistants IA' => ['/compte/assistants'];
         yield 'supprimer le compte' => ['/compte/supprimer'];
         yield 'design system' => ['/design-system'];
         yield 'connexion' => ['/connexion'];

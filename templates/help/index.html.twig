@@ -15,6 +15,7 @@
                 {% endfor %}
                 <li><a href="#bareme-detaille">Barème détaillé</a></li>
                 <li><a href="#import-amc">Reprendre un sujet AMC</a></li>
+                <li><a href="#assistants-ia">Préparer des questions avec une IA</a></li>
                 <li><a href="#depot-accueil">Déposer des scans depuis l'accueil</a></li>
                 <li><a href="#eleves">Listes d'élèves</a></li>
                 <li><a href="#donnees">Vos données</a></li>
@@ -137,6 +138,17 @@
                 </ul>
                 <p><b>Depuis un fichier LaTeX</b> : les environnements <code>question</code> et <code>questionmult</code>, les réponses (<code>\correctchoice</code>, <code>\wrongchoice</code>, ou <code>\bonne</code> et <code>\mauvaise</code>), <code>\AMCOpen</code>, les barèmes (<code>\bareme</code>, <code>\scoring</code>, barèmes par défaut) et les groupes (<code>\element</code>, <code>\insertgroup</code>, <code>\shufflegroup</code>, avec le titre <code>\section</code> qui les précède) sont repris. L'en-tête de la copie, le champ du nom et la mise en page ne le sont pas. Quand AMC tire quelques questions au hasard dans un groupe (<code>\insertgroup[3]{…}</code>), Tickly les reprend toutes et vous le signale.</p>
                 <p>Après l'import, un message dit ce qui a été réglé. Relisez le sujet dans l'aperçu avant de générer les copies.</p>
+            </section>
+
+            <section id="assistants-ia" aria-labelledby="assistants-ia-titre">
+                <h2 id="assistants-ia-titre">Préparer des questions avec une IA</h2>
+                <p>Vous pouvez connecter Tickly à votre assistant IA (Claude, ChatGPT, Le Chat…) et lui demander, à partir de votre cours, des questions pour une épreuve.</p>
+                <ol>
+                    <li>Dans <a href="{{ path('app_assistant_index') }}">Compte, puis Assistants IA</a>, copiez l'adresse et donnez-la à votre assistant. Il ouvre Tickly, où vous acceptez.</li>
+                    <li>Demandez-lui des questions en citant l'épreuve. Il peut lire votre sujet pour ne pas se répéter.</li>
+                    <li>Relisez la proposition dans Tickly : elle est annoncée sur l'épreuve. Décochez ce que vous ne gardez pas, puis ajoutez le reste à la fin du sujet.</li>
+                </ol>
+                <p>Un assistant ne voit ni vos élèves, ni leurs copies, ni leurs notes, et ne modifie aucun sujet lui-même. Une épreuve dont les copies sont générées ne reçoit plus de propositions. Vous pouvez retirer un accès à tout moment.</p>
             </section>
 
             <section id="depot-accueil" aria-labelledby="depot-accueil-titre">

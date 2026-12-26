@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Account\AccountDeletion;
 use App\Account\AccountExport;
+use App\Assistant\AssistantAuthorization;
 use App\Entity\User;
 use App\Form\DeleteAccountFormType;
 use App\Form\NewPasswordFormType;
@@ -35,6 +36,7 @@ final class AccountController extends AbstractController
         EntityManagerInterface $entityManager,
         UserPasswordHasherInterface $hasher,
         Security $security,
+        AssistantAuthorization $assistants,
     ): Response {
         $profile = $this->container->get('form.factory')->createNamed('profile', ProfileFormType::class, $user);
         $profile->handleRequest($request);
@@ -56,9 +58,10 @@ final class AccountController extends AbstractController
             $plainPassword = $password->get('plainPassword')->getData();
             $user->changePassword($hasher->hashPassword($user, $plainPassword));
             $entityManager->flush();
+            $assistants->revokeAll($user);
             // La session change d'empreinte : on la renouvelle pour rester connecté sur cet appareil
             $security->login($user, 'form_login', 'main');
-            $this->addFlash('ok', 'Votre mot de passe est changé. Les autres appareils devront se reconnecter.');
+            $this->addFlash('ok', 'Votre mot de passe est changé. Les autres appareils et les assistants IA devront se reconnecter.');
 
             return $this->redirectToRoute('app_account', status: Response::HTTP_SEE_OTHER);
         }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Account;
 
 use App\Entity\AccessGrant;
+use App\Entity\AssistantAccess;
 use App\Entity\Exam;
 use App\Entity\StudentList;
 use App\Entity\User;
@@ -15,6 +16,7 @@ use App\Format\TicklyText;
 use App\Grading\ExamGrades;
 use App\Grading\GradesCsv;
 use App\Repository\AccessGrantRepository;
+use App\Repository\AssistantAccessRepository;
 use App\Repository\ExamRepository;
 use App\Repository\StudentListRepository;
 use Psr\Log\LoggerInterface;
@@ -33,6 +35,7 @@ final readonly class AccountExport
         private ExamRepository $exams,
         private StudentListRepository $lists,
         private AccessGrantRepository $grants,
+        private AssistantAccessRepository $assistants,
         private SubjectMapper $subjectMapper,
         private TicklyText $text,
         private ExamImages $images,
@@ -132,6 +135,11 @@ final readonly class AccountExport
                 'fin' => $g->getExpiresOn()?->format('Y-m-d'),
                 'retire' => $date($g->getRevokedAt()),
             ], $this->grants->findBy(['user' => $user], ['grantedAt' => 'ASC'])),
+            'assistantsConnectes' => array_map(static fn (AssistantAccess $a): array => [
+                'nom' => $a->getClient()->getName(),
+                'depuis' => $date($a->getCreatedAt()),
+                'derniereUtilisation' => $date($a->getLastUsedAt()),
+            ], $this->assistants->activeOf($user)),
             'epreuves' => array_map(static fn (Exam $e, string $folder): array => [
                 'titre' => $e->getTitle(),
                 'date' => $e->getExamDate()?->format('Y-m-d'),
@@ -157,7 +165,8 @@ final readonly class AccountExport
             Données du compte Tickly de {$user->getDisplayName()} ({$user->getEmail()})
             Préparées le {$now->format('d/m/Y à H\hi')}.
 
-            compte.json        Votre compte, vos accès offerts, la liste de vos épreuves et de vos listes d'élèves.
+            compte.json        Votre compte, vos accès offerts, vos assistants IA connectés,
+                               la liste de vos épreuves et de vos listes d'élèves.
             epreuves/…/        Pour chaque épreuve : le sujet au format texte Tickly (sujet.txt, à importer
                                dans une nouvelle épreuve), ses images, et les notes (notes.csv) si une liste
                                d'élèves y est rattachée.

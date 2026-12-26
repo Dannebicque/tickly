@@ -48,6 +48,7 @@ use App\Print\CopyLayout;
 use App\Print\PrintJobKind;
 use App\Print\PrintJobs;
 use App\Repository\ExamRepository;
+use App\Repository\QuestionProposalRepository;
 use App\Repository\ScanDepositRepository;
 use App\Repository\ScanFileRepository;
 use App\Repository\StudentListRepository;
@@ -110,10 +111,14 @@ final class ExamController extends AbstractController
     }
 
     #[Route('', name: 'app_exam_index', methods: ['GET'])]
-    public function index(#[CurrentUser] User $user, ScanDepositRepository $deposits): Response
+    public function index(#[CurrentUser] User $user, ScanDepositRepository $deposits, QuestionProposalRepository $proposals): Response
     {
         $exams = $this->exams->findByOwner($user);
         $pending = [];
+        $proposed = [];
+        foreach ($proposals->ofOwner($user) as $proposal) {
+            $proposed[(int) $proposal->getExam()->getId()][] = $proposal;
+        }
         foreach ($exams as $exam) {
             $pending[(int) $exam->getId()] = $this->pending($exam);
         }
@@ -122,6 +127,8 @@ final class ExamController extends AbstractController
             'exams' => $exams,
             // Ce qui attend l'enseignant, par épreuve : points à vérifier, copies à identifier
             'pending' => $pending,
+            // Questions proposées par un assistant IA et pas encore relues, par épreuve
+            'proposed' => $proposed,
             // Dépôt des scans depuis l'accueil, toutes épreuves confondues (ScanDepositController)
             'depositForm' => $this->createForm(ScanUploadFormType::class, options: ['action' => $this->generateUrl('app_deposit_index')]),
             'pendingPages' => $deposits->pendingCount($user),
@@ -260,7 +267,7 @@ final class ExamController extends AbstractController
     }
 
     #[Route('/{slug}/questions', name: 'app_exam_questions', methods: ['GET'])]
-    public function questions(Request $request, #[CurrentUser] User $user, string $slug): Response
+    public function questions(Request $request, #[CurrentUser] User $user, string $slug, QuestionProposalRepository $proposals): Response
     {
         $exam = $this->find($user, $slug);
         $mode = $request->query->getString('mode');
@@ -268,6 +275,7 @@ final class ExamController extends AbstractController
 
         return $this->step($exam, ExamStep::Questions, [
             'lock' => $this->lock,
+            'proposals' => $proposals->ofExam($exam),
             'subject' => $subject,
             'version' => SubjectMapper::version($subject),
             'images' => $this->images->names($exam),

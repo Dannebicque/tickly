@@ -1,0 +1,14 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Retour à votre assistant{% endblock %}
+
+{% block meta %}<meta http-equiv="refresh" content="0;url={{ url }}">{% endblock %}
+
+{% block body %}
+    <div style="max-width: 640px">
+        <h1 tabindex="-1">{{ allowed ? 'Accès autorisé' : 'Accès refusé' }}</h1>
+        <p class="lead">{{ allowed ? 'Vous allez revenir à « ' ~ demand.client.name ~ ' » pour terminer la connexion.' : '« ' ~ demand.client.name ~ ' » n\'a reçu aucun accès à votre compte.' }}</p>
+        <p style="margin-top: var(--space-5)"><a class="btn btn--primary" href="{{ url }}" data-turbo="false">Revenir à « {{ demand.client.name }} »</a></p>
+        <p class="hint" style="margin-top: 12px">Le retour est automatique. Utilisez ce bouton si rien ne se passe.</p>
+    </div>
+{% endblock %}

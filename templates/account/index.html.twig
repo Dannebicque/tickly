@@ -41,6 +41,8 @@
                 <h2 style="margin-top: 20px">Administration</h2>
                 <p style="margin-top: 8px">Vous êtes super-admin de cette instance. <a href="{{ path('app_admin') }}">Ouvrir l'administration</a> : tableau de bord, inscrits, santé du service, journal.</p>
             {% endif %}
+            <h2 style="margin-top: 20px">Assistants IA</h2>
+            <p style="margin-top: 8px">Préparez des questions depuis Claude, ChatGPT ou Le Chat, et relisez-les ici avant de les ajouter à vos sujets. <a href="{{ path('app_assistant_index') }}">Connecter ou gérer un assistant</a></p>
             <h2 style="margin-top: 20px">Données</h2>
             <p style="margin-top: 8px">Les scans sont effacés 6 mois après leur dépôt, avec un e-mail 14 jours avant ; les notes restent. <a href="{{ mail_identity.privacyUrl ?? path('app_privacy') }}">Confidentialité</a> dit tout ce que Tickly garde, et combien de temps.</p>
             <form method="post" action="{{ path('app_account_export') }}" style="margin-top: 12px">

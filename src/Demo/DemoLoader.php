@@ -7,6 +7,7 @@ namespace App\Demo;
 use App\Deposit\DepositPageState;
 use App\Deposit\PendingReason;
 use App\Entity\Exam;
+use App\Entity\QuestionProposal;
 use App\Entity\ScanDeposit;
 use App\Entity\ScanFile;
 use App\Entity\ScanPage;
@@ -49,6 +50,9 @@ final readonly class DemoLoader
                 $this->subjectMapper->replace($exam, $this->demo->subject());
             }
             $this->entityManager->persist($exam);
+            if ('r101' === $data['slug']) {
+                $this->entityManager->persist(new QuestionProposal($exam, 'Assistant de démonstration', $this->demo->proposal(), 'Questions tirées du chapitre 3. À vérifier : le vocabulaire de la question 2.'));
+            }
             if ('derivation' === $data['slug']) {
                 $this->entityManager->persist($this->scans($exam));
                 $exam->setStudentList($this->studentList($user));

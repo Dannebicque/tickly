@@ -13,6 +13,18 @@ security:
         dev:
             pattern: ^/(_profiler|_wdt|build|fonts|favicon)
             security: false
+        # Appelé par les assistants IA eux-mêmes, sans compte : description du serveur, remise des jetons
+        assistant_oauth:
+            pattern: ^/(\.well-known/oauth-|oauth/(jeton|enregistrer)$)
+            security: false
+        # Serveur MCP : un jeton d'assistant à chaque appel, jamais la session (docs/assistants-ia.md)
+        mcp:
+            pattern: ^/mcp$
+            stateless: true
+            provider: app_user_provider
+            user_checker: App\Security\UserChecker
+            custom_authenticators: [App\Security\AssistantAuthenticator]
+            entry_point: App\Security\AssistantAuthenticator
         main:
             lazy: true
             provider: app_user_provider
@@ -41,7 +53,7 @@ security:
     # Écrans publics : connexion, inscription, mot de passe oublié, aide, design system. Tout le reste demande un compte.
     access_control:
         - { path: ^/(connexion|inscription|aide|confidentialite|mentions-legales|design-system|mot-de-passe-oublie|mot-de-passe/.+|verifier-adresse/\d+|donnees/[a-f0-9]+)$, roles: PUBLIC_ACCESS }
-        - { path: ^/(epreuves|eleves|compte), roles: ROLE_USER }
+        - { path: ^/(epreuves|eleves|compte|mcp$|oauth/autoriser$), roles: ROLE_USER }
         # Administration : le rôle est vérifié ici, la connexion par mot de passe dans AdminController
         - { path: ^/admin, roles: ROLE_SUPER_ADMIN }
 

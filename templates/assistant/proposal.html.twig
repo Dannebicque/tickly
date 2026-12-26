@@ -1,0 +1,93 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ error ? 'Erreur : ' }}Relire les questions proposées – {{ exam.title }}{% endblock %}
+
+{% block meta %}<meta name="turbo-cache-control" content="no-cache">{% endblock %}
+
+{% block body %}
+    {% set n = proposal.questionCount %}
+    {% set locked = lock.isLocked(exam) %}
+    <div style="max-width: 760px">
+        <nav class="breadcrumb" aria-label="Fil d'Ariane" style="margin-bottom: 8px">
+            <ol>
+                <li><a href="{{ path('app_exam_index') }}">Épreuves</a></li>
+                <li><a href="{{ path('app_exam_questions', {slug: exam.slug}) }}">{{ exam.title }}</a></li>
+                <li aria-current="page">Relire les questions proposées</li>
+            </ol>
+        </nav>
+        <h1 tabindex="-1">{{ n > 1 ? n ~ ' questions proposées' : '1 question proposée' }}</h1>
+        <p class="lead">Par {{ proposal.assistant }}, le {{ proposal.createdAt|fr_date }}. Rien n'est encore dans votre sujet : décochez ce que vous ne gardez pas. Vous pourrez modifier les questions une fois ajoutées.</p>
+
+        {% if error %}
+            <twig:Alert type="error" role="alert" style="margin-top: 16px"><p>{{ error }}</p></twig:Alert>
+        {% endif %}
+        {% if locked %}
+            <div style="margin-top: 16px">{{ include('exam/_lock_notice.html.twig') }}</div>
+        {% endif %}
+        {% if proposal.note is not empty %}
+            <section class="panel" aria-labelledby="remarque-titre" style="margin-top: 16px">
+                <h2 id="remarque-titre" style="font-size: var(--text-base)">Remarque de l'assistant</h2>
+                <p style="margin-top: 6px; white-space: pre-line; overflow-wrap: anywhere">{{ proposal.note }}</p>
+            </section>
+        {% endif %}
+        <twig:Alert type="info" style="margin-top: 16px"><p>Ces questions viennent d'une IA : vérifiez les énoncés, et surtout quelles réponses sont justes.</p></twig:Alert>
+
+        <form id="ajouter" method="post" action="{{ path('app_proposal_show', {slug: exam.slug, id: proposal.id}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('review-proposal') }}">
+            <div class="import-check__items">
+                {% set number = 0 %}
+                {% for item in proposal.items %}
+                    {% if item.k == 'sec' %}
+                        <div class="import-check__section"><p><b>{{ item.t }}</b></p></div>
+                    {% elseif item.k == 'grp' %}
+                        <div class="import-check__shared">
+                            <p><b>Texte commun</b></p>
+                            <div class="import-check__text">{{ item.x|rich_text }}</div>
+                        </div>
+                    {% else %}
+                        {% set number = number + 1 %}
+                        <section class="import-check__question" aria-labelledby="question-{{ number }}">
+                            <h2 id="question-{{ number }}" style="font-size: var(--text-base)">Question {{ number }}</h2>
+                            <p class="import-check__meta">
+                                <span>{{ {u: 'Une réponse', m: 'Plusieurs réponses', o: 'Réponse rédigée'}[item.ty] }}</span>
+                                <span>{{ item.p|fr_number }} point{{ item.p > 1 ? 's' }}</span>
+                                {% if item.o ?? false %}<span>Réponses dans l'ordre</span>{% endif %}
+                            </p>
+                            <div class="import-check__text">{{ item.e|rich_text }}</div>
+                            {% if item.ty == 'o' %}
+                                <p class="note">{{ item.l }} ligne{{ item.l > 1 ? 's' }} pour répondre.</p>
+                            {% else %}
+                                <ul class="import-check__answers">
+                                    {% for answer in item.a %}
+                                        <li>
+                                            {% if answer.ok %}<twig:Badge type="ok">Juste</twig:Badge>{% else %}<twig:Badge>Fausse</twig:Badge>{% endif %}
+                                            <div class="import-check__text">{{ answer.t|rich_text }}</div>
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+                            {% if not locked %}
+                                <label class="option" style="margin: 12px 0 0">
+                                    <input type="checkbox" name="garder[]" value="{{ loop.index0 }}" {{ kept is null or loop.index0 in kept ? 'checked' }}>
+                                    <span><b>Garder la question {{ number }}</b></span>
+                                </label>
+                            {% endif %}
+                        </section>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </form>
+
+        <div class="row" style="margin-top: var(--space-5)">
+            {% if not locked %}
+                <button class="btn btn--primary" type="submit" form="ajouter">Ajouter les questions cochées</button>
+            {% endif %}
+            <form method="post" action="{{ path('app_proposal_dismiss', {slug: exam.slug, id: proposal.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('review-proposal') }}">
+                <button class="btn" type="submit">Écarter la proposition</button>
+            </form>
+            <a class="btn btn--ghost" href="{{ path('app_exam_questions', {slug: exam.slug}) }}">Décider plus tard</a>
+        </div>
+        <p class="hint" style="margin-top: 8px">{{ locked ? 'Tant que le sujet est verrouillé, ces questions ne peuvent pas y entrer.' : 'Elles s\'ajoutent à la fin du sujet. Les questions décochées sont effacées avec la proposition.' }}</p>
+    </div>
+{% endblock %}

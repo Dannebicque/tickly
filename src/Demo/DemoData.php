@@ -43,6 +43,26 @@ final class DemoData
         ];
     }
 
+    /**
+     * Questions proposées par un assistant IA, à relire (écran de relecture).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function proposal(): array
+    {
+        return [
+            ['k' => 'sec', 't' => 'Partie C : HTML et accessibilité'],
+            ['k' => 'q', 'ty' => 'u', 'p' => 1, 'e' => 'Quel élément contient le titre principal d\'une page ?', 'g' => false, 'a' => [
+                ['t' => '`<h1>`', 'ok' => true], ['t' => '`<title>`', 'ok' => false], ['t' => '`<header>`', 'ok' => false],
+            ]],
+            ['k' => 'grp', 't' => '', 'x' => "Un formulaire contient ce champ :\n```html\n<input type=\"email\" placeholder=\"Votre adresse\">\n```"],
+            ['k' => 'q', 'ty' => 'm', 'p' => 2, 'e' => 'Que faut-il corriger pour un lecteur d\'écran ?', 'g' => true, 'a' => [
+                ['t' => 'Ajouter un `<label>` relié au champ', 'ok' => true], ['t' => 'Remplacer le type par `text`', 'ok' => false], ['t' => 'Donner un `id` au champ, que le libellé reprend dans `for`', 'ok' => true],
+            ]],
+            ['k' => 'q', 'ty' => 'o', 'p' => 2, 'e' => 'Expliquez pourquoi un `placeholder` ne remplace pas un libellé.', 'g' => true, 'a' => [], 'l' => 4],
+        ];
+    }
+
     /** Une épreuve d'exemple, non enregistrée (design system). */
     public function exam(string $slug): Exam
     {
